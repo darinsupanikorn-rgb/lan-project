@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db, now, uid } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+
+const PATH = "/play/rehearsal-room-booking";
+
+export async function bookRoomAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect(`/login?next=${PATH}`);
+  if (me.banned) redirect("/login?banned=1");
+
+  const roomId = String(formData.get("roomId") ?? "");
+  const date = String(formData.get("date") ?? "").slice(0, 10);
+  const hour = Number(formData.get("hour") ?? -1);
+  const band = String(formData.get("band") ?? "").trim().slice(0, 40) || me.name;
+
+  if (!roomId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || hour < 0 || hour > 23) return;
+
+  const room = await db
+    .prepare("SELECT price FROM rr_rooms WHERE id = ?")
+    .get<{ price: number }>(roomId);
+
+  await db
+    .prepare(
+      `INSERT INTO rr_bookings (id, room_id, user_id, band, date, hour, price, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (room_id, date, hour) DO NOTHING`,
+    )
+    .run(uid(), roomId, me.id, band, date, hour, room?.price ?? 0, now());
+
+  revalidatePath(PATH);
+}
+
+export async function cancelBookingAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect(`/login?next=${PATH}`);
+  if (me.banned) redirect("/login?banned=1");
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await db.prepare("DELETE FROM rr_bookings WHERE id = ? AND user_id = ?").run(id, me.id);
+  revalidatePath(PATH);
+}
+
+export async function payBookingAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect(`/login?next=${PATH}`);
+  if (me.banned) redirect("/login?banned=1");
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await db.prepare("UPDATE rr_bookings SET paid = 1 WHERE id = ? AND user_id = ?").run(id, me.id);
+  revalidatePath(PATH);
+}
+
+/** เพิ่ม/แก้ไข/ลบห้องซ้อมและราคา (ผู้ใช้ตั้งเองได้) */
+export async function saveRoomAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect(`/login?next=${PATH}`);
+  if (me.banned) redirect("/login?banned=1");
+
+  const intent = String(formData.get("intent") ?? "save");
+  const id = String(formData.get("id") ?? "");
+
+  if (intent === "delete" && id) {
+    await db.prepare("DELETE FROM rr_bookings WHERE room_id = ?").run(id);
+    await db.prepare("DELETE FROM rr_rooms WHERE id = ?").run(id);
+    revalidatePath(PATH);
+    return;
+  }
+
+  const name = String(formData.get("name") ?? "").trim().slice(0, 40);
+  if (!name) return;
+
+  const capRaw = Number(formData.get("capacity") ?? 4);
+  const capacity = Number.isFinite(capRaw) ? Math.min(100, Math.max(1, Math.round(capRaw))) : 4;
+  const priceRaw = Number(formData.get("price") ?? 0);
+  const price = Number.isFinite(priceRaw) ? Math.min(99999, Math.max(0, Math.round(priceRaw))) : 0;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 120);
+
+  if (id) {
+    await db
+      .prepare("UPDATE rr_rooms SET name = ?, capacity = ?, price = ?, note = ? WHERE id = ?")
+      .run(name, capacity, price, note, id);
+  } else {
+    await db
+      .prepare("INSERT INTO rr_rooms (id, name, capacity, price, note) VALUES (?, ?, ?, ?, ?)")
+      .run(uid(), name, capacity, price, note);
+  }
+
+  revalidatePath(PATH);
+}

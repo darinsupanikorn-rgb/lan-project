@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import { saveOnboardingAction } from "@/app/actions";
+import { AUDIENCES, INTERESTS, STUDY_LEVELS, WORK_STYLES } from "@/lib/interests";
+import type { OnboardingView } from "@/lib/queries";
+
+const STEPS = ["อายุ", "คุณเป็นใคร", "ความสนใจ"];
+
+export default function OnboardingForm({ initial }: { initial: OnboardingView | null }) {
+  const [step, setStep] = useState(0);
+  const [age, setAge] = useState(initial?.age ? String(initial.age) : "");
+  const [audience, setAudience] = useState(initial?.audience ?? "");
+  const [studyLevel, setStudyLevel] = useState(initial?.studyLevel ?? "");
+  const [interests, setInterests] = useState<string[]>(initial?.interests ?? []);
+  const [style, setStyle] = useState<string[]>(initial?.workStyle ?? []);
+
+  const ageNum = Number(age);
+  const ageOk = age.trim() !== "" && Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
+  const whoOk = audience !== "" && (audience !== "student" || studyLevel !== "");
+
+  function toggle(list: string[], set: (v: string[]) => void, value: string) {
+    set(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  }
+
+  function advance() {
+    if (step === 0 && !ageOk) return;
+    if (step === 1 && !whoOk) return;
+    if (step < STEPS.length - 1) setStep((s) => s + 1);
+  }
+
+  /* กด Enter = ไปขั้นถัดไป (ไม่ใช่กด "ข้ามไปก่อน") */
+  function onFormKeyDown(e: React.KeyboardEvent<HTMLFormElement>) {
+    const tag = (e.target as HTMLElement).tagName;
+    if (e.key !== "Enter" || tag === "TEXTAREA" || tag === "BUTTON") return;
+    e.preventDefault();
+    advance();
+  }
+
+  return (
+    <form action={saveOnboardingAction} className="onb" onKeyDown={onFormKeyDown}>
+      <div className="onb-progress" aria-hidden="true">
+        <span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+      </div>
+      <div className="onb-step-label">
+        ขั้นที่ {step + 1} จาก {STEPS.length} · {STEPS[step]}
+      </div>
+
+      {/* ---------- 1. อายุ ---------- */}
+      <section className="onb-sec" hidden={step !== 0}>
+        <h2>คุณอายุเท่าไหร่?</h2>
+        <p className="onb-note">
+          อายุเท่าไหร่ก็เข้าใช้ Lan Project ได้ ไม่จำกัดอายุ — เราใช้ข้อมูลนี้เพื่อแนะนำ
+          เนื้อหาและเกมให้เหมาะกับคุณเท่านั้น
+        </p>
+
+        <label className="onb-age-field">
+          <input
+            name="age"
+            type="number"
+            min={1}
+            max={120}
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+            placeholder="เช่น 16"
+            className="onb-age"
+            aria-label="อายุ"
+          />
+          <span>ปี</span>
+        </label>
+      </section>
+
+      {/* ---------- 2. คุณเป็นใคร ---------- */}
+      <section className="onb-sec" hidden={step !== 1}>
+        <h2>ตอนนี้คุณเป็นใคร?</h2>
+        <p className="onb-note">เลือกได้เลย เพื่อให้เราส่งโปรเจคที่ตรงกับคุณมากขึ้น</p>
+
+        <div className="onb-list">
+          {AUDIENCES.map((a) => (
+            <label key={a.key} className={`onb-opt ${audience === a.key ? "on" : ""}`}>
+              <input
+                type="radio"
+                name="audience"
+                value={a.key}
+                checked={audience === a.key}
+                onChange={() => setAudience(a.key)}
+              />
+              <span className="onb-radio" aria-hidden="true" />
+              <span className="onb-opt-text">
+                <b>{a.label}</b>
+                <span>{a.note}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        {audience === "student" && (
+          <div className="onb-sub">
+            <span className="onb-mini-label">เรียนระดับไหน</span>
+            <div className="onb-seg">
+              {STUDY_LEVELS.map((l) => (
+                <label key={l.key} className={`onb-seg-item ${studyLevel === l.key ? "on" : ""}`}>
+                  <input
+                    type="radio"
+                    name="studyLevel"
+                    value={l.key}
+                    checked={studyLevel === l.key}
+                    onChange={() => setStudyLevel(l.key)}
+                  />
+                  <span>{l.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ---------- 3. ความสนใจ ---------- */}
+      <section className="onb-sec" hidden={step !== 2}>
+        <h2>สนใจอะไรบ้าง?</h2>
+        <p className="onb-note">เลือกได้หลายอย่าง เราจะเอาความสนใจนี้ไปจัดฟีดหน้าแรกให้</p>
+
+        <div className="onb-chips-head">
+          <span className="onb-mini-label">
+            เลือกได้หลายอย่าง{interests.length ? ` · เลือกแล้ว ${interests.length}` : ""}
+          </span>
+          {interests.length > 0 && (
+            <button className="onb-clear" type="button" onClick={() => setInterests([])}>
+              ล้างที่เลือก
+            </button>
+          )}
+        </div>
+
+        <div className="onb-chips">
+          {INTERESTS.map((it) => (
+            <label key={it.key} className={`onb-chip ${interests.includes(it.key) ? "on" : ""}`}>
+              <input
+                type="checkbox"
+                name="interests"
+                value={it.key}
+                checked={interests.includes(it.key)}
+                onChange={() => toggle(interests, setInterests, it.key)}
+              />
+              {interests.includes(it.key) && (
+                <span className="onb-tick" aria-hidden="true">
+                  ✓
+                </span>
+              )}
+              {it.label}
+            </label>
+          ))}
+        </div>
+
+        <h3 className="onb-subtitle">
+          สไตล์การทำงานของคุณ
+          {style.length ? ` · เลือกแล้ว ${style.length}` : " (เลือกได้หลายอย่าง)"}
+        </h3>
+        <div className="onb-chips">
+          {WORK_STYLES.map((w) => (
+            <label key={w} className={`onb-chip ${style.includes(w) ? "on" : ""}`}>
+              <input
+                type="checkbox"
+                name="style"
+                value={w}
+                checked={style.includes(w)}
+                onChange={() => toggle(style, setStyle, w)}
+              />
+              {w}
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <div className="onb-actions">
+        {step > 0 && (
+          <button className="btn" type="button" onClick={() => setStep((s) => s - 1)}>
+            ย้อนกลับ
+          </button>
+        )}
+
+        <button className="onb-skip" type="submit" formNoValidate>
+          ข้ามไปก่อน
+        </button>
+
+        {step < STEPS.length - 1 ? (
+          <button
+            className="btn primary"
+            type="button"
+            disabled={step === 0 ? !ageOk : !whoOk}
+            onClick={advance}
+          >
+            ถัดไป
+          </button>
+        ) : (
+          <button className="btn primary" type="submit">
+            เริ่มใช้งาน
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

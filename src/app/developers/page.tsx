@@ -1,0 +1,41 @@
+import Link from "next/link";
+import Avatar from "@/components/Avatar";
+import { listUsers } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = { title: "นักพัฒนา — Lan Project" };
+
+const ROLE_LABEL = {
+  viewer: "ผู้เข้าชม",
+  developer: "นักพัฒนา",
+  both: "นักพัฒนา · ผู้เข้าชม",
+} as const;
+
+export default async function DevelopersPage() {
+  const users = await listUsers(100);
+
+  return (
+    <main className="narrow narrow-wide">
+      <h1 className="page-title">นักพัฒนา</h1>
+      <p className="page-sub">
+        ทุกคนที่อยู่ใน Lan Project ({users.length} คน) — กดเพื่อดูโปรไฟล์
+      </p>
+
+      <div className="dev-grid">
+        {users.map((u) => (
+          <Link className="dev-card" href={`/u/${u.username}`} key={u.id}>
+            <Avatar user={u} className="av dev-av" />
+            <span className="dev-main">
+              <b>{u.name}</b>
+              <em>
+                @{u.username} · {u.projects} ผลงาน · {u.followers} ผู้ติดตาม
+              </em>
+            </span>
+            <span className={`role-badge role-${u.role}`}>{ROLE_LABEL[u.role]}</span>
+          </Link>
+        ))}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,44 @@
+import Link from "next/link";
+import NewsTable from "@/components/NewsTable";
+import { weeklyNews } from "@/lib/queries";
+import { weekId } from "@/lib/week";
+
+export const metadata = { title: "ข่าวประจำสัปดาห์ — Lan Project" };
+
+export default async function NewsPage() {
+  const all = await weeklyNews(undefined, 60);
+  const groups = new Map<string, typeof all>();
+  for (const n of all) {
+    const list = groups.get(n.week) ?? [];
+    list.push(n);
+    groups.set(n.week, list);
+  }
+
+  const thisWeek = weekId();
+
+  return (
+    <main className="narrow narrow-wide">
+      <h1 className="page-title">ข่าวประจำสัปดาห์</h1>
+      <p className="page-sub">สรุปสิ่งที่เกิดขึ้นในLan Project แต่ละสัปดาห์</p>
+
+      {groups.size === 0 && <p className="empty">ยังไม่มีข่าว</p>}
+
+      {[...groups.entries()].map(([week, items]) => (
+        <section className="sec" key={week}>
+          <div className="sec-head">
+            <h2>
+              <span className="idx">{week === thisWeek ? "ใหม่" : "เก่า"}</span>
+              สัปดาห์ {week}
+              {week === thisWeek ? " (สัปดาห์นี้)" : ""}
+            </h2>
+          </div>
+          <NewsTable items={items} />
+        </section>
+      ))}
+
+      <p className="page-sub">
+        <Link href="/">← กลับหน้าแรก</Link>
+      </p>
+    </main>
+  );
+}
