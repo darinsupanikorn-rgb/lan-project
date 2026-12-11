@@ -4,6 +4,18 @@ export type MbDifficulty = "easy" | "medium" | "hard";
 
 export type MathQuestion = { text: string; answer: number; choices: number[] };
 
+import wasmBase64 from "./math-engine/math-engine.wasm.base64";
+type WasmCalc = (op: number, a: number, b: number) => number;
+let calculate: WasmCalc | undefined;
+function rustCalc(op: number, a: number, b: number): number {
+  if (!calculate) {
+    const bytes = Uint8Array.from(atob(wasmBase64), (c) => c.charCodeAt(0));
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+    calculate = instance.exports.calc as WasmCalc;
+  }
+  return calculate(op, a, b);
+}
+
 /* สุ่มแบบกำหนด seed ได้ → ผู้เล่นสองคนได้โจทย์ชุดเดียวกัน */
 export function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -35,18 +47,19 @@ export function makeQuestion(
   let answer = 0;
 
   if (op === "+") {
-    answer = a + b;
+    answer = rustCalc(0, a, b);
   } else if (op === "-") {
     if (b > a) [a, b] = [b, a];
-    answer = a - b;
+    answer = rustCalc(1, a, b);
   } else if (op === "×") {
     a = 2 + Math.floor(rnd() * cfg.mul);
     b = 2 + Math.floor(rnd() * cfg.mul);
-    answer = a * b;
+    answer = rustCalc(2, a, b);
   } else {
     b = 2 + Math.floor(rnd() * 9);
     answer = 2 + Math.floor(rnd() * 10);
     a = b * answer;
+    answer = rustCalc(3, a, b);
   }
 
   const set = new Set<number>([answer]);
