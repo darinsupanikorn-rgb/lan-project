@@ -155,7 +155,10 @@ export default function AppShell({
       title: "ระบบ",
       items: [
         ...(isAdmin
-          ? [{ href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ (แอดมิน)" }]
+          ? [
+              { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
+              { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ (แอดมิน)" },
+            ]
           : []),
         { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
         { href: "/settings", icon: "gear", label: "ตั้งค่า" },

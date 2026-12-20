@@ -5,7 +5,7 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
-import { ensureCurrentGame, getProjectById, isBlocked } from "@/lib/queries";
+import { ensureCurrentGame, getProjectById, isBlocked, isMutualFollow } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
@@ -1357,6 +1357,8 @@ export async function sendMessageAction(formData: FormData) {
     .get(to) as { id: string } | undefined;
   if (!target || target.id === user.id) return;
   if (await isBlocked(user.id, target.id)) return;
+  // แชทส่วนตัวเฉพาะคู่ที่ติดตามกันทั้งสองฝ่าย (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
+  if (!(await isMutualFollow(user.id, target.id))) return;
 
   await db.prepare("INSERT INTO messages (id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(
     uid(),

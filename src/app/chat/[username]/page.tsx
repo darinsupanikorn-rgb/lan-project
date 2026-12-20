@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Avatar from "@/components/Avatar";
+import FollowButton from "@/components/FollowButton";
 import MessageForm from "@/components/MessageForm";
 import { toggleBlockAction, reportUserAction } from "@/app/actions";
 import { timeAgo } from "@/lib/format";
-import { didIBlock, getUserByUsername, isBlocked, messagesWith } from "@/lib/queries";
+import { didIBlock, getUserByUsername, isBlocked, isFollowing, isMutualFollow, messagesWith } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +44,14 @@ export default async function ChatThreadPage({
   const other = await getUserByUsername(username);
   if (!other) notFound();
 
-  const messages = await messagesWith(me.id, other.id);
-  const iBlocked = await didIBlock(me.id, other.id);
-  const blockedAny = await isBlocked(me.id, other.id);
+  // แชทส่วนตัวเปิดเฉพาะคู่ที่ติดตามกันทั้งสองฝ่าย
+  const [messages, iBlocked, blockedAny, mutual, iFollow] = await Promise.all([
+    messagesWith(me.id, other.id),
+    didIBlock(me.id, other.id),
+    isBlocked(me.id, other.id),
+    isMutualFollow(me.id, other.id),
+    isFollowing(me.id, other.id),
+  ]);
 
   return (
     <main className="narrow">
@@ -102,20 +108,29 @@ export default async function ChatThreadPage({
             ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
             : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
         </div>
+      ) : !mutual ? (
+        <div className="chat-blocked">
+          แชทจะเปิดได้เมื่อติดตามกันทั้งสองฝ่าย
+          <div className="chat-mutual-action">
+            <FollowButton username={other.username} following={iFollow} />
+          </div>
+        </div>
       ) : (
         <MessageForm to={other.username} />
       )}
 
-      <div className="chat-thread" style={{ marginTop: 14 }}>
-        {messages.length === 0 && <p className="empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
+      {mutual && (
+        <div className="chat-thread" style={{ marginTop: 14 }}>
+          {messages.length === 0 && <p className="empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
 
-        {messages.map((m) => (
-          <div className={`bubble-row ${m.mine ? "mine" : ""}`} key={m.id}>
-            <div className="chat-bubble">{m.body}</div>
-            <div className="bubble-time">{timeAgo(m.at)}</div>
-          </div>
-        ))}
-      </div>
+          {messages.map((m) => (
+            <div className={`bubble-row ${m.mine ? "mine" : ""}`} key={m.id}>
+              <div className="chat-bubble">{m.body}</div>
+              <div className="bubble-time">{timeAgo(m.at)}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </main>
   );
 }
