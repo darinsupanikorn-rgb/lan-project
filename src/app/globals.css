@@ -14237,3 +14237,101 @@ strong {
 .auth-github {
   margin-top: 8px;
 }
+
+/* ---------- หน้าเข้าสู่ระบบ (auth-login) ---------- */
+.auth-login {
+  max-width: 420px;
+  padding: 26px 24px 22px;
+  border-radius: 20px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.auth-brand .mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--teal);
+  display: grid;
+  place-items: center;
+  color: #071310;
+}
+
+.auth-login .page-title {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.auth-login .auth-sub {
+  margin: 0 0 18px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.auth-login .auth-socials {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-login .auth-socials .auth-google {
+  width: 100%;
+  height: 42px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+
+.auth-login .auth-socials .auth-github {
+  margin-top: 0;
+}
+
+.auth-login .auth-sep {
+  margin: 16px 0;
+}
+
+.auth-login .auth-form {
+  gap: 14px;
+}
+
+.auth-login .field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-login .auth-forgot-link {
+  font-size: 12px;
+  color: var(--blue);
+}
+
+.auth-login .auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.auth-login .auth-submit {
+  width: 100%;
+  height: 44px;
+  margin-top: 2px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.auth-login .auth-links {
+  margin-top: 18px;
+}
+
+.auth-login .auth-note {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 12px;
+}
