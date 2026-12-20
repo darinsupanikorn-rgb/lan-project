@@ -773,6 +773,33 @@ export async function isFollowing(followerId: string, followingId: string): Prom
   );
 }
 
+/** ติดตามกันทั้งสองฝ่ายหรือไม่ (ใช้กั้นแชทส่วนตัว) */
+export async function isMutualFollow(a: string, b: string): Promise<boolean> {
+  return Boolean(
+    await db
+      .prepare(
+        `SELECT 1 AS x FROM follows f1
+         WHERE f1.follower_id = ? AND f1.following_id = ?
+           AND EXISTS (SELECT 1 FROM follows f2
+                       WHERE f2.follower_id = ? AND f2.following_id = ?)`,
+      )
+      .get(a, b, b, a),
+  );
+}
+
+/** id ของคนที่ติดตามกันทั้งสองฝ่ายกับ userId */
+export async function mutualFollowIds(userId: string): Promise<Set<string>> {
+  const rows = await db
+    .prepare(
+      `SELECT f1.following_id AS id FROM follows f1
+       WHERE f1.follower_id = ?
+         AND EXISTS (SELECT 1 FROM follows f2
+                     WHERE f2.follower_id = f1.following_id AND f2.following_id = f1.follower_id)`,
+    )
+    .all<{ id: string }>(userId);
+  return new Set(rows.map((r) => r.id));
+}
+
 export type CommentRow = {
   id: string;
   project_id: string;
