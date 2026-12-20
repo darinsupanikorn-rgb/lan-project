@@ -40,11 +40,13 @@ export function isAdminUser(
  * โปรไฟล์สาธารณะของคนอื่นได้ จึงดึงเฉพาะที่นี่)
  */
 export async function isAdminSessionUser(
-  user: { id: string; username: string; role?: string | null } | null | undefined,
+  user: { id: string; username: string; role?: string | null; email?: string | null } | null | undefined,
 ): Promise<boolean> {
   if (!user) return false;
   if (isAdminUser(user)) return true;
   if (adminEmails().length === 0) return false;
+  // getCurrentUser() โหลดด้วย ownSettings=true จึงมี user.email มาแล้ว ไม่ต้องยิง DB ซ้ำ
+  if (typeof user.email === "string") return false;
   const { db } = await import("./db");
   const row = await db.prepare("SELECT email FROM users WHERE id = ?").get<{ email: string | null }>(user.id);
   return isAdminUser({ username: user.username, role: user.role, email: row?.email });

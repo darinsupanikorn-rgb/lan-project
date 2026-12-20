@@ -35,9 +35,21 @@ const nextConfig: NextConfig = {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
   async rewrites() {
-    return { beforeFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }], afterFiles: [], fallback: [] };
+    return {
+      // ยกเว้นไฟล์รูปหมวดหมู่ของระบบใน public/uploads/ (category-*.webp, meta-*.webp)
+      // ให้เสิร์ฟตรงจาก Vercel Edge Static CDN ไม่ต้องวิ่งอ้อมเข้า Serverless Function /api/media
+      beforeFiles: [
+        {
+          source:
+            "/uploads/:path((?!category-[a-z0-9-]+\\.webp$|meta-(?:creative|edu|game|health|money|music|tools|travel)\\.webp$).*)",
+          destination: "/api/media/:path",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "sharp"],
   experimental: {
     serverActions: { bodySizeLimit: "16mb" },
     // เก็บหน้าเพจที่เพิ่งเปิดไว้ 30 วิใน client cache → เปลี่ยนหน้าไปกลับไม่ต้องโหลดใหม่ทุกครั้ง

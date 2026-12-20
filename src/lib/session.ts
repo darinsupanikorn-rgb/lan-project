@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { cache } from "react";
 import { db, transaction } from "./db";
 import { getUserById } from "./queries";
 
@@ -83,12 +84,12 @@ async function tokenHash() {
 const active = `FROM users u JOIN sila_private.sessions s ON s.user_id = u.id
   WHERE s.token_hash = ? AND s.expires_at > clock_timestamp() AND coalesce(u.banned, 0) = 0 AND coalesce(u.password_hash, '') <> ''`;
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const hash = await tokenHash();
   if (!hash) return null;
   const row = await db.prepare(`SELECT u.id ${active}`).get<{id: string}>(hash);
   return row ? getUserById(row.id, true) : null;
-}
+});
 
 export async function proveCurrentPassword(tx: typeof db, id: string, password: string) {
   const row = await tx.prepare(`SELECT u.password_hash ${active} AND u.id = ? FOR UPDATE OF u, s`)

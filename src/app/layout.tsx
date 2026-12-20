@@ -61,10 +61,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentUser();
-  const [unreadChat, unreadNotif] = user
-    ? await Promise.all([unreadMessages(user.id), unreadNotifications(user.id)])
-    : [0, 0];
-  const isAdmin = await isAdminSessionUser(user);
+  const [unreadChat, unreadNotif, isAdmin] = user
+    ? await Promise.all([
+        unreadMessages(user.id),
+        unreadNotifications(user.id),
+        isAdminSessionUser(user),
+      ])
+    : [0, 0, false];
 
   return (
     <html
