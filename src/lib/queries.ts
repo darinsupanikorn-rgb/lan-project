@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { adminSqlList } from "./admin";
 import { db } from "./db";
+import { hiddenUsernames } from "./hidden-users";
 import { termMatchesText, thaiSegments } from "./search";
 import { weekId, weekLabel } from "./week";
 
@@ -300,9 +301,13 @@ export const getUserByUsername = cache(async (username: string, viewerId?: strin
 });
 
 export async function listUsers(limit = 20): Promise<UserView[]> {
+  const hidden = hiddenUsernames();
+  const where = hidden.length
+    ? `WHERE lower(u.username) NOT IN (${hidden.map(() => "?").join(",")})`
+    : "";
   const rows = await db
-    .prepare(`${USER_SELECT} ORDER BY u.created_at LIMIT ?`)
-    .all<UserRow>(limit);
+    .prepare(`${USER_SELECT} ${where} ORDER BY u.created_at LIMIT ?`)
+    .all<UserRow>(...hidden, limit);
   const ranks = await rankTable();
   return rows.map((r) => toUser(r, ranks.get(r.id) ?? 0));
 }
@@ -311,16 +316,21 @@ export async function listUsers(limit = 20): Promise<UserView[]> {
 export async function searchUsers(term: string, limit = 6): Promise<UserView[]> {
   const t = term.trim().toLowerCase();
   if (!t) return [];
+  const hidden = hiddenUsernames();
+  const hiddenWhere = hidden.length
+    ? `AND lower(username) NOT IN (${hidden.map(() => "?").join(",")})`
+    : "";
   const like = `%${t.replace(/[%_\\]/g, "\\$&")}%`;
   const rows = await db
     .prepare(
       `SELECT id FROM users
        WHERE coalesce(banned, 0) = 0
+         ${hiddenWhere}
          AND (lower(username) LIKE ? ESCAPE '\\' OR lower(name) LIKE ? ESCAPE '\\')
        ORDER BY (lower(username) = ?) DESC, username
        LIMIT ?`,
     )
-    .all<{ id: string }>(like, like, t, limit);
+    .all<{ id: string }>(...hidden, like, like, t, limit);
   const users = await Promise.all(rows.map((r) => getUserById(r.id)));
   return users.filter((u): u is UserView => u !== null);
 }
