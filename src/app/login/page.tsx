@@ -1,9 +1,11 @@
 import Link from "next/link";
 import GoogleIcon from "@/components/GoogleIcon";
+import GitHubIcon from "@/components/GitHubIcon";
 import PasswordInput from "@/components/PasswordInput";
 import PendingSubmit from "@/components/PendingSubmit";
 import { loginAction } from "@/app/actions";
 import { formatWait } from "@/lib/rate-limit";
+import { githubConfigured } from "@/lib/github-oauth";
 
 export const metadata = { title: "เข้าสู่ระบบ — Lan Project" };
 
@@ -16,6 +18,10 @@ export default async function LoginPage({ searchParams }: {
   const googleHref = next
     ? `/api/auth/google?next=${encodeURIComponent(next)}`
     : "/api/auth/google";
+  const githubHref = next
+    ? `/api/auth/github?next=${encodeURIComponent(next)}`
+    : "/api/auth/github";
+  const ghEnabled = githubConfigured();
   return <main className="narrow auth-card">
     <h1 className="page-title">เข้าสู่ระบบ</h1>
     {error === "locked" ? (
@@ -25,6 +31,8 @@ export default async function LoginPage({ searchParams }: {
       </p>
     ) : error === "google" ? (
       <p className="alert bad" role="alert">ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง</p>
+    ) : error === "github" ? (
+      <p className="alert bad" role="alert">ไม่สามารถเข้าสู่ระบบด้วย GitHub ได้ กรุณาลองใหม่อีกครั้ง</p>
     ) : (
       error && <p className="alert bad" role="alert">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชียังเข้าใช้งานไม่ได้</p>
     )}
@@ -39,6 +47,11 @@ export default async function LoginPage({ searchParams }: {
     <a className="btn ghost auth-google" href={googleHref}>
       <GoogleIcon /> ดำเนินการต่อด้วย Google
     </a>
+    {ghEnabled && (
+      <a className="btn ghost auth-google auth-github" href={githubHref}>
+        <GitHubIcon /> ดำเนินการต่อด้วย GitHub
+      </a>
+    )}
     <p className="page-sub auth-forgot"><Link href="/forgot">ลืมรหัสผ่าน?</Link></p>
     <div className="auth-links">
       <span>ยังไม่มีบัญชี?</span>
