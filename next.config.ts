@@ -23,7 +23,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  images: { localPatterns: [{ pathname: '/logo.png' }] },
+  images: {
+    // รูปที่อัปโหลดถูกเสิร์ฟผ่าน /uploads/** (rewrite ไป /api/media) และไฟล์ใน public/
+    localPatterns: [
+      { pathname: '/uploads/**' },
+      { pathname: '/logo.png' },
+      { pathname: '/hook-studio-cover.jpg' },
+    ],
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

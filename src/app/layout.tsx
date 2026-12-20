@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anuphan, IBM_Plex_Mono, Mitr } from "next/font/google";
+import { Mitr, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
@@ -17,7 +17,7 @@ import { unreadMessages, unreadNotifications } from "@/lib/queries";
 const display = Mitr({
   variable: "--font-display",
   subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "500", "700"],
   display: "swap",
 });
 
@@ -25,14 +25,7 @@ const display = Mitr({
 const mono = IBM_Plex_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-});
-
-const altDisplay = Anuphan({
-  variable: "--font-alt-display",
-  subsets: ["thai", "latin"],
-  weight: ["400", "600"],
+  weight: ["400"],
   display: "swap",
 });
 
@@ -79,7 +72,7 @@ export default async function RootLayout({
       data-theme={
         user?.themePref === "dark" ? "dark" : user?.themePref === "light" ? "light" : undefined
       }
-      className={`${display.variable} ${mono.variable} ${altDisplay.variable} h-full`}
+      className={`${display.variable} ${mono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>
