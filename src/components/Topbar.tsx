@@ -71,10 +71,6 @@ export default function Topbar({
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z" /><path d="M7 10h10M7 14h6" /></svg>
             แชท
           </Link>
-          <Link href="/developers" className={pathname.startsWith("/developers") ? "on" : ""}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2M3 11l-2 2 2 2m18-4 2 2-2 2" /></svg>
-            นักพัฒนา
-          </Link>
         </nav>
 
         <div className="grow" />
