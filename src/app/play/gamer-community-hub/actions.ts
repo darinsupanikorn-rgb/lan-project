@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { clientIp } from "@/lib/request-ip";
+import { PLAY_WRITE_IP } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 
 const PATH = "/play/gamer-community-hub";
 
@@ -11,6 +14,7 @@ export async function createPostAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const body = String(formData.get("body") ?? "").trim().slice(0, 500);
   if (!body) return;
@@ -27,6 +31,7 @@ export async function togglePostLikeAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const postId = String(formData.get("id") ?? "");
   if (!postId) return;
@@ -50,6 +55,7 @@ export async function addPostCommentAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const postId = String(formData.get("postId") ?? "");
   const body = String(formData.get("body") ?? "").trim().slice(0, 300);
@@ -68,6 +74,7 @@ export async function deletePostAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const postId = String(formData.get("id") ?? "");
   if (!postId) return;

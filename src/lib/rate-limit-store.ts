@@ -3,6 +3,7 @@ import {
   LOGIN_COUNT_WINDOW_SEC,
   LOGIN_IP,
   LOGIN_POLICY,
+  attemptHash,
   cooldownRemaining,
   windowRemaining,
 } from "./rate-limit";
@@ -48,6 +49,22 @@ export async function isOverLimit(
 
 export async function recordAttempt(keyHash: string, kind: string): Promise<void> {
   await db.prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, ?)").run(keyHash, kind);
+}
+
+/**
+ * ตัวกันสแปมแบบทั่วไป (check-then-record — ไม่ atomic เหมือน reserveLogin):
+ * คืน true = ผ่านและบันทึกครั้งนี้แล้ว, false = เกินเพดานในหน้าต่างเวลา
+ */
+export async function allowAttempt(
+  kind: string,
+  id: string,
+  ip: string,
+  policy: WindowPolicy,
+): Promise<boolean> {
+  const key = attemptHash(kind, id, ip);
+  if (await isOverLimit(key, kind, policy)) return false;
+  await recordAttempt(key, kind);
+  return true;
 }
 
 export async function clearAttempts(keyHash: string, kind: string): Promise<void> {

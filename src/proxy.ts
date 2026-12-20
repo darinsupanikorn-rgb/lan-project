@@ -39,6 +39,7 @@ export function proxy(req: NextRequest) {
     const res = NextResponse.next();
     res.cookies.set(PASS_COOKIE, passValue, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 12,

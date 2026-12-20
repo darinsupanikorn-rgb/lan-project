@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { clientIp } from "@/lib/request-ip";
+import { PLAY_WRITE_IP } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 
 const PATH = "/play/study-planner";
 
@@ -11,6 +14,7 @@ export async function addStudyTaskAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const title = String(formData.get("title") ?? "").trim().slice(0, 120);
   if (!title) return;
@@ -33,6 +37,7 @@ export async function toggleStudyTaskAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;
@@ -48,6 +53,7 @@ export async function deleteStudyTaskAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;

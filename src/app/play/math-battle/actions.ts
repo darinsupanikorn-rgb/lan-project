@@ -10,6 +10,9 @@ import {
   type Difficulty,
 } from "@/lib/mathBattle";
 import { getCurrentUser } from "@/lib/session";
+import { clientIp } from "@/lib/request-ip";
+import { PLAY_WRITE_IP } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 
 export async function createRoomAction(formData: FormData) {
   const me = await getCurrentUser();
@@ -48,6 +51,8 @@ export async function startRoomAction(formData: FormData) {
 export async function submitRoomScoreAction(roomId: string, score: number, correct: number) {
   const me = await getCurrentUser();
   if (!me) return;
+  if (me.banned) return;
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
   await submitRoomScore(
     roomId,
     me.id,

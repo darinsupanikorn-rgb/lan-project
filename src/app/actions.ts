@@ -11,14 +11,21 @@ import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
+  AI_ASK_IP,
+  COMMENT_IP,
   FORGOT_EMAIL,
   FORGOT_IP,
+  LIKE_IP,
+  MESSAGE_IP,
+  PROFILE_RATE_IP,
   REGISTER_IDENTITY,
   REGISTER_IP,
+  REPORT_IP,
   RESET_IP,
   attemptHash,
 } from "@/lib/rate-limit";
 import {
+  allowAttempt,
   countAttempts,
   isOverLimit,
   recordAttempt,
@@ -26,13 +33,9 @@ import {
   reserveLogin,
   sweepAttempts,
 } from "@/lib/rate-limit-store";
+import { clientIp as requestIp } from "@/lib/request-ip";
 
 /* ---------------- auth ---------------- */
-
-async function requestIp(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-}
 
 export async function loginAction(formData: FormData) {
   const target = String(formData.get("next") ?? "");
@@ -336,6 +339,8 @@ export async function toggleLikeAction(projectId: string, slug: string) {
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
 
+  if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
+
   const existing = await db
     .prepare("SELECT 1 AS x FROM likes WHERE user_id = ? AND project_id = ?")
     .get(user.id, projectId);
@@ -390,6 +395,9 @@ export async function askAiAction(formData: FormData) {
   if (!user) redirect("/login?next=/ai");
   if (user.banned) redirect("/login?banned=1");
 
+  const ip = await requestIp();
+  if (!(await allowAttempt("ai-ask", user.id, ip, AI_ASK_IP))) redirect("/ai?error=limit");
+
   const q = String(formData.get("q") ?? "").trim().slice(0, 500);
   if (!q) return;
 
@@ -421,7 +429,12 @@ export async function askAiAction(formData: FormData) {
  * คืนคำตอบแบบตัดให้เหลือเฉพาะฟิลด์ที่ต้องแสดงผล
  */
 export async function askAiPreviewAction(question: string) {
+  const ip = await requestIp();
+  const limited = !(await allowAttempt("ai-ask", "guest", ip, AI_ASK_IP));
   const q = String(question ?? "").trim().slice(0, 500);
+  if (limited || !q) {
+    return { text: "ถามบ่อยเกินไปนิดนึงครับ — รอสักครู่แล้วลองใหม่", projects: [], href: "", hrefLabel: "", options: [] };
+  }
   const { assist } = await import("@/lib/ai");
   const reply = await assist(q, null);
   return {
@@ -561,6 +574,17 @@ export async function addCommentAction(formData: FormData) {
   if (!body || !projectId) return;
   if (!await getProjectById(projectId,user.id)) return;
 
+  const ip = await requestIp();
+  if (!(await allowAttempt("comment", user.id, ip, COMMENT_IP))) return;
+
+  // ตอบกลับได้เฉพาะคอมเมนต์ที่อยู่ในโปรเจคเดียวกัน
+  if (parentId) {
+    const parent = await db
+      .prepare("SELECT 1 AS x FROM comments WHERE id = ? AND project_id = ?")
+      .get(parentId, projectId);
+    if (!parent) return;
+  }
+
   await db.prepare(
     "INSERT INTO comments (id, project_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(uid(), projectId, user.id, parentId, body.slice(0, 2000), now());
@@ -616,6 +640,17 @@ export async function toggleCommentLikeAction(commentId: string, slug: string) {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
+
+  // คอมเมนต์ต้องมีจริงและอยู่ในโปรเจคของ slug นี้
+  const comment = await db
+    .prepare(
+      "SELECT c.id FROM comments c JOIN projects p ON p.id = c.project_id WHERE c.id = ? AND p.slug = ?",
+    )
+    .get(commentId, slug);
+  if (!comment) return;
+
+  const ip = await requestIp();
+  if (!(await allowAttempt("like", user.id, ip, LIKE_IP))) return;
 
   await transaction(async (tx) => {
     const del = await tx
@@ -706,6 +741,9 @@ export async function rateProfileAction(targetUsername: string, stars: number) {
   if (!user) redirect(`/login?next=/u/${targetUsername}`);
   if (user.banned) redirect("/login?banned=1");
   if (user.username === targetUsername) return;
+
+  const ip = await requestIp();
+  if (!(await allowAttempt("profile-rate", user.id, ip, PROFILE_RATE_IP))) return;
 
   const target = await db
     .prepare("SELECT id FROM users WHERE username = ?")
@@ -1224,6 +1262,9 @@ export async function sendMessageAction(formData: FormData) {
   if (user.banned) return;
   if (!body || !to) return;
 
+  const ip = await requestIp();
+  if (!(await allowAttempt("message", user.id, ip, MESSAGE_IP))) return;
+
   // ใช้ id ของผู้รับ (ไม่ใช่ username) เพื่อรองรับการเปลี่ยนชื่อผู้ใช้
   const target = await db
     .prepare("SELECT id FROM users WHERE username = ?")
@@ -1420,7 +1461,12 @@ export async function updateAppearanceAction(formData: FormData) {
   const themeRaw = formData.get("theme");
   const theme = themeRaw ? String(themeRaw) : user.themePref;
   const lang = String(formData.get("lang") ?? "th");
-  const timezone = String(formData.get("timezone") ?? "Asia/Bangkok");
+  let timezone = String(formData.get("timezone") ?? "Asia/Bangkok");
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+  } catch {
+    timezone = "Asia/Bangkok"; // ชื่อ timezone ไม่ถูกต้อง → ค่าเริ่มต้น
+  }
 
   await db.prepare("UPDATE users SET theme = ?, lang = ?, timezone = ? WHERE id = ?").run(
     theme === "dark" || theme === "light" ? theme : "system",
@@ -1577,6 +1623,7 @@ async function viewerKey(): Promise<string> {
     vid = uid();
     store.set("sila_vid", vid, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
@@ -1632,6 +1679,15 @@ export async function createReportAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
 
   if (!targetId || !reason) redirect(`/report/${slug}?error=missing`);
+
+  const ip = await requestIp();
+  if (!(await allowAttempt("report", "", ip, REPORT_IP))) redirect(`/report/${slug}?error=limit`);
+
+  // targetType/targetId ต้องชี้ของจริง (กันการยิงรายงานขยะใส่ id มั่ว)
+  const table = targetType === "user" ? "users" : targetType === "project" ? "projects" : null;
+  if (!table) redirect(`/report/${slug}?error=missing`);
+  const target = await db.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ?`).get(targetId);
+  if (!target) redirect(`/report/${slug}?error=missing`);
 
   await db.prepare(
     "INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -1717,6 +1773,10 @@ export async function createProfilePostAction(formData: FormData) {
     .prepare("SELECT id FROM users WHERE username = ?")
     .get<{ id: string }>(username);
   if (!target || target.id === me.id) redirect(`/u/${username}`);
+
+  if (!(await allowAttempt("profile-post", me.id, await requestIp(), COMMENT_IP))) {
+    redirect(`/u/${username}`);
+  }
 
   const body = String(formData.get("body") ?? "").trim().slice(0, 600);
   const file = formData.get("image");

@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { clientIp } from "@/lib/request-ip";
+import { PLAY_WRITE_IP } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 
 const PATH = "/play/rehearsal-room-booking";
 
@@ -11,6 +14,7 @@ export async function bookRoomAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const roomId = String(formData.get("roomId") ?? "");
   const date = String(formData.get("date") ?? "").slice(0, 10);
@@ -37,6 +41,7 @@ export async function cancelBookingAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;
@@ -49,6 +54,7 @@ export async function payBookingAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;
@@ -62,6 +68,7 @@ export async function saveRoomAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect(`/login?next=${PATH}`);
   if (me.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const intent = String(formData.get("intent") ?? "save");
   const id = String(formData.get("id") ?? "");

@@ -35,6 +35,23 @@ export const FORGOT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
 /** reset-password: 10 ความพยายาม/IP/15 นาที (token เป็น 256-bit อยู่แล้ว — กันเพิ่มอีกชั้น) */
 export const RESET_IP: WindowPolicy = { max: 10, windowSec: 15 * 60 };
 
+/* ── นโยบายของ action ที่เขียนข้อมูล (ไม่ใช่ auth) ───────────────── */
+
+/** AI ask: 30 ครั้ง/ชั่วโมง ต่อ IP (ทั้งสมาชิกและผู้เยี่ยมชม) */
+export const AI_ASK_IP: WindowPolicy = { max: 30, windowSec: 60 * 60 };
+/** คอมเมนต์: 20 ครั้ง/ชั่วโมง ต่อ IP */
+export const COMMENT_IP: WindowPolicy = { max: 20, windowSec: 60 * 60 };
+/** แชท: 60 ข้อความ/ชั่วโมง ต่อ IP */
+export const MESSAGE_IP: WindowPolicy = { max: 60, windowSec: 60 * 60 };
+/** ให้ดาวโปรไฟล์: 30 ครั้ง/ชั่วโมง ต่อ IP */
+export const PROFILE_RATE_IP: WindowPolicy = { max: 30, windowSec: 60 * 60 };
+/** รายงานเนื้อหา/ผู้ใช้: 5 ครั้ง/ชั่วโมง ต่อ IP */
+export const REPORT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
+/** ถูกใจ (โปรเจค/คอมเมนต์): 120 ครั้ง/ชั่วโมง ต่อ IP */
+export const LIKE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+/** เขียนข้อมูลในมินิเกม (โพสต์/ตลาด/ตารางเรียน/จองห้อง): 120 ครั้ง/ชั่วโมง ต่อ IP */
+export const PLAY_WRITE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+
 /** คีย์ของตัวนับ: sha256(kind|id|ip) แบบ normalize ชื่อผู้ใช้/อีเมลเป็นตัวพิมพ์เล็ก */
 export function attemptHash(kind: string, id: string, ip: string): string {
   return createHash("sha256").update(`${kind}|${id.toLowerCase()}|${ip}`).digest("hex");
