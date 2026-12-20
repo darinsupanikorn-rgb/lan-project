@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Mascot from "@/components/Mascot";
+import { TOUR_OPEN_EVENT } from "@/lib/tour";
 
 /**
  * ทัวร์นำทางแบบมาสคอตเดินไปชี้เป้าต่าง ๆ ในหน้าเว็บ
@@ -86,6 +87,9 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
     }
   }, []);
 
+  /** ปิดชั่วคราว (Esc/คลิกพื้นหลัง) — ไม่จำ จะได้เปิดใหม่ครั้งถัดไปได้ */
+  const dismiss = useCallback(() => setIndex(-1), []);
+
   const next = useCallback(() => {
     const n = resolve(index + 1);
     if (n < 0) finish();
@@ -100,7 +104,9 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
   // เริ่มอัตโนมัติครั้งแรก (หรือเมื่อสั่ง ?tour=1)
   useEffect(() => {
     if (!mounted) return;
-    const force = new URLSearchParams(window.location.search).get("tour") === "1";
+    const tourParam = new URLSearchParams(window.location.search).get("tour");
+    if (tourParam === "0") return;
+    const force = tourParam === "1";
     let seen = false;
     try {
       seen = localStorage.getItem(STORAGE_KEY) === "done";
@@ -113,6 +119,16 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
     const timer = setTimeout(() => setIndex(first), 900);
     return () => clearTimeout(timer);
   }, [mounted, resolve]);
+
+  // เปิดทัวร์ซ้ำจากปุ่มภายนอกได้ (เช่น ? บน topbar)
+  useEffect(() => {
+    const onOpen = () => {
+      const first = resolve(0);
+      if (first >= 0) setIndex(first);
+    };
+    window.addEventListener(TOUR_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(TOUR_OPEN_EVENT, onOpen);
+  }, [resolve]);
 
   // วัดตำแหน่งเป้า + ติดตามการเลื่อนจอ/เปลี่ยนขนาดจอ
   useEffect(() => {
@@ -174,13 +190,13 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
   useEffect(() => {
     if (index < 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") finish();
+      if (e.key === "Escape") dismiss();
       else if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, finish, next, back]);
+  }, [index, dismiss, next, back]);
 
   if (!mounted || index < 0 || !hole || !viewport) return null;
 
@@ -189,7 +205,7 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
 
   return createPortal(
     <>
-      <div className="tour-blocker" />
+      <div className="tour-blocker" onClick={dismiss} />
       <div
         className="tour-hole"
         style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }}

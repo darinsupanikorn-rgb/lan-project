@@ -13980,3 +13980,120 @@ article.project-card .card-body {
 .chat-mutual-action {
   margin-top: 10px;
 }
+
+/* ---------- เมนูบัญชี (topbar) ---------- */
+.topbar-account {
+  position: relative;
+}
+
+.topbar-user {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.acct-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--ink-3);
+  transition: transform 0.18s;
+}
+
+.topbar-user.open .acct-chevron {
+  transform: rotate(180deg);
+}
+
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 80;
+  width: min(240px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.account-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 8px 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-menu-head .av {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+
+.account-menu-head span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-menu-head b,
+.account-menu-head em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-head b {
+  font-size: 13px;
+}
+
+.account-menu-head em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.account-menu a,
+.account-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu a:hover,
+.account-menu button:hover {
+  background: var(--surface-2);
+}
+
+.account-menu-logout {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.account-menu-logout button {
+  color: #e5484d;
+}
+
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .topbar .tour-btn {
+    display: none;
+  }
+}
