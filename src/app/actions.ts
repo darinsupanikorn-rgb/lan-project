@@ -8,6 +8,7 @@ import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById, isBlocked, isMutualFollow } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
+import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
@@ -863,8 +864,9 @@ async function saveUpload(file: unknown, kind: "image" | "video"): Promise<strin
   if (!ext || f.size > max) return "";
 
   const name = `${kind}-${uid()}${ext}`;
-  const buf = Buffer.from(await f.arrayBuffer());
-  if (!hasValidMediaSignature(buf, f.type)) return "";
+  const rawBuf = Buffer.from(await f.arrayBuffer());
+  if (!hasValidMediaSignature(rawBuf, f.type)) return "";
+  const buf = kind === "image" ? await optimizeImageForStorage(rawBuf, f.type) : rawBuf;
 
   // Storage เป็นที่เก็บหลักเมื่อตั้งค่าไว้: อัปโหลดก่อนตัดสินผล
   // (บน Vercel filesystem อ่านอย่างเดียว — การเขียนดิสก์ต้องไม่ทำให้ request พังเด็ดขาด)

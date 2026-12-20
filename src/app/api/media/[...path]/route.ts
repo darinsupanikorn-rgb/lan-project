@@ -1,7 +1,8 @@
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { optimizeMediaForServe } from "@/lib/image-optimize";
 import { visibleOwner } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
@@ -19,6 +20,14 @@ const TYPES: Record<string, string> = {
   ".webm": "video/webm",
 };
 
+async function readLocalIfExists(filePath: string): Promise<Buffer | null> {
+  try {
+    return await fs.readFile(filePath);
+  } catch {
+    return null;
+  }
+}
+
 /** ไฟล์นี้ผู้ชม (viewerId; null = ไม่ได้ล็อกอิน) เปิดดูได้ไหม — ไฟล์ต้องมีเจ้าของที่มองเห็นได้ทุกคน */
 async function canAccess(url: string, viewerId: string | null): Promise<boolean> {
   const access = await db.prepare(`WITH owners AS (
@@ -31,7 +40,7 @@ async function canAccess(url: string, viewerId: string | null): Promise<boolean>
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
   const { path: parts } = await params;
@@ -47,10 +56,10 @@ export async function GET(
   if (!type) return new NextResponse("Not found", { status: 404 });
 
   const url = `/uploads/${name}`;
-  const packaged = Object.values(CATEGORY_IMAGES).includes(url) || /^meta-(creative|edu|game|health|money|music|tools|travel)\.webp$/.test(name);
-  // สิทธิ์เข้าถึง: เช็คแบบ "ผู้ชมทั่วไป" ก่อน — ถ้าทุกคนเห็นได้ (โปรเจค approved / โปรไฟล์สาธารณะ)
-  // ให้ CDN cache ได้ ไม่ต้องถาม DB + ดาวน์โหลด Storage ใหม่ทุกครั้ง
-  // ถ้าไม่ใช่สาธารณะ ค่อยเช็คด้วยตัวผู้ใช้ที่ล็อกอิน (เช่นเจ้าของโปรเจคที่ยังรอตรวจ) และไม่ cache
+  const packaged =
+    Object.values(CATEGORY_IMAGES).includes(url) ||
+    /^meta-(creative|edu|game|health|money|music|tools|travel)\.webp$/.test(name);
+
   let isPublic = packaged;
   if (!packaged) {
     isPublic = await canAccess(url, null);
@@ -61,37 +70,51 @@ export async function GET(
       }
     }
   }
+
   const cacheControl = packaged
     ? "public, max-age=31536000, immutable"
     : isPublic
       ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
       : "private, no-store";
-  // Storage ก่อน (บน Vercel ไฟล์จริงอยู่ที่นั่น) — ไม่ตั้งค่า service key = ข้ามไปไฟล์ในดิสก์เหมือนเดิม
-  {
-    const stored = packaged ? null : await downloadObject(name);
-    if (stored) {
-      return new NextResponse(stored, {
-        headers: {
-          "Content-Type": type,
-          "Content-Length": String(stored.length),
-          "Cache-Control": cacheControl,
-          "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-        },
-      });
-    }
+
+
+  const accept = req.headers.get("accept");
+
+  // 1) ดึงจาก Supabase Storage ก่อน (บน Vercel ไฟล์ที่อัปโหลดจริงอยู่ที่นั่น)
+  const stored = packaged ? null : await downloadObject(name);
+  if (stored) {
+    const { data, contentType } = await optimizeMediaForServe(name, stored, type, accept);
+    return new NextResponse(data, {
+      headers: {
+        "Content-Type": contentType,
+        "Content-Length": String(data.byteLength),
+        "Cache-Control": cacheControl,
+        "Vary": "Accept",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+      },
+    });
   }
 
-  const managed = path.join(process.cwd(), 'data', 'uploads', name);
-  const file = !packaged && fs.existsSync(managed) ? managed : path.join(process.cwd(), "public", "uploads", name);
-  if (!fs.existsSync(file)) return new NextResponse("Not found", { status: 404 });
+  // 2) ตกกลับไปอ่านไฟล์ในดิสก์แบบ async (ไม่บล็อก Event Loop)
+  const managedPath = path.join(process.cwd(), "data", "uploads", name);
+  const publicPath = path.join(process.cwd(), "public", "uploads", name);
+  const diskData =
+    (!packaged ? await readLocalIfExists(managedPath) : null) ??
+    (await readLocalIfExists(publicPath));
 
-  const data = fs.readFileSync(file);
-  return new NextResponse(new Uint8Array(data), {
+  if (!diskData) return new NextResponse("Not found", { status: 404 });
+
+  const { data, contentType } = packaged
+    ? { data: new Uint8Array(diskData), contentType: type }
+    : await optimizeMediaForServe(name, diskData, type, accept);
+
+  return new NextResponse(data, {
     headers: {
-      "Content-Type": type,
-      "Content-Length": String(data.length),
+      "Content-Type": contentType,
+      "Content-Length": String(data.byteLength),
       "Cache-Control": cacheControl,
+      "Vary": "Accept",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
     },
