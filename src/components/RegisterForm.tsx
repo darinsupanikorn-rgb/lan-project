@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import GoogleIcon from "@/components/GoogleIcon";
+import GitHubIcon from "@/components/GitHubIcon";
 import PasswordInput from "@/components/PasswordInput";
 import PendingSubmit from "@/components/PendingSubmit";
 import { registerAction, type RegisterFormState } from "@/app/actions";
@@ -22,7 +23,7 @@ const ERRORS: Record<string, string> = {
 
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 
-export default function RegisterForm() {
+export default function RegisterForm({ githubHref }: { githubHref?: string | null } = {}) {
   const [state, formAction] = useActionState<RegisterFormState, FormData>(registerAction, null);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -97,6 +98,11 @@ export default function RegisterForm() {
       <a className="btn ghost auth-google" href="/api/auth/google">
         <GoogleIcon /> ดำเนินการต่อด้วย Google
       </a>
+      {githubHref && (
+        <a className="btn ghost auth-google auth-github" href={githubHref}>
+          <GitHubIcon /> ดำเนินการต่อด้วย GitHub
+        </a>
+      )}
 
       <div className="auth-links">
         <span>มีบัญชีอยู่แล้ว?</span>

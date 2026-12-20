@@ -14233,3 +14233,7 @@ strong {
     padding: 4px 10px !important;
   }
 }
+
+.auth-github {
+  margin-top: 8px;
+}
