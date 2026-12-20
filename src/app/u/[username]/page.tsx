@@ -123,7 +123,6 @@ export default async function ProfilePage({
             {isMine ? (
               <>
                 <Link className="btn soft" href="/settings">แก้ไขโปรไฟล์</Link>
-                <Link className="btn soft" href="/dashboard">แดชบอร์ด</Link>
                 <Link className="btn soft" href="/new">ลงโปรเจค</Link>
               </>
             ) : (
