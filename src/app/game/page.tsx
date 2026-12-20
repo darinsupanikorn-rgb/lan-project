@@ -1,14 +1,22 @@
 import Link from "next/link";
-import { createHash, randomBytes } from "node:crypto";
 import Avatar from "@/components/Avatar";
 import { submitGameResultAction } from "@/app/actions";
-import { db, uid } from "@/lib/db";
-import { currentGame } from "@/lib/queries";
+import { currentGame, issueGameSession } from "@/lib/queries";
+import { SITE_NAME } from "@/lib/site";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "มินิเกมประจำสัปดาห์ — Lan Project" };
+export const metadata = {
+  title: `มินิเกมประจำสัปดาห์ — ${SITE_NAME}`,
+  description: "ร่วมสนุกกับมินิเกมประจำสัปดาห์จากนักพัฒนาไทยบน Lan Project และจัดอันดับตารางผู้ชนะ",
+  alternates: { canonical: "/game" },
+  openGraph: {
+    title: `มินิเกมประจำสัปดาห์ — ${SITE_NAME}`,
+    description: "ร่วมสนุกกับมินิเกมประจำสัปดาห์จากนักพัฒนาไทยบน Lan Project",
+    url: "/game",
+  },
+};
 
 export default async function GamePage({
   searchParams,
@@ -19,25 +27,13 @@ export default async function GamePage({
   const game = await currentGame(me?.id ?? null);
   const { saved, error } = await searchParams;
 
-  // ออก play session token สำหรับบันทึกผล (เก็บแค่ hash ใน DB, token จริงอยู่ในฟอร์มของผู้เล่นเอง)
-  let playToken = "";
-  if (me && game.id) {
-    try {
-      await db.prepare("DELETE FROM game_sessions WHERE expires_at < now()").run();
-      playToken = randomBytes(32).toString("hex");
-      const tokenHash = createHash("sha256").update(playToken).digest("hex");
-      await db
-        .prepare("INSERT INTO game_sessions (id, token_hash, user_id, game_id, expires_at) VALUES (?, ?, ?, ?, now() + interval '45 minutes')")
-        .run(uid(), tokenHash, me.id, game.id);
-    } catch {
-      playToken = "";
-    }
-  }
+  // ออก play session token โดยล้างใบเก่าที่ยังไม่ได้ใช้ทิ้งก่อนเสมอ (มี active token ได้สูงสุด 1 ใบต่อคน)
+  const playToken = me && game.id ? await issueGameSession(me.id, game.id) : "";
 
   const live = game.featured?.links.find(
     (l) => l.kind === "live" && l.href && l.href !== "#",
   );
-  const playHref = live?.href ?? (game.featured ? `/p/${game.featured.slug}` : "/");
+  const playHref = game.featured ? "/api/game/play" : "/";
   const playExternal = Boolean(live);
 
   return (

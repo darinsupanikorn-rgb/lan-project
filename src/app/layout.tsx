@@ -12,6 +12,7 @@ import Topbar from "@/components/Topbar";
 import { getCurrentUser } from "@/lib/session";
 import { isAdminSessionUser } from "@/lib/admin";
 import { unreadMessages, unreadNotifications } from "@/lib/queries";
+import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /* Mitr — ใช้ทั้งหัวข้อและตัวเนื้อหา (ฟอนต์เดียวทั้งเว็บ) */
 const display = Mitr({
@@ -30,14 +31,30 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lan Project — space ของ นักพัฒนา และคนทั่วไป",
-  description:
-    "รวมโปรเจคที่นักพัฒนาไทยสร้างขึ้น ค้นด้วยปัญหาที่คุณมี แล้วลองใช้ได้ทันที",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_DEFAULT_TITLE,
+  description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
-  applicationName: "Lan Project",
+  applicationName: SITE_NAME,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
-    title: "Lan Project",
+    title: SITE_NAME,
     statusBarStyle: "default",
   },
   icons: {

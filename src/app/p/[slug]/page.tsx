@@ -14,11 +14,13 @@ import FollowButton from "@/components/FollowButton";
 import ForkButton from "@/components/ForkButton";
 import LikeButton from "@/components/LikeButton";
 import { timeAgo } from "@/lib/format";
+import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { effectiveStatusBadge } from "@/lib/links";
 import { parseVideo } from "@/lib/media";
 import { getProject, isFollowing, listComments } from "@/lib/queries";
 import { isPlayable } from "@/lib/playables";
 import { getCurrentUser } from "@/lib/session";
+import { absoluteUrl, SITE_NAME } from "@/lib/site";
 import { statusMeta } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
@@ -30,15 +32,37 @@ export async function generateMetadata({
 }) {
   const { slug } = await params;
   const project = await getProject(slug, (await getCurrentUser())?.id);
-  if (!project) return { title: "ไม่พบโปรเจค — Lan Project", robots: { index: false } };
+  if (!project) return { title: `ไม่พบโปรเจค — ${SITE_NAME}`, robots: { index: false } };
+
+  const isPublicIndexable =
+    project.moderationStatus === "approved" &&
+    project.author.visibility === "public" &&
+    !project.author.banned;
+
+  const ogImage = absoluteUrl(
+    project.coverUrl || CATEGORY_IMAGES[project.category] || "/opengraph-image",
+  );
+  const canonicalPath = `/p/${encodeURIComponent(project.slug)}`;
+
   return {
-    title: `${project.title} — Lan Project`,
+    title: `${project.title} — ${SITE_NAME}`,
     description: project.tagline,
+    alternates: { canonical: canonicalPath },
+    robots: isPublicIndexable ? undefined : { index: false, follow: false },
     openGraph: {
       title: project.title,
       description: project.tagline,
+      url: canonicalPath,
+      siteName: SITE_NAME,
+      locale: "th_TH",
       type: "article",
-      images: project.coverUrl ? [project.coverUrl] : undefined,
+      images: [{ url: ogImage, alt: project.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${project.title} — ${SITE_NAME}`,
+      description: project.tagline,
+      images: [ogImage],
     },
   };
 }
@@ -68,9 +92,11 @@ export default async function ProjectPage({
     : /การเงิน/.test(project.category)
       ? "finance"
       : null;
-  const comments = await listComments(project.id, user?.id ?? null);
+  const [comments, following] = await Promise.all([
+    listComments(project.id, user?.id ?? null),
+    user ? isFollowing(user.id, dev.id) : Promise.resolve(false),
+  ]);
   const video = parseVideo(project.videoUrl);
-  const following = user ? await isFollowing(user.id, dev.id) : false;
   const isMine = user?.id === dev.id;
 
   return (

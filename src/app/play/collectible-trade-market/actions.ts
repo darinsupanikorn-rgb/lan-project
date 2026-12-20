@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
+import { cleanUgcText } from "@/lib/sanitize";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -16,12 +17,12 @@ export async function createMarketItemAction(formData: FormData) {
   if (me.banned) redirect("/login?banned=1");
   if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
-  const title = String(formData.get("title") ?? "").trim().slice(0, 80);
+  const title = cleanUgcText(formData.get("title"), 80, { singleLine: true });
   if (!title) return;
 
-  const category = String(formData.get("category") ?? "").trim().slice(0, 30);
-  const condition = String(formData.get("condition") ?? "").trim().slice(0, 20);
-  const description = String(formData.get("description") ?? "").trim().slice(0, 300);
+  const category = cleanUgcText(formData.get("category"), 30, { singleLine: true });
+  const condition = cleanUgcText(formData.get("condition"), 20, { singleLine: true });
+  const description = cleanUgcText(formData.get("description"), 300);
   const priceRaw = Number(formData.get("price") ?? 0);
   const price = Number.isFinite(priceRaw) ? Math.max(0, Math.round(priceRaw)) : 0;
 

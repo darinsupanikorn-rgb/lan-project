@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -120,6 +121,10 @@ export async function GET(req: Request) {
         .prepare("UPDATE projects SET link_status = ?, link_checked_at = ? WHERE id = ?")
         .run(status, now(), r.projectId);
     }
+  }
+
+  if (targets.length > 0) {
+    revalidateTag("home-feed", "max");
   }
 
   return NextResponse.json({ checked: targets.length, ok, dead });

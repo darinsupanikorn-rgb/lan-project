@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db, now, uid } from "@/lib/db";
+import { db, now, transaction, uid } from "@/lib/db";
+import { cleanUgcText } from "@/lib/sanitize";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -16,9 +17,9 @@ export async function createPostAction(formData: FormData) {
   if (me.banned) redirect("/login?banned=1");
   if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
-  const body = String(formData.get("body") ?? "").trim().slice(0, 500);
+  const body = cleanUgcText(formData.get("body"), 500);
   if (!body) return;
-  const game = String(formData.get("game") ?? "").trim().slice(0, 40);
+  const game = cleanUgcText(formData.get("game"), 40, { singleLine: true });
 
   await db
     .prepare("INSERT INTO gc_posts (id, user_id, body, game, created_at) VALUES (?, ?, ?, ?, ?)")
@@ -36,17 +37,18 @@ export async function togglePostLikeAction(formData: FormData) {
   const postId = String(formData.get("id") ?? "");
   if (!postId) return;
 
-  const existing = await db
-    .prepare("SELECT 1 AS x FROM gc_likes WHERE post_id = ? AND user_id = ?")
-    .get(postId, me.id);
-
-  if (existing) {
-    await db.prepare("DELETE FROM gc_likes WHERE post_id = ? AND user_id = ?").run(postId, me.id);
-  } else {
-    await db
-      .prepare("INSERT INTO gc_likes (post_id, user_id, created_at) VALUES (?, ?, ?)")
-      .run(postId, me.id, now());
-  }
+  await transaction(async (tx) => {
+    const del = await tx
+      .prepare("DELETE FROM gc_likes WHERE post_id = ? AND user_id = ?")
+      .run(postId, me.id);
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO gc_likes (post_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT (post_id, user_id) DO NOTHING",
+        )
+        .run(postId, me.id, now());
+    }
+  });
 
   revalidatePath(PATH);
 }
@@ -58,7 +60,7 @@ export async function addPostCommentAction(formData: FormData) {
   if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const postId = String(formData.get("postId") ?? "");
-  const body = String(formData.get("body") ?? "").trim().slice(0, 300);
+  const body = cleanUgcText(formData.get("body"), 300);
   if (!postId || !body) return;
 
   await db

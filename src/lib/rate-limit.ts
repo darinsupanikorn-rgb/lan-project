@@ -51,6 +51,9 @@ export const REPORT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
 export const LIKE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
 /** เขียนข้อมูลในมินิเกม (โพสต์/ตลาด/ตารางเรียน/จองห้อง): 120 ครั้ง/ชั่วโมง ต่อ IP */
 export const PLAY_WRITE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+/** บันทึกผลมินิเกมประจำสัปดาห์: 6 ความพยายาม/ชั่วโมง ต่อผู้ใช้+IP และจำกัดบันทึกสำเร็จ 3 ครั้ง/วัน */
+export const GAME_SUBMIT_IP: WindowPolicy = { max: 6, windowSec: 60 * 60 };
+export const GAME_DAILY_SAVE_MAX = 3;
 
 /** คีย์ของตัวนับ: sha256(kind|id|ip) แบบ normalize ชื่อผู้ใช้/อีเมลเป็นตัวพิมพ์เล็ก */
 export function attemptHash(kind: string, id: string, ip: string): string {

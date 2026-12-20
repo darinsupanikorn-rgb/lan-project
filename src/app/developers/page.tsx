@@ -1,10 +1,20 @@
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { listUsers } from "@/lib/queries";
+import { SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "นักพัฒนา — Lan Project" };
+export const metadata = {
+  title: `นักพัฒนา — ${SITE_NAME}`,
+  description: "ค้นหาและติดตามนักพัฒนาบน Lan Project ดูผลงานและโปรเจคที่เปิดให้ลองใช้จริง",
+  alternates: { canonical: "/developers" },
+  openGraph: {
+    title: `นักพัฒนา — ${SITE_NAME}`,
+    description: "ค้นหาและติดตามนักพัฒนาบน Lan Project",
+    url: "/developers",
+  },
+};
 
 const ROLE_LABEL = {
   viewer: "ผู้เข้าชม",

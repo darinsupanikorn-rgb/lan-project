@@ -1,8 +1,12 @@
+import { createHash, randomBytes } from "node:crypto";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { adminSqlList } from "./admin";
-import { db } from "./db";
+import { db, uid } from "./db";
 import { hiddenUsernames } from "./hidden-users";
-import { termMatchesText, thaiSegments } from "./search";
+import { hasValidLiveLink, sanitizeExternalHref } from "./links";
+import { PLAYABLES } from "./playables";
+import { expandQuery, POPULAR_QUERIES, termMatchesText, thaiSegments } from "./search";
 import { weekId, weekLabel } from "./week";
 
 /* ------------------------------------------------------------
@@ -182,40 +186,61 @@ const USER_SELECT = `
   FROM users u
 `;
 
-/* อันดับนักพัฒนา: like ×3 + คอมเมนต์ ×2 + รีโปรเจค ×4 + ผลงาน ×5 */
-let rankCache: { at: number; map: Map<string, number> } | null = null;
+/* อันดับนักพัฒนา: like ×3 + คอมเมนต์ ×2 + รีโปรเจค ×4 + ผลงาน ×5 (คำนวณแบบ Set-based CTE + Cache ข้าม Request) */
+const loadCachedRankRecord = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const rows = await db
+      .prepare(
+        `WITH proj_stats AS (
+           SELECT
+             p.id,
+             p.author_id,
+             COALESCE(l.cnt, 0) * 3 + COALESCE(c.cnt, 0) * 2 + COALESCE(f.cnt, 0) * 4 + 5 AS pts
+           FROM projects p
+           LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM likes GROUP BY project_id) l ON l.project_id = p.id
+           LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM comments GROUP BY project_id) c ON c.project_id = p.id
+           LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM forks GROUP BY project_id) f ON f.project_id = p.id
+           WHERE coalesce(p.moderation_status, 'approved') = 'approved'
+         )
+         SELECT u.id, COALESCE(SUM(ps.pts), 0)::int AS score
+         FROM users u
+         LEFT JOIN proj_stats ps ON ps.author_id = u.id
+         WHERE u.role IN ('developer', 'both') OR ps.id IS NOT NULL
+         GROUP BY u.id`,
+      )
+      .all<{ id: string; score: number }>();
 
-const rankTable = cache(async () => {
-  if (rankCache && Date.now() - rankCache.at < 10_000) return rankCache.map;
-  const rows = await db
-    .prepare(
-      `SELECT u.id,
-         COALESCE((
-           SELECT SUM(
-             (SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) * 3 +
-             (SELECT COUNT(*) FROM comments c WHERE c.project_id = p.id) * 2 +
-             (SELECT COUNT(*) FROM forks f WHERE f.project_id = p.id) * 4
-           )::int
-           FROM projects p WHERE p.author_id = u.id AND coalesce(p.moderation_status, 'approved') = 'approved'
-         ), 0)
-         + (SELECT COUNT(*) FROM projects p2 WHERE p2.author_id = u.id AND coalesce(p2.moderation_status, 'approved') = 'approved') * 5 AS score
-       FROM users u
-       WHERE u.role IN ('developer', 'both')
-          OR EXISTS (SELECT 1 FROM projects p3 WHERE p3.author_id = u.id AND coalesce(p3.moderation_status, 'approved') = 'approved')`,
-    )
-    .all<{ id: string; score: number }>();
+    const sorted = rows.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    const out: Record<string, number> = {};
+    for (let i = 0; i < sorted.length; i++) {
+      out[sorted[i].id] = i + 1;
+    }
+    return out;
+  },
+  ["dev-ranks-v1"],
+  { revalidate: 120, tags: ["ranks", "home-feed"] },
+);
 
-  const sorted = rows.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
-  const map = new Map(sorted.map((r, i) => [r.id, i + 1]));
-  rankCache = { at: Date.now(), map };
-  return map;
+const rankTable = cache(async (): Promise<Record<string, number>> => {
+  return loadCachedRankRecord();
 });
 
+function sanitizeUserLinks(raw: { label: string; href: string }[]): { label: string; href: string }[] {
+  const out: { label: string; href: string }[] = [];
+  for (const item of raw) {
+    if (!item || typeof item.href !== "string") continue;
+    const safeHref = sanitizeExternalHref(item.href);
+    if (!safeHref) continue;
+    out.push({ label: String(item.label || safeHref).slice(0, 200), href: safeHref });
+  }
+  return out;
+}
+
 function toUser(row: UserRow, devRank: number, ownSettings = false, profileVisible = false): UserView {
-  const show = ownSettings || profileVisible || row.visibility === 'public';
+  const show = ownSettings || profileVisible || row.visibility === "public";
   const bio = show ? row.bio ?? "" : "";
   const skills = show ? parseJson<string[]>(row.skills, []) : [];
-  const links = show ? parseJson<{ label: string; href: string }[]>(row.links, []) : [];
+  const links = show ? sanitizeUserLinks(parseJson<{ label: string; href: string }[]>(row.links, [])) : [];
 
   let trust = 2.4;
   if (row.verified === 1) trust += 0.5;
@@ -289,15 +314,28 @@ export const getUserById = cache(async (id: string, ownSettings = false): Promis
   const row = await db.prepare(`${USER_SELECT} WHERE u.id = ?`).get<UserRow>(id);
   if (!row) return null;
   const ranks = await rankTable();
-  return toUser(row, ranks.get(row.id) ?? 0, ownSettings);
+  return toUser(row, ranks[row.id] ?? 0, ownSettings);
 });
+
+/** ดึงข้อมูลผู้ใช้หลายคนพร้อมกันใน 1 Query (ตัดปัญหา N+1 บนหน้าแรก โปรไฟล์ คอมเมนต์ แชท และตารางคะแนน) */
+export async function getUsersByIds(ids: string[]): Promise<Map<string, UserView>> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (!unique.length) return new Map();
+  const [rows, ranks] = await Promise.all([
+    db.prepare(`${USER_SELECT} WHERE u.id = ANY(?)`).all<UserRow>(unique),
+    rankTable(),
+  ]);
+  return new Map(rows.map((r) => [r.id, toUser(r, ranks[r.id] ?? 0)] as const));
+}
 
 export const getUserByUsername = cache(async (username: string, viewerId?: string): Promise<UserView | null> => {
   const row = await db.prepare(`${USER_SELECT} WHERE u.username = ?`).get<UserRow>(username);
   if (!row) return null;
   const ranks = await rankTable();
-  const visible = viewerId === row.id || (!!viewerId && row.visibility === 'followers' && await isFollowing(viewerId,row.id));
-  return toUser(row, ranks.get(row.id) ?? 0, false, visible);
+  const visible =
+    viewerId === row.id ||
+    (!!viewerId && row.visibility === "followers" && (await isFollowing(viewerId, row.id)));
+  return toUser(row, ranks[row.id] ?? 0, false, visible);
 });
 
 export async function listUsers(limit = 20): Promise<UserView[]> {
@@ -305,11 +343,11 @@ export async function listUsers(limit = 20): Promise<UserView[]> {
   const where = hidden.length
     ? `WHERE lower(u.username) NOT IN (${hidden.map(() => "?").join(",")})`
     : "";
-  const rows = await db
-    .prepare(`${USER_SELECT} ${where} ORDER BY u.created_at LIMIT ?`)
-    .all<UserRow>(...hidden, limit);
-  const ranks = await rankTable();
-  return rows.map((r) => toUser(r, ranks.get(r.id) ?? 0));
+  const [rows, ranks] = await Promise.all([
+    db.prepare(`${USER_SELECT} ${where} ORDER BY u.created_at LIMIT ?`).all<UserRow>(...hidden, limit),
+    rankTable(),
+  ]);
+  return rows.map((r) => toUser(r, ranks[r.id] ?? 0));
 }
 
 /** ค้นหาผู้ใช้จากชื่อผู้ใช้หรือชื่อที่แสดง (ไม่รวมบัญชีที่ถูกระงับ) */
@@ -331,12 +369,12 @@ export async function searchUsers(term: string, limit = 6): Promise<UserView[]> 
        LIMIT ?`,
     )
     .all<{ id: string }>(...hidden, like, like, t, limit);
-  const users = await Promise.all(rows.map((r) => getUserById(r.id)));
-  return users.filter((u): u is UserView => u !== null);
+  const byId = await getUsersByIds(rows.map((r) => r.id));
+  return rows.map((r) => byId.get(r.id)).filter((u): u is UserView => Boolean(u));
 }
 
 /* ------------------------------------------------------------
-   Projects
+   Projects & Quality Gate / Author Cap
    ------------------------------------------------------------ */
 
 type ProjectRow = {
@@ -388,6 +426,24 @@ const PROJECT_SELECT = `
 const POPULARITY = `(SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) * 3
   + (SELECT COUNT(*) FROM comments c WHERE c.project_id = p.id) * 2`;
 
+function sanitizeProjectLinks(
+  rows: { kind: string; label: string | null; href: string | null }[],
+): ProjectView["links"] {
+  const out: ProjectView["links"] = [];
+  for (const l of rows) {
+    const rawHref = String(l.href ?? "").trim();
+    if (!rawHref || rawHref === "#") continue;
+    const safeHref = sanitizeExternalHref(rawHref);
+    if (!safeHref) continue;
+    out.push({
+      kind: String(l.kind),
+      label: String(l.label ?? ""),
+      href: safeHref,
+    });
+  }
+  return out;
+}
+
 function buildProject(
   row: ProjectRow,
   author: UserView,
@@ -395,7 +451,6 @@ function buildProject(
   liked: boolean,
   forked: boolean,
 ): ProjectView {
-
   return {
     id: row.id,
     slug: row.slug,
@@ -449,13 +504,13 @@ async function toProject(row: ProjectRow, viewerId?: string | null): Promise<Pro
       : Promise.resolve(undefined),
   ]);
 
-  const links = linkRows.map((l) => ({
-    kind: String(l.kind),
-    label: String(l.label ?? ""),
-    href: String(l.href ?? ""),
-  }));
-
-  return buildProject(row, author!, links, Boolean(likedRow), Boolean(forkedRow));
+  return buildProject(
+    row,
+    author!,
+    sanitizeProjectLinks(linkRows),
+    Boolean(likedRow),
+    Boolean(forkedRow),
+  );
 }
 
 /**
@@ -471,8 +526,8 @@ async function toProjects(
   const ids = rows.map((r) => r.id);
   const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
 
-  const [authorRows, linkRows, likedRows, forkedRows] = await Promise.all([
-    db.prepare(`${USER_SELECT} WHERE u.id = ANY(?)`).all<UserRow>(authorIds),
+  const [authors, linkRows, likedRows, forkedRows] = await Promise.all([
+    getUsersByIds(authorIds),
     db
       .prepare(
         "SELECT project_id, kind, label, href FROM project_links WHERE project_id = ANY(?) ORDER BY id",
@@ -490,34 +545,125 @@ async function toProjects(
       : Promise.resolve([]),
   ]);
 
-  const ranks = await rankTable();
-  const authors = new Map(
-    authorRows.map((r) => [r.id, toUser(r, ranks.get(r.id) ?? 0)] as const),
-  );
-
-  const linksBy = new Map<string, ProjectView["links"]>();
+  const rawLinksBy = new Map<string, { kind: string; label: string | null; href: string | null }[]>();
   for (const l of linkRows) {
-    const list = linksBy.get(l.project_id) ?? [];
-    list.push({
-      kind: String(l.kind),
-      label: String(l.label ?? ""),
-      href: String(l.href ?? ""),
-    });
-    linksBy.set(l.project_id, list);
+    const list = rawLinksBy.get(l.project_id) ?? [];
+    list.push(l);
+    rawLinksBy.set(l.project_id, list);
   }
 
   const liked = new Set(likedRows.map((r) => r.project_id));
   const forked = new Set(forkedRows.map((r) => r.project_id));
 
-  return rows.map((row) =>
-    buildProject(
-      row,
-      authors.get(row.author_id)!,
-      linksBy.get(row.id) ?? [],
-      liked.has(row.id),
-      forked.has(row.id),
-    ),
+  return rows
+    .map((row) => {
+      const author = authors.get(row.author_id);
+      if (!author) return null;
+      return buildProject(
+        row,
+        author,
+        sanitizeProjectLinks(rawLinksBy.get(row.id) ?? []),
+        liked.has(row.id),
+        forked.has(row.id),
+      );
+    })
+    .filter((p): p is ProjectView => p !== null);
+}
+
+/* ---------------- Quality Gate & Tiered Author Cap ---------------- */
+
+const TEST_SPAM_RE =
+  /^(test|testing|asdf+|qwer+|zxcv+|1234+|0000+|xxx+|zzz+|demo\s*\d*|sample\s*\d*|เทส|เทสต์|ทดสอบ)(\s*[-_#]?\s*\d*)$/i;
+
+export function isTestSpamProject(p: Pick<ProjectView, "title" | "tagline" | "pinned">): boolean {
+  if (p.pinned) return false;
+  const title = p.title.trim();
+  const tagline = p.tagline.trim();
+  return TEST_SPAM_RE.test(title) || TEST_SPAM_RE.test(tagline);
+}
+
+export function isHeroQualityProject(p: ProjectView): boolean {
+  if (p.moderationStatus !== "approved") return false;
+  if (p.author.banned || p.author.visibility !== "public") return false;
+  if (p.status !== "live") return false;
+  if (p.linkStatus === "dead") return false;
+  if (!hasValidLiveLink(p)) return false;
+  if (isTestSpamProject(p)) return false;
+  if (p.title.trim().length < 3 || p.tagline.trim().length < 8) return false;
+  if (p.description.trim().length < 20) return false;
+  return true;
+}
+
+export function isShelfQualityProject(p: ProjectView): boolean {
+  if (p.moderationStatus !== "approved") return false;
+  if (p.author.banned) return false;
+  if (p.linkStatus === "dead") return false;
+  if (isTestSpamProject(p)) return false;
+  return true;
+}
+
+/**
+ * คัดโปรเจคตาม Quality Gate + Author Cap แบบจัดลำดับขั้น (Tiered):
+ * 1) ให้สิทธิ์นักพัฒนาแต่ละคนไม่เกิน maxPerAuthor ชิ้นจากกลุ่มโปรเจคคุณภาพก่อนเสมอ
+ * 2) หากในระบบมีจำนวนนักพัฒนาที่ผ่านเกณฑ์น้อยกว่าจำนวนช่อง (เช่น ช่วงเริ่มต้นที่มี solodev เป็นหลัก)
+ *    จะเติมโปรเจคคุณภาพที่ใช้งานได้จริงแบบสลับคน (round-robin) ให้ครบก่อน
+ * 3) หากยังไม่ครบจริง ๆ จึงค่อยเติมจากโปรเจคทั่วไปที่ไม่ใช่สแปม/ลิงก์ตาย
+ */
+export function selectWithTieredAuthorCap(
+  candidates: ProjectView[],
+  opts: { limit: number; maxPerAuthor: number; mode: "hero" | "shelf" },
+): ProjectView[] {
+  const { limit, maxPerAuthor, mode } = opts;
+  if (limit <= 0 || !candidates.length) return [];
+
+  const isQuality = mode === "hero" ? isHeroQualityProject : isShelfQualityProject;
+  const primary = candidates.filter(isQuality);
+  const primaryIds = new Set(primary.map((p) => p.id));
+  const fallback = candidates.filter(
+    (p) => !primaryIds.has(p.id) && isShelfQualityProject(p),
   );
+
+  const picked: ProjectView[] = [];
+  const pickedIds = new Set<string>();
+  const authorCounts = new Map<string, number>();
+
+  const fillFromPool = (pool: ProjectView[], cap: number) => {
+    for (const p of pool) {
+      if (picked.length >= limit) break;
+      if (pickedIds.has(p.id)) continue;
+      const c = authorCounts.get(p.author.id) ?? 0;
+      if (c >= cap) continue;
+      picked.push(p);
+      pickedIds.add(p.id);
+      authorCounts.set(p.author.id, c + 1);
+    }
+  };
+
+  // Tier 1: โปรเจคคุณภาพภายใต้เพดาน maxPerAuthor
+  fillFromPool(primary, maxPerAuthor);
+
+  // Tier 2: ถ้ายังไม่ครบจำนวนช่อง ค่อยผ่อนเพดานทีละ 1 แบบ round-robin เฉพาะโปรเจคคุณภาพที่ใช้งานได้จริง
+  let overflowCap = maxPerAuthor + 1;
+  while (picked.length < limit && picked.length < primary.length) {
+    const before = picked.length;
+    fillFromPool(primary, overflowCap);
+    if (picked.length === before) break;
+    overflowCap++;
+  }
+
+  // Tier 3: Fallback เผื่อ DB ทดสอบมีโปรเจค live น้อยกว่าจำนวนช่อง
+  if (picked.length < limit && fallback.length > 0) {
+    fillFromPool(fallback, maxPerAuthor);
+    let fbCap = maxPerAuthor + 1;
+    while (picked.length < limit) {
+      const before = picked.length;
+      fillFromPool(fallback, fbCap);
+      if (picked.length === before) break;
+      fbCap++;
+    }
+  }
+
+  return picked;
 }
 
 export async function getProject(slug: string, viewerId?: string | null): Promise<ProjectView | null> {
@@ -531,17 +677,30 @@ export async function getProjectById(id: string, viewerId?: string | null): Prom
 }
 
 export async function listProjects(
-  opts: { order?: "popular" | "new"; limit?: number; viewerId?: string | null } = {},
+  opts: {
+    order?: "popular" | "new";
+    limit?: number;
+    viewerId?: string | null;
+    maxPerAuthor?: number;
+    qualityGate?: "hero" | "shelf";
+  } = {},
 ): Promise<ProjectView[]> {
-  const { order = "popular", limit = 50, viewerId } = opts;
+  const { order = "popular", limit = 50, viewerId, maxPerAuthor, qualityGate } = opts;
   const orderBy =
     order === "new"
       ? "p.pinned DESC, p.published_at DESC"
-      : `${POPULARITY} DESC, p.published_at DESC`;
+      : `p.pinned DESC, ${POPULARITY} DESC, p.published_at DESC`;
+  const fetchLimit = maxPerAuthor || qualityGate ? Math.max(limit * 6, 40) : limit;
   const rows = await db
     .prepare(`${PROJECT_SELECT} ORDER BY ${orderBy} LIMIT ?`)
-    .all<ProjectRow>(viewerId ?? null, limit);
-  return toProjects(rows, viewerId);
+    .all<ProjectRow>(viewerId ?? null, fetchLimit);
+  const hydrated = await toProjects(rows, viewerId);
+  if (!maxPerAuthor && !qualityGate) return hydrated.slice(0, limit);
+  return selectWithTieredAuthorCap(hydrated, {
+    limit,
+    maxPerAuthor: maxPerAuthor ?? limit,
+    mode: qualityGate ?? "shelf",
+  });
 }
 
 export async function listProjectsByAuthor(
@@ -594,7 +753,6 @@ export async function searchProjects(terms: string[], viewerId?: string | null):
         for (const f of fields) {
           if (!termMatchesText(t, f.lower, f.segs)) continue;
           score += f.weight;
-          // คำตรงเต็มได้แต้มเพิ่ม กันผลที่บังเอิญมีคำพ้อง
           if (f.segs.has(t)) score += 1;
         }
       }
@@ -604,6 +762,183 @@ export async function searchProjects(terms: string[], viewerId?: string | null):
     .sort((a, b) => b.score - a.score);
 
   return toProjects(scored.map((x) => x.row).slice(0, 60), viewerId);
+}
+
+/**
+ * คำนวณชิปคำค้นยอดนิยมที่มีผลลัพธ์จริงด้วย 1 Query เบา ๆ และ Cache ไว้ 5 นาที
+ * (แทนการยิง searchProjects() เต็มรูปแบบ 8–10 ครั้งทุกครั้งที่มีคนเปิดหน้าแรก)
+ */
+const loadCachedPopularChips = unstable_cache(
+  async (): Promise<{ label: string; q: string }[]> => {
+    const rows = await db
+      .prepare(
+        `SELECT p.title, p.tagline, p.problem, p.category, p.tech
+         FROM projects p
+         JOIN users u ON u.id = p.author_id
+         WHERE u.visibility = 'public'
+           AND coalesce(u.banned, 0) = 0
+           AND coalesce(p.moderation_status, 'approved') = 'approved'
+         LIMIT 300`,
+      )
+      .all<{
+        title: string | null;
+        tagline: string | null;
+        problem: string | null;
+        category: string | null;
+        tech: string | null;
+      }>();
+
+    if (!rows.length) return [];
+
+    const indexed = rows.map((r) =>
+      [r.title ?? "", r.tagline ?? "", r.problem ?? "", r.category ?? "", r.tech ?? ""].map(
+        (text) => ({ lower: text.toLowerCase(), segs: new Set(thaiSegments(text)) }),
+      ),
+    );
+
+    const matched: { label: string; q: string }[] = [];
+    for (const chip of POPULAR_QUERIES) {
+      const terms = expandQuery(chip.q).map((t) => t.trim().toLowerCase()).filter(Boolean);
+      const hit = indexed.some((fields) =>
+        terms.some((term) => fields.some((f) => termMatchesText(term, f.lower, f.segs))),
+      );
+      if (hit) {
+        matched.push({ label: chip.label, q: chip.q });
+        if (matched.length >= 6) break;
+      }
+    }
+    return matched;
+  },
+  ["home-popular-chips-v1"],
+  { revalidate: 300, tags: ["home-feed", "projects"] },
+);
+
+export type PublicHomeSnapshot = {
+  featured: ProjectView[];
+  popular: ProjectView[];
+  newest: ProjectView[];
+  cats: { category: string; count: number }[];
+  game: GameView;
+  news: NewsItem[];
+  chips: { label: string; q: string }[];
+};
+
+const loadCachedPublicHomeSnapshot = unstable_cache(
+  async (): Promise<PublicHomeSnapshot> => {
+    const [popRows, newRows, cats, game, newsThisWeek, newsLatest, chips] = await Promise.all([
+      db
+        .prepare(`${PROJECT_SELECT} ORDER BY p.pinned DESC, ${POPULARITY} DESC, p.published_at DESC LIMIT 60`)
+        .all<ProjectRow>(null),
+      db
+        .prepare(`${PROJECT_SELECT} ORDER BY p.pinned DESC, p.published_at DESC LIMIT 60`)
+        .all<ProjectRow>(null),
+      categoryCounts(null),
+      currentGame(null),
+      weeklyNews(weekId()),
+      weeklyNews(undefined, 5),
+      loadCachedPopularChips(),
+    ]);
+
+    // รวม Row ที่ซ้ำกันให้ Hydrate ผู้เขียนและลิงก์แค่รอบเดียว
+    const mergedMap = new Map<string, ProjectRow>();
+    for (const r of popRows) mergedMap.set(r.id, r);
+    for (const r of newRows) if (!mergedMap.has(r.id)) mergedMap.set(r.id, r);
+    const hydratedAll = await toProjects(Array.from(mergedMap.values()), null);
+    const byId = new Map(hydratedAll.map((p) => [p.id, p]));
+
+    const popCandidates = popRows.map((r) => byId.get(r.id)).filter((p): p is ProjectView => Boolean(p));
+    const newCandidates = newRows.map((r) => byId.get(r.id)).filter((p): p is ProjectView => Boolean(p));
+
+    // Hero: Quality Gate เข้มงวด (ต้อง live + ลิงก์ไม่เสีย + ไม่ใช่โปรเจคเทสต์) + จำกัดนักพัฒนาละ 1 ชิ้นใน Tier แรก
+    const featured = selectWithTieredAuthorCap(popCandidates, {
+      limit: 5,
+      maxPerAuthor: 1,
+      mode: "hero",
+    });
+
+    // ยอดนิยมตอนนี้: จำกัดนักพัฒนาละ 2 ชิ้นใน Tier แรก
+    const popular = selectWithTieredAuthorCap(popCandidates, {
+      limit: 6,
+      maxPerAuthor: 2,
+      mode: "shelf",
+    });
+
+    // มาใหม่: ไม่ซ้ำกับยอดนิยม และจำกัดนักพัฒนาละ 1 ชิ้นใน Tier แรก กันคนเดียวลงรัวกลบคนอื่น
+    const popularSlugs = new Set(popular.map((p) => p.slug));
+    const newestFiltered = newCandidates.filter((p) => !popularSlugs.has(p.slug));
+    const newest = selectWithTieredAuthorCap(newestFiltered, {
+      limit: 4,
+      maxPerAuthor: 1,
+      mode: "shelf",
+    });
+
+    const news = newsThisWeek.length ? newsThisWeek : newsLatest;
+
+    return { featured, popular, newest, cats, game, news, chips };
+  },
+  ["public-home-snapshot-v1"],
+  { revalidate: 60, tags: ["home-feed"] },
+);
+
+/**
+ * ดึงข้อมูลหน้าแรกทั้งหมด:
+ * - ผู้เยี่ยมชมทั่วไป (Guest): อ่านจาก Server Cache 60 วินาที (0 DB Queries ตอน Cache อุ่น)
+ * - สมาชิกที่ล็อกอิน: อ่าน Snapshot เดียวกันแล้วทับเฉพาะสถานะ liked/forked ของผู้ชม + แนะนำสำหรับคุณ
+ */
+export async function getHomeFeed(
+  viewerId: string | null,
+  recCats: string[],
+): Promise<PublicHomeSnapshot & { recs: ProjectView[] }> {
+  const snap = await loadCachedPublicHomeSnapshot();
+  if (!viewerId) {
+    return { ...snap, recs: [] };
+  }
+
+  const displayedIds = Array.from(
+    new Set([
+      ...snap.featured.map((p) => p.id),
+      ...snap.popular.map((p) => p.id),
+      ...snap.newest.map((p) => p.id),
+      ...(snap.game.featured ? [snap.game.featured.id] : []),
+    ]),
+  );
+
+  const [likedRows, forkedRows, recs, viewerCats] = await Promise.all([
+    displayedIds.length
+      ? db
+          .prepare("SELECT project_id FROM likes WHERE user_id = ? AND project_id = ANY(?)")
+          .all<{ project_id: string }>(viewerId, displayedIds)
+      : Promise.resolve([]),
+    displayedIds.length
+      ? db
+          .prepare("SELECT project_id FROM forks WHERE user_id = ? AND project_id = ANY(?)")
+          .all<{ project_id: string }>(viewerId, displayedIds)
+      : Promise.resolve([]),
+    recCats.length ? recommendedProjects(recCats, viewerId, 6) : Promise.resolve([]),
+    categoryCounts(viewerId),
+  ]);
+
+  const liked = new Set(likedRows.map((r) => r.project_id));
+  const forked = new Set(forkedRows.map((r) => r.project_id));
+  const overlay = (p: ProjectView): ProjectView => ({
+    ...p,
+    liked: liked.has(p.id),
+    forked: forked.has(p.id),
+  });
+
+  return {
+    featured: snap.featured.map(overlay),
+    popular: snap.popular.map(overlay),
+    newest: snap.newest.map(overlay),
+    cats: viewerCats,
+    game: {
+      ...snap.game,
+      featured: snap.game.featured ? overlay(snap.game.featured) : null,
+    },
+    news: snap.news,
+    chips: snap.chips,
+    recs,
+  };
 }
 
 export async function listProjectsByCategory(
@@ -672,7 +1007,7 @@ export async function getOnboarding(userId: string): Promise<OnboardingView | nu
   };
 }
 
-/** แนะนำโปรเจคตามหมวดที่ตรงกับความสนใจ */
+/** แนะนำโปรเจคตามหมวดที่ตรงกับความสนใจ (พร้อม Author Cap ไม่เกิน 2 ชิ้นต่อคนใน Tier แรก) */
 export async function recommendedProjects(
   categories: string[],
   viewerId?: string | null,
@@ -684,22 +1019,27 @@ export async function recommendedProjects(
       `${PROJECT_SELECT} WHERE p.category = ANY(?)
        ORDER BY ${POPULARITY} DESC, p.published_at DESC LIMIT ?`,
     )
-    .all<ProjectRow>(viewerId ?? null, categories, limit);
-  return toProjects(rows, viewerId);
+    .all<ProjectRow>(viewerId ?? null, categories, Math.max(limit * 4, 24));
+  const hydrated = await toProjects(rows, viewerId);
+  return selectWithTieredAuthorCap(hydrated, {
+    limit,
+    maxPerAuthor: 2,
+    mode: "shelf",
+  });
 }
 
-export async function categoryCounts(viewerId: string | null = null): Promise<{ category: string; count: number }[]> {
+export async function categoryCounts(
+  viewerId: string | null = null,
+): Promise<{ category: string; count: number }[]> {
   return db
-    .prepare(`SELECT category, COUNT(*) AS count FROM ${visibleProjects} p GROUP BY category ORDER BY count DESC`)
+    .prepare(
+      `SELECT category, COUNT(*) AS count FROM ${visibleProjects} p GROUP BY category ORDER BY count DESC`,
+    )
     .all<{ category: string; count: number }>(viewerId);
 }
 
 /* ------------------------------------------------------------
-   Social
-   ------------------------------------------------------------ */
-
-/* ------------------------------------------------------------
-   รีวิวโปรไฟล์ (ข้อความ)
+   Social & รีวิวโปรไฟล์
    ------------------------------------------------------------ */
 
 export type ProfilePost = {
@@ -721,15 +1061,22 @@ export async function listProfilePosts(targetId: string): Promise<ProfilePost[]>
       author_id: string;
     }>(targetId);
 
-  return Promise.all(
-    rows.map(async (r) => ({
-      id: r.id,
-      body: r.body ?? "",
-      imageUrl: r.image_url ?? "",
-      createdAt: r.created_at,
-      author: (await getUserById(r.author_id))!,
-    })),
-  );
+  if (!rows.length) return [];
+  const authors = await getUsersByIds(rows.map((r) => r.author_id));
+
+  return rows
+    .map((r) => {
+      const author = authors.get(r.author_id);
+      if (!author) return null;
+      return {
+        id: r.id,
+        body: r.body ?? "",
+        imageUrl: r.image_url ?? "",
+        createdAt: r.created_at,
+        author,
+      };
+    })
+    .filter((p): p is ProfilePost => p !== null);
 }
 
 export async function profilePostCount(targetId: string): Promise<number> {
@@ -822,30 +1169,38 @@ export async function listComments(
     )
     .all<CommentRow & { likes: number; liked_by_me: boolean }>(viewerId ?? null, projectId);
 
-  const nodes = await Promise.all(
-    rows.map(async (r) => ({
+  if (!rows.length) return [];
+  const authors = await getUsersByIds(rows.map((r) => r.user_id));
+
+  const byId = new Map<string, CommentView>();
+  const ordered: { row: (typeof rows)[number]; node: CommentView }[] = [];
+
+  for (const r of rows) {
+    const author = authors.get(r.user_id);
+    if (!author) continue;
+    const node: CommentView = {
       id: r.id,
       body: r.body,
       createdAt: r.created_at,
-      author: (await getUserById(r.user_id))!,
+      author,
       likes: r.likes,
       likedByMe: r.liked_by_me,
-      replies: [] as CommentView[],
-    })),
-  );
+      replies: [],
+    };
+    byId.set(node.id, node);
+    ordered.push({ row: r, node });
+  }
 
-  const byId = new Map(nodes.map((n) => [n.id, n]));
   const roots: CommentView[] = [];
-  rows.forEach((r, i) => {
-    const node = nodes[i];
-    if (r.parent_id && byId.has(r.parent_id)) byId.get(r.parent_id)!.replies.push(node);
+  for (const { row, node } of ordered) {
+    if (row.parent_id && byId.has(row.parent_id)) byId.get(row.parent_id)!.replies.push(node);
     else roots.push(node);
-  });
+  }
   return roots;
 }
 
 /* ------------------------------------------------------------
-   Notifications (คำนวณสดจาก activity)
+   Notifications (Batch Hydrate + Fast Unread Count)
    ------------------------------------------------------------ */
 
 export type Notif = {
@@ -887,36 +1242,48 @@ export async function notificationsFor(userId: string): Promise<Notif[]> {
       .all<{ at: string; follower_id: string }>(userId),
   ]);
 
-  const raw = await Promise.all([
-    ...likes.map(async (r) => ({
+  const actorIds = [
+    ...likes.map((r) => r.user_id),
+    ...cmts.map((r) => r.user_id),
+    ...fols.map((r) => r.follower_id),
+  ];
+  const actors = await getUsersByIds(actorIds);
+
+  const out: Notif[] = [];
+  for (const r of likes) {
+    const actor = actors.get(r.user_id);
+    if (!actor) continue;
+    out.push({
       id: `like-${r.slug}-${r.user_id}-${r.at}`,
-      type: "like" as const,
-      actor: await getUserById(r.user_id),
+      type: "like",
+      actor,
       projectTitle: r.title,
       projectSlug: r.slug,
       at: r.at,
-    })),
-    ...cmts.map(async (r) => ({
+    });
+  }
+  for (const r of cmts) {
+    const actor = actors.get(r.user_id);
+    if (!actor) continue;
+    out.push({
       id: `cmt-${r.slug}-${r.user_id}-${r.at}`,
-      type: "comment" as const,
-      actor: await getUserById(r.user_id),
+      type: "comment",
+      actor,
       projectTitle: r.title,
       projectSlug: r.slug,
       body: r.body,
       at: r.at,
-    })),
-    ...fols.map(async (r) => ({
+    });
+  }
+  for (const r of fols) {
+    const actor = actors.get(r.follower_id);
+    if (!actor) continue;
+    out.push({
       id: `fol-${r.follower_id}`,
-      type: "follow" as const,
-      actor: await getUserById(r.follower_id),
+      type: "follow",
+      actor,
       at: r.at,
-    })),
-  ]);
-
-  const out: Notif[] = [];
-  for (const n of raw) {
-    if (!n.actor) continue;
-    out.push({ ...n, actor: n.actor } as Notif);
+    });
   }
 
   return out.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 40);
@@ -980,14 +1347,24 @@ export async function weeklyNews(week?: string, limit = 12): Promise<NewsItem[]>
     ? await db
         .prepare("SELECT * FROM news WHERE week = ? ORDER BY published_at ASC LIMIT ?")
         .all<{
-          id: string; week: string; published_at: string; tag: string | null;
-          title: string; body: string | null; href: string | null;
+          id: string;
+          week: string;
+          published_at: string;
+          tag: string | null;
+          title: string;
+          body: string | null;
+          href: string | null;
         }>(week, limit)
     : await db
         .prepare("SELECT * FROM news ORDER BY published_at DESC LIMIT ?")
         .all<{
-          id: string; week: string; published_at: string; tag: string | null;
-          title: string; body: string | null; href: string | null;
+          id: string;
+          week: string;
+          published_at: string;
+          tag: string | null;
+          title: string;
+          body: string | null;
+          href: string | null;
         }>(limit);
 
   return rows.map((r) => ({
@@ -997,7 +1374,7 @@ export async function weeklyNews(week?: string, limit = 12): Promise<NewsItem[]>
     tag: r.tag ?? "",
     title: r.title,
     body: r.body ?? "",
-    href: r.href ?? "",
+    href: sanitizeExternalHref(r.href),
   }));
 }
 
@@ -1024,19 +1401,52 @@ export type GameView = {
 
 type GameRow = { id: string; week: string; project_id: string; created_at: string };
 
-/* สร้างเกมของสัปดาห์นี้ถ้ายังไม่มี (สุ่มจากหมวดเกม) */
+/* สร้างเกมของสัปดาห์นี้ถ้ายังไม่มี (คัดเฉพาะโปรเจคเกมที่เล่นได้จริงหรือมีลิงก์ live ที่ไม่เสียก่อน) */
 export async function ensureCurrentGame(): Promise<GameRow | null> {
   const week = weekId();
   const existing = await db.prepare("SELECT * FROM games WHERE week = ?").get<GameRow>(week);
   if (existing) return existing;
 
-  // มินิเกมใช้เฉพาะโปรเจคหมวด "เกม" (ถ้ายังไม่มีเลย ค่อยใช้โปรเจคอื่นกันหน้าพัง)
+  const playableSlugs = Object.keys(PLAYABLES);
+
+  // ลำดับ 1: หมวด "เกม" ที่เล่นในเว็บได้เลย (/play/*) หรือมีลิงก์ live จริงที่ไม่ใช่ '#' และไม่ dead
   let pool = await db
-    .prepare("SELECT id, author_id FROM projects WHERE category = 'เกม' AND coalesce(moderation_status, 'approved') = 'approved' ORDER BY RANDOM()")
-    .all<{ id: string; author_id: string }>();
+    .prepare(
+      `SELECT p.id, p.author_id
+       FROM projects p
+       WHERE p.category = 'เกม'
+         AND coalesce(p.moderation_status, 'approved') = 'approved'
+         AND coalesce(p.link_status, 'unknown') <> 'dead'
+         AND (
+           p.slug = ANY(?)
+           OR EXISTS (
+             SELECT 1 FROM project_links pl
+             WHERE pl.project_id = p.id
+               AND pl.kind = 'live'
+               AND pl.href IS NOT NULL
+               AND trim(pl.href) <> ''
+               AND trim(pl.href) <> '#'
+           )
+         )
+       ORDER BY RANDOM()`,
+    )
+    .all<{ id: string; author_id: string }>(playableSlugs);
+
+  // ลำดับ 2: fallback หมวดเกมทั่วไป
   if (!pool.length) {
     pool = await db
-      .prepare("SELECT id, author_id FROM projects WHERE coalesce(moderation_status, 'approved') = 'approved' ORDER BY RANDOM()")
+      .prepare(
+        "SELECT id, author_id FROM projects WHERE category = 'เกม' AND coalesce(moderation_status, 'approved') = 'approved' ORDER BY RANDOM()",
+      )
+      .all<{ id: string; author_id: string }>();
+  }
+
+  // ลำดับ 3: fallback โปรเจคอื่นที่ approved กันหน้าพังใน DB ว่าง
+  if (!pool.length) {
+    pool = await db
+      .prepare(
+        "SELECT id, author_id FROM projects WHERE coalesce(moderation_status, 'approved') = 'approved' ORDER BY RANDOM()",
+      )
       .all<{ id: string; author_id: string }>();
   }
 
@@ -1050,11 +1460,9 @@ export async function ensureCurrentGame(): Promise<GameRow | null> {
       .prepare("INSERT INTO games (id, week, project_id, created_at) VALUES (?, ?, ?, ?)")
       .run(id, week, featured.id, ts);
   } catch {
-    // อีกคำขอสร้างเกมสัปดาห์นี้ไปก่อนแล้ว
     return (await db.prepare("SELECT * FROM games WHERE week = ?").get<GameRow>(week))!;
   }
 
-  // หนึ่งคนต่อหนึ่งเกม: ข้ามถ้าเจ้าของโปรเจคมีสิทธิ์อยู่แล้ว
   const seen = new Set<string>();
   const entrants: { id: string; author_id: string }[] = [];
   for (const p of pool) {
@@ -1073,27 +1481,55 @@ export async function ensureCurrentGame(): Promise<GameRow | null> {
   return (await db.prepare("SELECT * FROM games WHERE id = ?").get<GameRow>(id))!;
 }
 
+/**
+ * ออก play session token สำหรับหน้า /game โดยยกเลิก token เก่าที่ยังไม่ได้ใช้ของ (userId, gameId) ทิ้งก่อนเสมอ
+ * ทำให้ผู้ใช้สะสม token จากการรีเฟรชหน้าเว็บหลายรอบเพื่อยิงสแปมไม่ได้ (มี active token ได้สูงสุด 1 ใบต่อคน)
+ */
+export async function issueGameSession(userId: string, gameId: string): Promise<string> {
+  try {
+    await db
+      .prepare(
+        "DELETE FROM game_sessions WHERE expires_at < now() OR (user_id = ? AND game_id = ? AND consumed_at IS NULL)",
+      )
+      .run(userId, gameId);
+    const playToken = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(playToken).digest("hex");
+    await db
+      .prepare(
+        "INSERT INTO game_sessions (id, token_hash, user_id, game_id, expires_at) VALUES (?, ?, ?, ?, now() + interval '45 minutes')",
+      )
+      .run(uid(), tokenHash, userId, gameId);
+    return playToken;
+  } catch {
+    return "";
+  }
+}
+
 export async function currentGame(viewerId?: string | null): Promise<GameView> {
   const g = await ensureCurrentGame();
   if (!g) {
     return { id: "", week: weekId(), label: weekLabel(), featured: null, players: [], leader: null };
   }
 
-  const rows = await db
-    .prepare(
-      `SELECT user_id, wins, score, note, updated_at
-       FROM game_plays
-       WHERE game_id = ?
-       ORDER BY wins DESC, score DESC, updated_at ASC
-       LIMIT 50`,
-    )
-    .all<{ user_id: string; wins: number; score: number; note: string | null; updated_at: string }>(
-      g.id,
-    );
+  const [rows, featured] = await Promise.all([
+    db
+      .prepare(
+        `SELECT user_id, wins, score, note, updated_at
+         FROM game_plays
+         WHERE game_id = ?
+         ORDER BY wins DESC, score DESC, updated_at ASC
+         LIMIT 50`,
+      )
+      .all<{ user_id: string; wins: number; score: number; note: string | null; updated_at: string }>(
+        g.id,
+      ),
+    getProjectById(g.project_id, viewerId),
+  ]);
 
+  const usersById = await getUsersByIds(rows.map((r) => r.user_id));
   const players: GamePlayer[] = [];
   for (const r of rows) {
-    const user = await getUserById(r.user_id);
+    const user = usersById.get(r.user_id);
     if (!user) continue;
     players.push({ user, wins: r.wins, score: r.score, note: r.note ?? "", at: r.updated_at });
   }
@@ -1102,7 +1538,7 @@ export async function currentGame(viewerId?: string | null): Promise<GameView> {
     id: g.id,
     week: g.week,
     label: weekLabel(),
-    featured: await getProjectById(g.project_id, viewerId),
+    featured,
     players,
     leader: players[0] ?? null,
   };
@@ -1120,47 +1556,60 @@ export type Conversation = {
 };
 
 export async function conversationsFor(userId: string): Promise<Conversation[]> {
-  const rows = await db
-    .prepare(
-      `SELECT
-         CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other,
-         body, created_at, read_at, from_id
-       FROM messages
-       WHERE from_id = ? OR to_id = ?
-       ORDER BY created_at DESC`,
-    )
-    .all<{
-      other: string;
-      body: string;
-      created_at: string;
-      read_at: string | null;
-      from_id: string;
-    }>(userId, userId, userId);
+  const [rows, blockedRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other,
+           body, created_at, read_at, from_id
+         FROM messages
+         WHERE from_id = ? OR to_id = ?
+         ORDER BY created_at DESC`,
+      )
+      .all<{
+        other: string;
+        body: string;
+        created_at: string;
+        read_at: string | null;
+        from_id: string;
+      }>(userId, userId, userId),
+    db
+      .prepare(
+        "SELECT blocked_id AS other FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?",
+      )
+      .all<{ other: string }>(userId, userId),
+  ]);
 
-  const blockedRows = await db
-    .prepare(
-      "SELECT blocked_id AS other FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?",
-    )
-    .all<{ other: string }>(userId, userId);
   const blocked = new Set(blockedRows.map((r) => r.other));
+  const summaryMap = new Map<string, { last: string; lastAt: string; unread: number }>();
 
-  const seen = new Map<string, Conversation>();
   for (const r of rows) {
     if (blocked.has(r.other)) continue;
-    if (seen.has(r.other)) {
-      if (r.from_id !== userId && !r.read_at) seen.get(r.other)!.unread += 1;
+    const existing = summaryMap.get(r.other);
+    if (existing) {
+      if (r.from_id !== userId && !r.read_at) existing.unread += 1;
       continue;
     }
-    const other = await getUserById(r.other);
-    if (!other) continue;
-    seen.set(r.other, {
-      user: other,
+    summaryMap.set(r.other, {
       last: r.body,
       lastAt: r.created_at,
       unread: r.from_id !== userId && !r.read_at ? 1 : 0,
     });
   }
-  return Array.from(seen.values());
+
+  const usersById = await getUsersByIds(Array.from(summaryMap.keys()));
+  const out: Conversation[] = [];
+  for (const [otherId, info] of summaryMap.entries()) {
+    const other = usersById.get(otherId);
+    if (!other) continue;
+    out.push({
+      user: other,
+      last: info.last,
+      lastAt: info.lastAt,
+      unread: info.unread,
+    });
+  }
+  return out;
 }
 
 export type MessageView = {
@@ -1203,12 +1652,25 @@ export async function unreadMessages(userId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** นับจำนวนแจ้งเตือนที่ยังไม่ได้อ่านด้วย 1 SQL Query เบา ๆ (แทนการดึง 90 แถว + Hydrate ผู้ใช้ทุกหน้า) */
 export async function unreadNotifications(userId: string): Promise<number> {
   const row = await db
-    .prepare("SELECT notif_seen_at FROM users WHERE id = ?")
-    .get<{ notif_seen_at: string | null }>(userId);
-  const seen = row?.notif_seen_at ?? "";
-  const all = await notificationsFor(userId);
-  if (!seen) return all.length;
-  return all.filter((n) => n.at > seen).length;
+    .prepare(
+      `WITH me AS (
+         SELECT COALESCE(notif_seen_at, '') AS seen FROM users WHERE id = ?
+       )
+       SELECT LEAST(
+         40,
+         (SELECT COUNT(*) FROM likes l JOIN projects p ON p.id = l.project_id, me
+          WHERE p.author_id = ? AND l.user_id <> ? AND (me.seen = '' OR l.created_at > me.seen))
+         +
+         (SELECT COUNT(*) FROM comments c JOIN projects p ON p.id = c.project_id, me
+          WHERE p.author_id = ? AND c.user_id <> ? AND (me.seen = '' OR c.created_at > me.seen))
+         +
+         (SELECT COUNT(*) FROM follows f, me
+          WHERE f.following_id = ? AND f.follower_id <> ? AND (me.seen = '' OR f.created_at > me.seen))
+       )::int AS n`,
+    )
+    .get<{ n: number }>(userId, userId, userId, userId, userId, userId, userId);
+  return row?.n ?? 0;
 }

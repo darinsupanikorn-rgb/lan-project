@@ -3,10 +3,20 @@ import EmptyProjects from "@/components/EmptyProjects";
 import ProjectCard from "@/components/ProjectCard";
 import { listProjects } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
+import { SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "แอปทั้งหมด — Lan Project" };
+export const metadata = {
+  title: `แอปทั้งหมด — ${SITE_NAME}`,
+  description: "สำรวจแอปและโปรเจคทั้งหมดบน Lan Project แยกตามหมวดหมู่ ลองใช้งานจริงได้ทันที",
+  alternates: { canonical: "/apps" },
+  openGraph: {
+    title: `แอปทั้งหมด — ${SITE_NAME}`,
+    description: "สำรวจแอปและโปรเจคทั้งหมดบน Lan Project แยกตามหมวดหมู่",
+    url: "/apps",
+  },
+};
 
 export default async function AppsPage() {
   const me = await getCurrentUser();
