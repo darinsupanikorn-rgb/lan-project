@@ -1,0 +1,221 @@
+/* ============================================================
+   Compact & flat pass (2026-12-20)
+   Owner request: "ให้แบนๆ ลงหน่อย เล็กๆ ลงหน่อย ตามความเหมาะสม"
+   โหลดหลังสุด → ทับค่าเดิมโดยไม่ต้องแก้ 13k บรรทัดของ globals.css
+   ปรับทีละขั้นได้ง่าย (แก้/ลบไฟล์นี้ไฟล์เดียว)
+   ============================================================ */
+
+:root,
+[data-theme="light"] {
+  --shadow: 0 1px 2px rgba(16, 42, 76, 0.06);
+}
+
+[data-theme="dark"] {
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Topbar ─────────────────────────────────────────────── */
+.topbar-in {
+  height: 54px;
+  gap: 14px;
+}
+
+.logo {
+  font-size: 17px;
+}
+
+.logo .mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.nav a {
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+.search input {
+  height: 34px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.search .ico {
+  top: 7px;
+}
+
+/* ── Buttons: เตี้ยลง แบนลง ─────────────────────────────── */
+.btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  gap: 6px;
+}
+
+.btn.primary,
+.btn.green {
+  box-shadow: none;
+}
+
+.btn.tg {
+  width: 34px;
+}
+
+/* ── Hero: เตี้ยลง เงาออก ───────────────────────────────── */
+.hero {
+  min-height: 232px;
+  border-radius: 11px;
+  margin-bottom: 24px;
+  box-shadow: none;
+}
+
+.hero-in {
+  padding: 22px 24px;
+}
+
+.hero .eyebrow {
+  font-size: 10.5px;
+  margin-bottom: 8px;
+}
+
+.hero h1 {
+  font-size: clamp(22px, 2.6vw, 32px);
+  margin-bottom: 6px;
+}
+
+.hero .what {
+  font-size: 13.5px;
+  margin-bottom: 14px;
+}
+
+/* ── Sections / grids: ชิดขึ้น ──────────────────────────── */
+.sec {
+  margin-bottom: 26px;
+}
+
+.sec-head {
+  margin-bottom: 10px;
+}
+
+.sec-head h2 {
+  font-size: 15px;
+  gap: 7px;
+}
+
+.sec-head h2::before {
+  width: 2px;
+  height: 14px;
+}
+
+.sec-head .more {
+  font-size: 12px;
+}
+
+.shelf {
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.shelf .card {
+  flex: 0 0 258px;
+}
+
+.grid {
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+}
+
+/* ── Project card: แบน ไม่เด้ง ─────────────────────────── */
+.card {
+  border-radius: 8px;
+}
+
+.card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.badge {
+  top: 8px;
+  left: 8px;
+  font-size: 8.5px;
+  padding: 2px 6px;
+}
+
+.card-body {
+  padding: 10px 11px 11px;
+}
+
+.cat {
+  font-size: 9.5px;
+  margin-bottom: 4px;
+}
+
+.card-body h3 {
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+
+.card-body .what {
+  font-size: 12px;
+}
+
+.card-foot {
+  margin-top: 9px;
+  padding-top: 8px;
+}
+
+.card-foot .av {
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+}
+
+/* ── Layout ────────────────────────────────────────────── */
+.layout {
+  padding: 18px 18px 64px;
+  gap: 22px;
+}
+
+/* ── Bottom nav: มือถือ เตี้ยลง ─────────────────────────── */
+.bottom-nav,
+[data-theme="dark"] .bottom-nav {
+  background: color-mix(in srgb, var(--bg-2) 96%, transparent);
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+@media (max-width: 900px) {
+  .topbar-in {
+    height: 50px;
+    padding: 0 12px;
+  }
+
+  .shell {
+    padding: 0 12px;
+  }
+
+  .bottom-nav {
+    padding: 3px 3px calc(3px + env(safe-area-inset-bottom));
+  }
+
+  .bn-item,
+  .bottom-nav .bn-item {
+    padding: 5px 0 4px;
+    font-size: 9.5px;
+    gap: 1px;
+  }
+
+  .bn-item .si,
+  .bottom-nav .bn-item .si {
+    width: 19px;
+    height: 19px;
+  }
+
+  .shell-main {
+    padding-bottom: 80px;
+  }
+}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan, IBM_Plex_Mono, Mitr } from "next/font/google";
 import "./globals.css";
 import "./community.css";
+import "./compact.css";
 import AppShell from "@/components/AppShell";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
 import PwaRegister from "@/components/PwaRegister";
