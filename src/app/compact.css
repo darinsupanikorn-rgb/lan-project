@@ -150,8 +150,9 @@
   padding: 10px 11px 11px;
 }
 
-.cat {
-  font-size: 9.5px;
+.cat,
+.card-meta .cat {
+  font-size: 11.5px;
   margin-bottom: 4px;
 }
 
