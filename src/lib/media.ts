@@ -1,3 +1,5 @@
+import { isInternalPath, sanitizeExternalHref } from "./links";
+
 export type VideoEmbed =
   | { kind: "youtube"; src: string }
   | { kind: "file"; src: string }
@@ -5,15 +7,24 @@ export type VideoEmbed =
   | null;
 
 export function parseVideo(url: string): VideoEmbed {
-  const u = url.trim();
+  const u = (url ?? "").trim();
   if (!u) return null;
 
-  if (/^\/uploads\//.test(u) || /\.(mp4|webm)(\?|$)/i.test(u)) {
+  // ไฟล์ที่อัปโหลดในระบบเอง
+  if (/^\/uploads\/[a-z0-9-]+\.(mp4|webm)$/i.test(u) && isInternalPath(u)) {
     return { kind: "file", src: u };
   }
 
-  const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+  // บังคับผ่านตัวกรอง HTTPS สาธารณะก่อนเสมอ (กัน javascript:, data:, http://localhost ฝัง XSS ใน <a href>)
+  const safe = sanitizeExternalHref(u);
+  if (!safe) return null;
+
+  if (/\.(mp4|webm)(\?|$)/i.test(safe)) {
+    return { kind: "file", src: safe };
+  }
+
+  const yt = safe.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
   if (yt) return { kind: "youtube", src: `https://www.youtube.com/embed/${yt[1]}` };
 
-  return { kind: "link", src: u };
+  return { kind: "link", src: safe };
 }

@@ -77,6 +77,7 @@ export async function GET(
       ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
       : "private, no-store";
 
+
   const accept = req.headers.get("accept");
 
   // 1) ดึงจาก Supabase Storage ก่อน (บน Vercel ไฟล์ที่อัปโหลดจริงอยู่ที่นั่น)
@@ -90,6 +91,7 @@ export async function GET(
         "Cache-Control": cacheControl,
         "Vary": "Accept",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
       },
     });
   }
@@ -114,6 +116,7 @@ export async function GET(
       "Cache-Control": cacheControl,
       "Vary": "Accept",
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
     },
   });
 }

@@ -69,31 +69,60 @@ export function isPrivateHost(rawHost: string): boolean {
 }
 
 /**
- * path ภายในที่ปลอดภัย: slash นำหน้าตัวเดียว ตัวที่สองไม่ใช่ / หรือ \ และไม่มี backslash เลย
+ * path ภายในที่ปลอดภัย: slash นำหน้าตัวเดียว ตัวที่สองไม่ใช่ / หรือ \ และไม่มี backslash หรือ control char เลย
  * (กัน bypass แบบ /\evil.com, \/evil.com ที่เบราว์เซอร์บางตัวตีความเป็น protocol-relative)
  */
 export function isInternalPath(raw: string): boolean {
-  return /^\/(?!\/|\\)[^\\]*$/.test(raw.trim());
+  const trimmed = raw.trim();
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  return /^\/(?!\/|\\)[^\\]*$/.test(trimmed);
 }
 
 /**
- * ลิงก์โปรเจคต้องเป็น path ภายในที่ปลอดภัย หรือ URL http(s) สาธารณะเท่านั้น
- * — ห้าม localhost / IP ส่วนตัว / *.local และปฏิเสธ protocol-relative (//host) สำหรับลิงก์ที่ผู้ใช้กรอก
+ * ลิงก์โปรเจค/เว็บไซต์ต้องเป็น path ภายในที่ปลอดภัย หรือ URL https:// สาธารณะเท่านั้น
+ * — บังคับ HTTPS (ปฏิเสธ http:, javascript:, data:, vbscript:, file:), ห้าม user:pass@host
+ * — ห้าม localhost / IP ส่วนตัว / *.local และปฏิเสธ protocol-relative (//host)
  * ค่าว่างถือว่าผ่าน (ช่องนี้ไม่บังคับ)
  */
 export function isValidProjectUrl(raw: string): boolean {
   const value = raw.trim();
   if (!value) return true;
+  if (/[\u0000-\u001F\u007F]/.test(value)) return false;
   if (value.startsWith("/")) return isInternalPath(value);
   if (value.includes("\\")) return false;
   if (value.startsWith("//")) return false;
   try {
     const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (url.protocol !== "https:") return false;
+    if (url.username || url.password) return false;
     if (isPrivateHost(url.hostname)) return false;
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * ทำความสะอาด URL ตอนอ่านจาก DB (Defense-in-Depth):
+ * - path ภายในที่ปลอดภัย → คืนค่าเดิม
+ * - ข้อมูลเก่าที่เป็น http:// สาธารณะ → ยกระดับเป็น https:// อัตโนมัติ
+ * - javascript:, data:, localhost, IP ภายใน หรือ URL พัง → คืน "" (ไม่เอาไปเรนเดอร์เป็น href)
+ */
+export function sanitizeExternalHref(raw: string | null | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value || value === "#") return "";
+  if (/[\u0000-\u001F\u007F]/.test(value)) return "";
+  if (value.startsWith("/")) return isInternalPath(value) ? value : "";
+  if (value.includes("\\") || value.startsWith("//")) return "";
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return "";
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    if (isPrivateHost(url.hostname)) return "";
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.toString();
+  } catch {
+    return "";
   }
 }
 
@@ -105,10 +134,7 @@ export function hasValidLiveLink(project: {
   if (isPlayable(project.slug)) return true;
   return project.links.some((l) => {
     if (l.kind !== "live") return false;
-    const href = (l.href ?? "").trim();
-    if (!href || href === "#") return false;
-    if (isInternalPath(href)) return true;
-    return isValidProjectUrl(href);
+    return sanitizeExternalHref(l.href) !== "";
   });
 }
 
@@ -132,9 +158,9 @@ export function effectiveStatusBadge(p: {
     (l) => l.kind === "live" && (l.href ?? "").trim() && l.href.trim() !== "#",
   );
   if (!live) return { label: "○ ยังไม่มีลิงก์ใช้งาน", className: "idea" };
-  const href = live.href.trim();
-  if (isInternalPath(href)) return meta;
-  if (!isValidProjectUrl(href)) return { label: "○ ยังไม่มีลิงก์ใช้งาน", className: "idea" };
+  const safeHref = sanitizeExternalHref(live.href);
+  if (!safeHref) return { label: "○ ยังไม่มีลิงก์ใช้งาน", className: "idea" };
+  if (isInternalPath(safeHref)) return meta;
   if (p.linkStatus === "dead") return { label: "เปิดไม่ได้", className: "dead" };
   return meta;
 }

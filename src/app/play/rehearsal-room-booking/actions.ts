@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
+import { cleanUgcText } from "@/lib/sanitize";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -19,7 +20,7 @@ export async function bookRoomAction(formData: FormData) {
   const roomId = String(formData.get("roomId") ?? "");
   const date = String(formData.get("date") ?? "").slice(0, 10);
   const hour = Number(formData.get("hour") ?? -1);
-  const band = String(formData.get("band") ?? "").trim().slice(0, 40) || me.name;
+  const band = cleanUgcText(formData.get("band"), 40, { singleLine: true }) || me.name;
 
   if (!roomId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || hour < 0 || hour > 23) return;
 
@@ -84,14 +85,14 @@ export async function saveRoomAction(formData: FormData) {
     return;
   }
 
-  const name = String(formData.get("name") ?? "").trim().slice(0, 40);
+  const name = cleanUgcText(formData.get("name"), 40, { singleLine: true });
   if (!name) return;
 
   const capRaw = Number(formData.get("capacity") ?? 4);
   const capacity = Number.isFinite(capRaw) ? Math.min(100, Math.max(1, Math.round(capRaw))) : 4;
   const priceRaw = Number(formData.get("price") ?? 0);
   const price = Number.isFinite(priceRaw) ? Math.min(99999, Math.max(0, Math.round(priceRaw))) : 0;
-  const note = String(formData.get("note") ?? "").trim().slice(0, 120);
+  const note = cleanUgcText(formData.get("note"), 120, { singleLine: true });
 
   if (id) {
     await db

@@ -17,6 +17,7 @@ import {
 import { createProfilePostAction, deleteProfilePostAction } from "@/app/actions";
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
+import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,38 @@ export async function generateMetadata({
 }) {
   const { username } = await params;
   const dev = await getUserByUsername(username);
-  if (!dev) return { title: "ไม่พบนักพัฒนา — Lan Project", robots: { index: false } };
-  return { title: `${dev.name} (@${dev.username}) — Lan Project`, description: dev.visibility === 'public' ? dev.bio : undefined };
+  if (!dev) return { title: `ไม่พบนักพัฒนา — ${SITE_NAME}`, robots: { index: false } };
+
+  const isPublic = dev.visibility === "public" && !dev.banned;
+  const desc = isPublic
+    ? dev.bio || `ดูผลงานและโปรไฟล์ของ ${dev.name} (@${dev.username}) บน ${SITE_NAME}`
+    : undefined;
+  const ogImage = absoluteUrl(
+    isPublic ? dev.coverUrl || dev.avatarUrl || "/opengraph-image" : "/opengraph-image",
+  );
+  const canonicalPath = `/u/${encodeURIComponent(dev.username)}`;
+
+  return {
+    title: `${dev.name} (@${dev.username}) — ${SITE_NAME}`,
+    description: desc,
+    alternates: { canonical: canonicalPath },
+    robots: isPublic ? undefined : { index: false, follow: false },
+    openGraph: {
+      title: `${dev.name} (@${dev.username})`,
+      description: desc,
+      url: canonicalPath,
+      siteName: SITE_NAME,
+      locale: "th_TH",
+      type: "profile",
+      images: [{ url: ogImage, alt: dev.name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${dev.name} (@${dev.username}) — ${SITE_NAME}`,
+      description: desc,
+      images: [ogImage],
+    },
+  };
 }
 
 export default async function ProfilePage({
@@ -55,14 +86,7 @@ export default async function ProfilePage({
   }
 
   const isMine = me?.id === dev.id;
-  const own = await listProjectsByAuthor(dev.id, me?.id ?? null);
-  const forked = await listForkedProjects(dev.id, me?.id ?? null);
-  const following = me ? await isFollowing(me.id, dev.id) : false;
-
-  const myRating = !isMine && me ? await myRatingFor(me.id, dev.id) : 0;
-
-  const creditCount = await profilePostCount(dev.id);
-  const posts = activeTab === "credit" ? await listProfilePosts(dev.id) : [];
+  const following = me && !isMine ? await isFollowing(me.id, dev.id) : false;
 
   const blocked =
     !isMine &&
@@ -83,6 +107,15 @@ export default async function ProfilePage({
       </main>
     );
   }
+
+  // ยิงทุกคิวรีของโปรไฟล์พร้อมกัน (และข้ามทั้งหมดถ้าโปรไฟล์ถูกซ่อนด้านบน)
+  const [own, forked, myRating, creditCount, posts] = await Promise.all([
+    listProjectsByAuthor(dev.id, me?.id ?? null),
+    listForkedProjects(dev.id, me?.id ?? null),
+    !isMine && me ? myRatingFor(me.id, dev.id) : Promise.resolve(0),
+    profilePostCount(dev.id),
+    activeTab === "credit" ? listProfilePosts(dev.id) : Promise.resolve([]),
+  ]);
 
   return (
     <main className="profile profile-clean">
