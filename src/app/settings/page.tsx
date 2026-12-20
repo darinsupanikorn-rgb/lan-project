@@ -115,7 +115,8 @@ export default async function SettingsPage({
             <p>เฉพาะบัญชีผู้ดูแลระบบ</p>
           </div>
           <p className="page-sub">อนุมัติโปรเจคที่รอตรวจ ดูแลรายงานผู้ใช้ และปลดระงับบัญชี</p>
-          <Link className="btn primary" href="/admin/moderation">เปิดคิวตรวจสอบ</Link>
+          <Link className="btn primary" href="/admin/moderation">เปิดคิวตรวจสอบ</Link>{" "}
+          <Link className="btn ghost" href="/admin">แดชบอร์ดแอดมิน</Link>
         </section>
       )}
 
