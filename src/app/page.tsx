@@ -7,18 +7,9 @@ import NewsBar from "@/components/NewsBar";
 import Shelf from "@/components/Shelf";
 import ProjectCard from "@/components/ProjectCard";
 import TourGuide, { type TourStep } from "@/components/TourGuide";
-import {
-  categoryCounts,
-  currentGame,
-  listProjects,
-  recommendedProjects,
-  searchProjects,
-  weeklyNews,
-} from "@/lib/queries";
+import { getHomeFeed } from "@/lib/queries";
 import { categoriesFor } from "@/lib/interests";
-import { expandQuery, POPULAR_QUERIES } from "@/lib/search";
 import { getCurrentUser } from "@/lib/session";
-import { weekId } from "@/lib/week";
 
 const CLASSES = ["cs1", "cs2", "cs3", "cs4", "cs5", "cs6", "cs7", "cs8"];
 
@@ -31,29 +22,11 @@ export default async function HomePage() {
   const viewerId = user?.id ?? null;
   const recCats = user ? categoriesFor(user.interests) : [];
 
-  // ทุกคิวรีเป็นอิสระต่อกัน → ยิงพร้อมกันทั้งหมด (เดิมชิปค้นหาวิ่งทีละคำแบบเรียงคิว)
-  const [popular, newestRaw, cats, game, newsThisWeek, newsLatest, recs, chipHits] =
-    await Promise.all([
-      listProjects({ order: "popular", limit: 6, viewerId }),
-      listProjects({ order: "new", limit: 10, viewerId }),
-      categoryCounts(viewerId),
-      currentGame(viewerId),
-      weeklyNews(weekId()),
-      weeklyNews(undefined, 5),
-      recCats.length ? recommendedProjects(recCats, viewerId, 6) : Promise.resolve([]),
-      Promise.all(POPULAR_QUERIES.map((c) => searchProjects(expandQuery(c.q), viewerId))),
-    ]);
-  const featured = popular.slice(0, 5);
-
-  // "มาใหม่" ไม่ซ้ำกับ "ยอดนิยมตอนนี้"
-  const popularSlugs = new Set(popular.map((p) => p.slug));
-  const newest = newestRaw.filter((p) => !popularSlugs.has(p.slug)).slice(0, 4);
-
-  // ชิปค้นหา: แสดงเฉพาะคำที่ค้นแล้วเจอผลจริง (สูงสุด 6)
-  const chips = POPULAR_QUERIES.filter((_c, i) => chipHits[i].length > 0).slice(0, 6);
-
-  // ถ้าสัปดาห์นี้ยังไม่มีข่าว ให้ขึ้นข่าวล่าสุดแทน (ไม่ให้แถบข่าวหาย)
-  const news = newsThisWeek.length ? newsThisWeek : newsLatest;
+  // ดึงฟีดหน้าแรกที่ผ่าน Quality Gate + Author Cap และ Server Cache (ลดคอขวด DB ตอนคนเข้าพร้อมกัน)
+  const { featured, popular, newest, cats, game, news, recs, chips } = await getHomeFeed(
+    viewerId,
+    recCats,
+  );
 
   const items: CatItem[] = cats.map((c, i) => ({
     label: c.category,

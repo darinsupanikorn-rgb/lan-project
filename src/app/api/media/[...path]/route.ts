@@ -76,6 +76,7 @@ export async function GET(
           "Content-Length": String(stored.length),
           "Cache-Control": cacheControl,
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
         },
       });
     }
@@ -92,6 +93,7 @@ export async function GET(
       "Content-Length": String(data.length),
       "Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
     },
   });
 }

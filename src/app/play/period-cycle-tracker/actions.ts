@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
+import { cleanUgcText } from "@/lib/sanitize";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -19,7 +20,7 @@ export async function addPeriodAction(formData: FormData) {
   const start = String(formData.get("start") ?? "").trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return;
 
-  const note = String(formData.get("note") ?? "").trim().slice(0, 80);
+  const note = cleanUgcText(formData.get("note"), 80, { singleLine: true });
 
   await db
     .prepare(

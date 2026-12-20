@@ -1,13 +1,14 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById, isBlocked } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
+import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
@@ -15,6 +16,8 @@ import {
   COMMENT_IP,
   FORGOT_EMAIL,
   FORGOT_IP,
+  GAME_DAILY_SAVE_MAX,
+  GAME_SUBMIT_IP,
   LIKE_IP,
   MESSAGE_IP,
   PROFILE_RATE_IP,
@@ -126,6 +129,9 @@ export async function registerAction(
   let taken = "";
   try {
     await transaction(async tx => {
+      // ล็อกระดับ transaction ต่อชื่อผู้ใช้และอีเมล กัน race condition แม้ยังไม่ได้รัน SQL Unique Index
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${email.toLowerCase()}`);
       const clash = await tx
         .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
         .get(username);
@@ -340,21 +346,23 @@ export async function toggleLikeAction(projectId: string, slug: string) {
   if (user.banned) redirect("/login?banned=1");
 
   if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
+  if (!(await getProjectById(projectId, user.id))) return;
 
-  const existing = await db
-    .prepare("SELECT 1 AS x FROM likes WHERE user_id = ? AND project_id = ?")
-    .get(user.id, projectId);
+  await transaction(async (tx) => {
+    const del = await tx
+      .prepare("DELETE FROM likes WHERE user_id = ? AND project_id = ?")
+      .run(user.id, projectId);
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO likes (user_id, project_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, project_id) DO NOTHING",
+        )
+        .run(user.id, projectId, now());
+    }
+  });
 
-  if (existing) {
-    await db.prepare("DELETE FROM likes WHERE user_id = ? AND project_id = ?").run(user.id, projectId);
-  } else {
-    await db.prepare("INSERT INTO likes (user_id, project_id, created_at) VALUES (?, ?, ?)").run(
-      user.id,
-      projectId,
-      now(),
-    );
-  }
-
+  revalidateTag("home-feed", "max");
+  revalidateTag("ranks", "max");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
   revalidatePath("/saved");
@@ -366,23 +374,24 @@ export async function toggleForkAction(projectId: string, slug: string) {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
-  if (!await getProjectById(projectId,user.id)) return;
-  if (!await getProjectById(projectId,user.id)) return;
+  if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
+  if (!(await getProjectById(projectId, user.id))) return;
 
-  const existing = await db
-    .prepare("SELECT 1 AS x FROM forks WHERE user_id = ? AND project_id = ?")
-    .get(user.id, projectId);
+  await transaction(async (tx) => {
+    const del = await tx
+      .prepare("DELETE FROM forks WHERE user_id = ? AND project_id = ?")
+      .run(user.id, projectId);
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO forks (user_id, project_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, project_id) DO NOTHING",
+        )
+        .run(user.id, projectId, now());
+    }
+  });
 
-  if (existing) {
-    await db.prepare("DELETE FROM forks WHERE user_id = ? AND project_id = ?").run(user.id, projectId);
-  } else {
-    await db.prepare("INSERT INTO forks (user_id, project_id, created_at) VALUES (?, ?, ?)").run(
-      user.id,
-      projectId,
-      now(),
-    );
-  }
-
+  revalidateTag("home-feed", "max");
+  revalidateTag("ranks", "max");
   revalidatePath(`/p/${slug}`);
   revalidatePath(`/u/${user.username}`);
   revalidatePath("/");
@@ -478,11 +487,21 @@ export async function clearAiAction() {
 const GAME_SCORE_CAPS: Record<string, number> = {
   "math-battle": 1000,
   "mystery-box-challenge": 2000,
+  "math-escape-room": 300,
   "lie-detector-quiz": 100,
+  "science-lab": 500,
+  "what-if-scenario": 500,
+  "mini-restaurant": 2500,
   "guitar-fretboard-notes": 500,
+  "buffalo-monster-rpg": 5000,
   "snake-simulator": 5000,
+  "mock-exam-generator": 1000,
 };
 const DEFAULT_GAME_SCORE_CAP = 10000;
+
+function bangkokDayKey(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+}
 
 export async function submitGameResultAction(formData: FormData) {
   const user = await getCurrentUser();
@@ -492,21 +511,32 @@ export async function submitGameResultAction(formData: FormData) {
   const win = formData.get("win") ? 1 : 0;
   const scoreRaw = Number(formData.get("score") ?? 0);
   const score = Number.isFinite(scoreRaw) ? Math.max(0, Math.round(scoreRaw)) : 0;
-  const note = String(formData.get("note") ?? "").trim().slice(0, 80);
+  const note = cleanUgcText(formData.get("note"), 80, { singleLine: true });
   const token = String(formData.get("token") ?? "").trim();
 
   if (!win && !score && !note) redirect("/game?error=empty");
   if (!/^[a-f0-9]{64}$/.test(token)) redirect("/game?error=token");
 
+  const ip = await requestIp();
+  if (!(await allowAttempt("game-submit", user.id, ip, GAME_SUBMIT_IP))) {
+    redirect("/game?error=toosoon");
+  }
+
   const game = await ensureCurrentGame();
   if (!game) redirect("/game");
   const ts = now();
   const tokenHash = createHash("sha256").update(token).digest("hex");
+  const bkkDay = bangkokDayKey();
+  const openKey = attemptHash("game-open", user.id, game.id);
+  const dailySaveKey = attemptHash("game-save", user.id, `${game.id}:${bkkDay}`);
+  const dailyWinKey = attemptHash("game-win", user.id, `${game.id}:${bkkDay}`);
 
   await transaction(async (tx) => {
+    await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`game-play:${game.id}:${user.id}`);
+
     const sess = await tx
       .prepare(
-        `SELECT gs.id, gs.created_at, gs.expires_at, gs.consumed_at, gs.user_id, gs.game_id, p.slug
+        `SELECT gs.id, gs.created_at, gs.expires_at, gs.consumed_at, gs.user_id, gs.game_id, g.project_id, p.slug
          FROM game_sessions gs
          JOIN games g ON g.id = gs.game_id
          JOIN projects p ON p.id = g.project_id
@@ -519,6 +549,7 @@ export async function submitGameResultAction(formData: FormData) {
         consumed_at: string | null;
         user_id: string;
         game_id: string;
+        project_id: string;
         slug: string;
       }>(tokenHash);
     if (
@@ -536,10 +567,51 @@ export async function submitGameResultAction(formData: FormData) {
     const cap = GAME_SCORE_CAPS[sess.slug] ?? DEFAULT_GAME_SCORE_CAP;
     if (score > cap) redirect("/game?error=cap");
 
+    // ต้องมีหลักฐานว่าผู้เล่นเปิดเข้าเล่นเกมจริงในรอบ 24 ชม. (ผ่าน /api/game/play หรือเปิดหน้า /play, /p ของเกมนั้น)
+    const engaged = await tx
+      .prepare(
+        `SELECT 1 AS x
+         WHERE EXISTS (
+           SELECT 1 FROM login_attempts
+           WHERE key_hash = ? AND kind = 'game-open' AND ts > now() - interval '24 hours'
+         ) OR EXISTS (
+           SELECT 1 FROM project_ping_dedupes
+           WHERE project_id = ? AND viewer_key = ? AND day >= current_date - 1
+         )`,
+      )
+      .get(openKey, sess.project_id, `u:${user.id}`);
+    if (!engaged) redirect("/game?error=toosoon");
+
+    // จำกัดโควต้าส่งผลสำเร็จไม่เกิน 3 ครั้งต่อวัน (ตัวเลือกที่ 2: รองรับเกมภายนอกแต่กันปั๊มรัว)
+    const savesToday = await tx
+      .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key_hash = ? AND kind = 'game-save'")
+      .get<{ n: number }>(dailySaveKey);
+    if ((savesToday?.n ?? 0) >= GAME_DAILY_SAVE_MAX) {
+      redirect("/game?error=toosoon");
+    }
+
     const consumed = await tx
       .prepare("UPDATE game_sessions SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
       .run(ts, sess.id);
     if (!consumed.changes) redirect("/game?error=token");
+
+    await tx
+      .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'game-save')")
+      .run(dailySaveKey);
+
+    // บวกจำนวนชนะ (wins) ได้สูงสุดวันละ 1 ครั้งต่อคน (ส่งซ้ำในวันเดิมอัปเดตได้เฉพาะคะแนนสูงสุด)
+    let effectiveWin = 0;
+    if (win === 1) {
+      const wonToday = await tx
+        .prepare("SELECT 1 AS x FROM login_attempts WHERE key_hash = ? AND kind = 'game-win'")
+        .get(dailyWinKey);
+      if (!wonToday) {
+        effectiveWin = 1;
+        await tx
+          .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'game-win')")
+          .run(dailyWinKey);
+      }
+    }
 
     await tx.prepare(
       `INSERT INTO game_plays (game_id, user_id, wins, score, note, created_at, updated_at)
@@ -548,13 +620,15 @@ export async function submitGameResultAction(formData: FormData) {
          wins = game_plays.wins + excluded.wins,
          score = GREATEST(game_plays.score, excluded.score),
          note = CASE
-           WHEN excluded.wins > 0 OR excluded.score > game_plays.score THEN excluded.note
+           WHEN excluded.wins > 0 OR excluded.score > game_plays.score OR (game_plays.note = '' AND excluded.note <> '')
+             THEN excluded.note
            ELSE game_plays.note
          END,
          updated_at = excluded.updated_at`,
-    ).run(game.id, user.id, win, score, note, ts, ts);
+    ).run(game.id, user.id, effectiveWin, score, note, ts, ts);
   });
 
+  updateTag("home-feed");
   revalidatePath("/game");
   revalidatePath("/");
   redirect("/game?saved=1");
@@ -565,7 +639,7 @@ export async function submitGameResultAction(formData: FormData) {
 export async function addCommentAction(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const projectId = String(formData.get("projectId") ?? "");
-  const body = String(formData.get("body") ?? "").trim();
+  const body = cleanUgcText(formData.get("body"), 2000);
   const parentId = String(formData.get("parentId") ?? "") || null;
 
   const user = await getCurrentUser();
@@ -587,8 +661,10 @@ export async function addCommentAction(formData: FormData) {
 
   await db.prepare(
     "INSERT INTO comments (id, project_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(uid(), projectId, user.id, parentId, body.slice(0, 2000), now());
+  ).run(uid(), projectId, user.id, parentId, body, now());
 
+  revalidateTag("home-feed", "max");
+  revalidateTag("ranks", "max");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/notifications");
 }
@@ -599,12 +675,12 @@ export async function editCommentAction(formData: FormData) {
   if (!user) redirect("/login");
   const id = String(formData.get("id") ?? "");
   const slug = String(formData.get("slug") ?? "");
-  const body = String(formData.get("body") ?? "").trim();
+  const body = cleanUgcText(formData.get("body"), 2000);
   if (!id || !body) return;
 
   await db
     .prepare("UPDATE comments SET body = ? WHERE id = ? AND user_id = ?")
-    .run(body.slice(0, 2000), id, user.id);
+    .run(body, id, user.id);
 
   revalidatePath(`/p/${slug}`);
 }
@@ -674,6 +750,7 @@ export async function toggleFollowAction(username: string) {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/u/${username}`);
   if (user.banned) redirect("/login?banned=1");
+  if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
 
   // ใช้ id เป็นหลัก เพื่อให้เปลี่ยนชื่อผู้ใช้ได้โดยไม่พัง
   const target = await db
@@ -681,22 +758,18 @@ export async function toggleFollowAction(username: string) {
     .get(username) as { id: string } | undefined;
   if (!target || target.id === user.id) return;
 
-  const exists = await db
-    .prepare("SELECT 1 AS x FROM follows WHERE follower_id = ? AND following_id = ?")
-    .get(user.id, target.id);
-
-  if (exists) {
-    await db.prepare("DELETE FROM follows WHERE follower_id = ? AND following_id = ?").run(
-      user.id,
-      target.id,
-    );
-  } else {
-    await db.prepare("INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)").run(
-      user.id,
-      target.id,
-      now(),
-    );
-  }
+  await transaction(async (tx) => {
+    const del = await tx
+      .prepare("DELETE FROM follows WHERE follower_id = ? AND following_id = ?")
+      .run(user.id, target.id);
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?) ON CONFLICT (follower_id, following_id) DO NOTHING",
+        )
+        .run(user.id, target.id, now());
+    }
+  });
 
   revalidatePath(`/u/${username}`);
   revalidatePath("/notifications");
@@ -709,11 +782,11 @@ export async function updateProfileAction(formData: FormData) {
   if (!user) redirect("/login?next=/settings");
   if (user.banned) redirect("/login?banned=1");
 
-  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
-  const bio = String(formData.get("bio") ?? "").trim().slice(0, 400);
+  const name = cleanUgcText(formData.get("name"), 60, { singleLine: true });
+  const bio = cleanUgcText(formData.get("bio"), 400);
   const skills = String(formData.get("skills") ?? "")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => cleanUgcText(s, 30, { singleLine: true }))
     .filter(Boolean)
     .slice(0, 12);
   const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
@@ -791,6 +864,7 @@ async function saveUpload(file: unknown, kind: "image" | "video"): Promise<strin
 
   const name = `${kind}-${uid()}${ext}`;
   const buf = Buffer.from(await f.arrayBuffer());
+  if (!hasValidMediaSignature(buf, f.type)) return "";
 
   // Storage เป็นที่เก็บหลักเมื่อตั้งค่าไว้: อัปโหลดก่อนตัดสินผล
   // (บน Vercel filesystem อ่านอย่างเดียว — การเขียนดิสก์ต้องไม่ทำให้ request พังเด็ดขาด)
@@ -933,19 +1007,19 @@ export async function createProjectAction(
   if (!user) redirect("/login?next=/new");
   if (user.banned) redirect("/login?banned=1");
 
-  const title = String(formData.get("title") ?? "").trim().slice(0, 80);
-  const tagline = String(formData.get("tagline") ?? "").trim().slice(0, 160);
-  const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
-  const problem = String(formData.get("problem") ?? "").trim().slice(0, 400);
+  const title = cleanUgcText(formData.get("title"), 80, { singleLine: true });
+  const tagline = cleanUgcText(formData.get("tagline"), 160, { singleLine: true });
+  const description = cleanUgcText(formData.get("description"), 2000);
+  const problem = cleanUgcText(formData.get("problem"), 400);
   const category =
-    String(formData.get("category") ?? "").trim().slice(0, 40) || "เครื่องมือ";
+    cleanUgcText(formData.get("category"), 40, { singleLine: true }) || "เครื่องมือ";
   const statusRaw = String(formData.get("status") ?? "live");
   const status = ["live", "building", "idea"].includes(statusRaw) ? statusRaw : "live";
   const liveUrl = String(formData.get("liveUrl") ?? "").trim();
   const repoUrl = String(formData.get("repoUrl") ?? "").trim();
   const tech = String(formData.get("tech") ?? "")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => cleanUgcText(s, 30, { singleLine: true }))
     .filter(Boolean)
     .slice(0, 10);
   const gradientRaw = String(formData.get("gradient") ?? "g1");
@@ -1024,6 +1098,9 @@ export async function createProjectAction(
   if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
   if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
 
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath("/");
   revalidatePath(`/u/${user.username}`);
   redirect(`/p/${slug}`);
@@ -1050,19 +1127,19 @@ export async function updateProjectAction(
     }>(slug);
   if (!existing || existing.author_id !== user.id) redirect(`/p/${slug}`);
 
-  const title = String(formData.get("title") ?? "").trim().slice(0, 80);
-  const tagline = String(formData.get("tagline") ?? "").trim().slice(0, 160);
-  const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
-  const problem = String(formData.get("problem") ?? "").trim().slice(0, 400);
+  const title = cleanUgcText(formData.get("title"), 80, { singleLine: true });
+  const tagline = cleanUgcText(formData.get("tagline"), 160, { singleLine: true });
+  const description = cleanUgcText(formData.get("description"), 2000);
+  const problem = cleanUgcText(formData.get("problem"), 400);
   const category =
-    String(formData.get("category") ?? "").trim().slice(0, 40) || "เครื่องมือ";
+    cleanUgcText(formData.get("category"), 40, { singleLine: true }) || "เครื่องมือ";
   const statusRaw = String(formData.get("status") ?? "live");
   const status = ["live", "building", "idea"].includes(statusRaw) ? statusRaw : "live";
   const liveUrl = String(formData.get("liveUrl") ?? "").trim();
   const repoUrl = String(formData.get("repoUrl") ?? "").trim();
   const tech = String(formData.get("tech") ?? "")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => cleanUgcText(s, 30, { singleLine: true }))
     .filter(Boolean)
     .slice(0, 10);
   const gradientRaw = String(formData.get("gradient") ?? "g1");
@@ -1138,6 +1215,9 @@ export async function updateProjectAction(
   if (coverUploaded && existing.cover_url && existing.cover_url !== cover) await removeUploadFile(existing.cover_url);
   if ((videoFile || videoUrl) && existing.video_url && existing.video_url !== video) await removeUploadFile(existing.video_url);
 
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath("/");
   revalidatePath(`/p/${slug}`);
   revalidatePath(`/u/${user.username}`);
@@ -1182,6 +1262,9 @@ export async function deleteProjectAction(formData: FormData) {
   await removeUploadFile(coverUrl);
   await removeUploadFile(videoUrl);
 
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath("/");
   revalidatePath(`/u/${user.username}`);
   redirect(`/u/${user.username}`);
@@ -1204,6 +1287,9 @@ export async function adminSetModerationAction(formData: FormData) {
   await db
     .prepare("UPDATE projects SET moderation_status = ? WHERE id = ?")
     .run(status, projectId);
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath("/admin/moderation");
   revalidatePath(`/p/${proj.slug}`);
   revalidatePath("/");
@@ -1256,7 +1342,7 @@ export async function adminResolveUserReportAction(formData: FormData) {
 export async function sendMessageAction(formData: FormData) {
   const user = await getCurrentUser();
   const to = String(formData.get("to") ?? "");
-  const body = String(formData.get("body") ?? "").trim();
+  const body = cleanUgcText(formData.get("body"), 1000);
 
   if (!user) redirect(`/login?next=/chat/${to}`);
   if (user.banned) return;
@@ -1276,7 +1362,7 @@ export async function sendMessageAction(formData: FormData) {
     uid(),
     user.id,
     target.id,
-    body.slice(0, 1000),
+    body,
     now(),
   );
 
@@ -1303,26 +1389,23 @@ export async function updateProfileSettingsAction(formData: FormData) {
   if (!user) redirect("/login?next=/settings");
   if (user.banned) redirect("/login?banned=1");
 
-  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
-  const bio = String(formData.get("bio") ?? "").trim().slice(0, 400);
-  const email = String(formData.get("email") ?? "").trim().slice(0, 120);
-  const phone = String(formData.get("phone") ?? "").trim().slice(0, 30);
+  const name = cleanUgcText(formData.get("name"), 60, { singleLine: true });
+  const bio = cleanUgcText(formData.get("bio"), 400);
+  const emailRaw = cleanUgcText(formData.get("email"), 120, { singleLine: true });
+  const phone = cleanUgcText(formData.get("phone"), 30, { singleLine: true });
   const skills = String(formData.get("skills") ?? "")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => cleanUgcText(s, 30, { singleLine: true }))
     .filter(Boolean)
     .slice(0, 12);
   const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
-  if (websiteRaw && !isValidProjectUrl(websiteRaw)) {
-    redirect("/settings?error=website#profile");
-  }
-  const website = websiteRaw;
+  const website = websiteRaw && isValidProjectUrl(websiteRaw) ? websiteRaw : "";
   const avatarKey = String(formData.get("avatar") ?? "blue");
   const pair = AVATAR_PAIRS[avatarKey] ?? AVATAR_PAIRS.blue;
 
   const roleRaw = String(formData.get("role") ?? "both");
   const role = ["viewer", "developer", "both"].includes(roleRaw) ? roleRaw : "both";
-  const track = String(formData.get("track") ?? "").trim().slice(0, 40);
+  const track = cleanUgcText(formData.get("track"), 40, { singleLine: true });
   const ageRaw = Number(formData.get("age") ?? 0);
   const age = Number.isFinite(ageRaw) ? Math.min(100, Math.max(0, Math.round(ageRaw))) : 0;
 
@@ -1363,7 +1446,7 @@ export async function updateProfileSettingsAction(formData: FormData) {
     }
 
     const clash = await db
-      .prepare("SELECT 1 AS x FROM users WHERE username = ? AND id <> ?")
+      .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
       .get(usernameRaw, user.id);
     if (clash) redirect("/settings?error=username_taken#profile");
 
@@ -1371,30 +1454,66 @@ export async function updateProfileSettingsAction(formData: FormData) {
     usernameChangedAt = now();
   }
 
-  await db.prepare(
-    `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
-       avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
-       username = ?, username_changed_at = ?
-     WHERE id = ?`,
-  ).run(
-    name || user.name,
-    bio,
-    email,
-    phone,
-    JSON.stringify(skills),
-    JSON.stringify(website ? [{ label: website, href: website }] : []),
-    pair[0],
-    pair[1],
-    role,
-    track,
-    age,
-    avatarUrl,
-    coverUrl,
-    username,
-    usernameChangedAt,
-    user.id,
-  );
+  // ป้องกันบัญชี Google Sign-In ล็อกเอาต์ตัวเอง (เพราะ OAuth ผูกบัญชีด้วยอีเมล) และห้ามตั้งอีเมลซ้ำกับบัญชีอื่น
+  let safeEmail = user.email;
+  if (!user.socialGoogle) {
+    if (emailRaw === "") {
+      safeEmail = "";
+    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      safeEmail = emailRaw;
+    }
+  }
 
+  try {
+    await transaction(async (tx) => {
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
+      if (safeEmail) {
+        await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${safeEmail.toLowerCase()}`);
+        const emailClash = await tx
+          .prepare("SELECT 1 AS x FROM users WHERE email <> '' AND lower(email) = lower(?) AND id <> ?")
+          .get(safeEmail, user.id);
+        if (emailClash) {
+          safeEmail = user.email;
+        }
+      }
+      const userClash = await tx
+        .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
+        .get(username, user.id);
+      if (userClash) redirect("/settings?error=username_taken#profile");
+
+      await tx.prepare(
+        `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
+           avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
+           username = ?, username_changed_at = ?
+         WHERE id = ?`,
+      ).run(
+        name || user.name,
+        bio,
+        safeEmail,
+        phone,
+        JSON.stringify(skills),
+        JSON.stringify(website ? [{ label: website, href: website }] : []),
+        pair[0],
+        pair[1],
+        role,
+        track,
+        age,
+        avatarUrl,
+        coverUrl,
+        username,
+        usernameChangedAt,
+        user.id,
+      );
+    });
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) {
+      redirect("/settings?error=username_taken#profile");
+    }
+    throw err;
+  }
+
+  updateTag("home-feed");
   revalidatePath("/settings");
   revalidatePath(`/u/${username}`);
   redirect("/settings?saved=profile#profile");
@@ -1674,8 +1793,8 @@ export async function createReportAction(formData: FormData) {
   const user = await getCurrentUser();
   const targetType = String(formData.get("targetType") ?? "project");
   const targetId = String(formData.get("targetId") ?? "");
-  const reason = String(formData.get("reason") ?? "").trim().slice(0, 80);
-  const detail = String(formData.get("detail") ?? "").trim().slice(0, 600);
+  const reason = cleanUgcText(formData.get("reason"), 80, { singleLine: true });
+  const detail = cleanUgcText(formData.get("detail"), 600);
   const slug = String(formData.get("slug") ?? "");
 
   if (!targetId || !reason) redirect(`/report/${slug}?error=missing`);
@@ -1689,9 +1808,24 @@ export async function createReportAction(formData: FormData) {
   const target = await db.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ?`).get(targetId);
   if (!target) redirect(`/report/${slug}?error=missing`);
 
-  await db.prepare(
-    "INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(uid(), targetType, targetId, user?.id ?? null, reason, detail, now());
+  await transaction(async (tx) => {
+    if (user?.id) {
+      await tx
+        .prepare("SELECT pg_advisory_xact_lock(hashtext(?))")
+        .get(`report:${targetType}:${targetId}:${user.id}`);
+      const dupSql =
+        targetType === "user"
+          ? "SELECT 1 AS x FROM reports WHERE target_type = 'user' AND target_id = ? AND reporter_id = ?"
+          : "SELECT 1 AS x FROM reports WHERE target_type = 'project' AND status = 'open' AND target_id = ? AND reporter_id = ?";
+      const dup = await tx.prepare(dupSql).get(targetId, user.id);
+      if (dup) return;
+    }
+    await tx
+      .prepare(
+        "INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      )
+      .run(uid(), targetType, targetId, user?.id ?? null, reason, detail, now());
+  });
 
   redirect(`/report/${slug}?sent=1`);
 }
@@ -1703,8 +1837,8 @@ export async function reportUserAction(formData: FormData) {
   const username = String(formData.get("username") ?? "");
   if (!me) redirect(`/login?next=/chat/${username}`);
 
-  const reason = String(formData.get("reason") ?? "").trim().slice(0, 80);
-  const detail = String(formData.get("detail") ?? "").trim().slice(0, 600);
+  const reason = cleanUgcText(formData.get("reason"), 80, { singleLine: true });
+  const detail = cleanUgcText(formData.get("detail"), 600);
 
   const target = await db
     .prepare("SELECT id, conduct FROM users WHERE username = ?")
@@ -1712,21 +1846,23 @@ export async function reportUserAction(formData: FormData) {
 
   if (!target || target.id === me.id || !reason) redirect(`/chat/${username}`);
 
-  // หนึ่งคนรายงานได้ครั้งเดียว (กันสแปม)
-  const dup = await db
-    .prepare("SELECT 1 AS x FROM reports WHERE target_type = 'user' AND target_id = ? AND reporter_id = ?")
-    .get(target.id, me.id);
-
-  if (!dup) {
-    // เก็บรายงานเข้าคิวให้แอดมินตัดสิน — ไม่หักคะแนน/ไม่แบนอัตโนมัติ
-    // (เดิมหัก 10 คะแนนต่อรายงานและแบนเมื่อ < 50 → สมัครบัญชีปลอม 6 บัญชีก็แบนใครก็ได้ รวมถึงแอดมิน)
-    await db
-      .prepare(
-        `INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, status, created_at)
-         VALUES (?, 'user', ?, ?, ?, ?, 'open', ?)`,
-      )
-      .run(uid(), target.id, me.id, reason, detail, now());
-  }
+  // หนึ่งคนรายงานได้ครั้งเดียว (ล็อก atomic ใน transaction กันยิงซ้ำพร้อมกัน)
+  await transaction(async (tx) => {
+    await tx
+      .prepare("SELECT pg_advisory_xact_lock(hashtext(?))")
+      .get(`report:user:${target.id}:${me.id}`);
+    const dup = await tx
+      .prepare("SELECT 1 AS x FROM reports WHERE target_type = 'user' AND target_id = ? AND reporter_id = ?")
+      .get(target.id, me.id);
+    if (!dup) {
+      await tx
+        .prepare(
+          `INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, status, created_at)
+           VALUES (?, 'user', ?, ?, ?, ?, 'open', ?) ON CONFLICT DO NOTHING`,
+        )
+        .run(uid(), target.id, me.id, reason, detail, now());
+    }
+  });
 
   revalidatePath("/chat");
   redirect(`/chat/${username}?reported=1`);
@@ -1742,19 +1878,18 @@ export async function toggleBlockAction(formData: FormData) {
     .get<{ id: string }>(username);
   if (!target || target.id === me.id) redirect(`/chat/${username}`);
 
-  const exists = await db
-    .prepare("SELECT 1 AS x FROM blocks WHERE blocker_id = ? AND blocked_id = ?")
-    .get(me.id, target.id);
-
-  if (exists) {
-    await db
+  await transaction(async (tx) => {
+    const del = await tx
       .prepare("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?")
       .run(me.id, target.id);
-  } else {
-    await db
-      .prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)")
-      .run(me.id, target.id, now());
-  }
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT (blocker_id, blocked_id) DO NOTHING",
+        )
+        .run(me.id, target.id, now());
+    }
+  });
 
   revalidatePath("/chat");
   revalidatePath(`/chat/${username}`);
@@ -1778,7 +1913,7 @@ export async function createProfilePostAction(formData: FormData) {
     redirect(`/u/${username}`);
   }
 
-  const body = String(formData.get("body") ?? "").trim().slice(0, 600);
+  const body = cleanUgcText(formData.get("body"), 600);
   const file = formData.get("image");
   const image = await saveUpload(file, "image");
 

@@ -17,6 +17,7 @@ const ALLOW: RegExp[] = [
   /^\/c\//,
   /^\/news/,
   /^\/game/,
+  /^\/api\/game\/play/,
   /^\/play\//,
   /^\/p\//,
   /^\/search/,
@@ -24,7 +25,22 @@ const ALLOW: RegExp[] = [
 
 const PASS_COOKIE = "sila_demo_pass";
 
+function isLocalHost(host: string): boolean {
+  const h = host.split(":")[0].toLowerCase();
+  return h === "localhost" || h === "127.0.0.1" || h === "::1";
+}
+
 export function proxy(req: NextRequest) {
+  // บังคับ HTTPS บน Production (กันการเข้าผ่าน http:// ไม่เข้ารหัส)
+  if (process.env.NODE_ENV === "production") {
+    const proto = req.headers.get("x-forwarded-proto");
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+    if (proto === "http" && host && !isLocalHost(host)) {
+      const httpsUrl = new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${host}`);
+      return NextResponse.redirect(httpsUrl, 308);
+    }
+  }
+
   if (process.env.DEMO_LOCK !== "1") return NextResponse.next();
 
   const { pathname, searchParams } = req.nextUrl;

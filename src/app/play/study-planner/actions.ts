@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
+import { cleanUgcText } from "@/lib/sanitize";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -16,10 +17,10 @@ export async function addStudyTaskAction(formData: FormData) {
   if (me.banned) redirect("/login?banned=1");
   if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
-  const title = String(formData.get("title") ?? "").trim().slice(0, 120);
+  const title = cleanUgcText(formData.get("title"), 120, { singleLine: true });
   if (!title) return;
 
-  const subject = String(formData.get("subject") ?? "").trim().slice(0, 40);
+  const subject = cleanUgcText(formData.get("subject"), 40, { singleLine: true });
   const due = String(formData.get("due") ?? "").trim().slice(0, 10);
   const minsRaw = Number(formData.get("minutes") ?? 30);
   const minutes = Number.isFinite(minsRaw) ? Math.min(600, Math.max(5, Math.round(minsRaw))) : 30;

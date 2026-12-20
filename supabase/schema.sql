@@ -427,3 +427,30 @@ DO $$ DECLARE r record; BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
   END LOOP;
 END $$;
+
+-- ---- 2026-12-20: Unique Indexes & Performance Indexes (Backend Hardening) ----
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_lower_username
+  ON public.users (lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_lower_email
+  ON public.users (lower(email)) WHERE email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_links_project_kind
+  ON public.project_links (project_id, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reports_unique_user_reporter
+  ON public.reports (target_id, reporter_id)
+  WHERE target_type = 'user' AND reporter_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reports_unique_open_project_reporter
+  ON public.reports (target_id, reporter_id)
+  WHERE target_type = 'project' AND status = 'open' AND reporter_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_game_sessions_user_game_active
+  ON public.game_sessions (user_id, game_id, expires_at) WHERE consumed_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_messages_to_unread
+  ON public.messages (to_id) WHERE read_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_projects_approved_pub
+  ON public.projects (moderation_status, published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_likes_project_created
+  ON public.likes (project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_follows_following_created
+  ON public.follows (following_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_comment_likes_comment
+  ON public.comment_likes (comment_id);
