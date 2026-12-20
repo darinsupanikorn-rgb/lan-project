@@ -335,110 +335,6 @@
 }
 
 /* ============================================================
-   มือถือ: บังคับให้เล็กลงจริง (2026-12-20)
-   เหตุผล: จอ 360px กับ grid ขั้นต่ำ 250px = 1 คอลัมน์ การ์ดเต็มจอ
-   → บังคับ 2 คอลัมน์และย่อชิ้นส่วนอื่นด้วย !important
-   ============================================================ */
-@media (max-width: 700px) {
-  /* การ์ด: 2 คอลัมน์ เฉพาะมือถือ */
-  .home .grid,
-  .profile-clean .grid,
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 14px 10px !important;
-  }
-
-  .home .shelf .card,
-  .shelf .card {
-    flex: 0 0 168px !important;
-  }
-
-  .project-card .cat,
-  .cat {
-    font-size: 10.5px !important;
-  }
-
-  .project-card .card-body h3,
-  .card-body h3 {
-    font-size: 13.5px !important;
-  }
-
-  .project-card .card-body .what,
-  .card-body .what {
-    font-size: 10.5px !important;
-    line-height: 1.5 !important;
-  }
-
-  .project-card .stats-mini {
-    font-size: 9px !important;
-    gap: 6px !important;
-  }
-
-  .project-card .card-foot .av,
-  .card-foot .av {
-    width: 16px !important;
-    height: 16px !important;
-    font-size: 8px !important;
-  }
-
-  /* มินิเกมประจำสัปดาห์ เล็กลงอีก */
-  .home .game-strip {
-    padding: 8px 10px !important;
-    gap: 8px !important;
-  }
-
-  .home .game-strip .gs-ico {
-    width: 30px !important;
-    height: 30px !important;
-    flex-basis: 30px !important;
-  }
-
-  .home .game-strip .gs-ico svg {
-    width: 17px !important;
-    height: 17px !important;
-  }
-
-  .home .gs-main b {
-    font-size: 12px !important;
-  }
-
-  .home .gs-main span {
-    font-size: 10.5px !important;
-    line-height: 1.4 !important;
-  }
-
-  .home .game-strip .btn {
-    min-height: 28px !important;
-    height: 28px !important;
-    padding: 0 8px !important;
-    font-size: 11.5px !important;
-  }
-
-  /* หมวดหมู่: ไทล์ใหญ่ขึ้น */
-  .category-tile {
-    flex-basis: 46% !important;
-  }
-
-  .category-name {
-    font-size: 13px !important;
-    padding: 6px 12px !important;
-  }
-
-  /* ระยะห่างหน้าแรก */
-  .home .sec {
-    margin: 18px 0 !important;
-  }
-
-  .home .sec-head {
-    margin-bottom: 8px !important;
-  }
-
-  .home .sec-head h2 {
-    font-size: 14px !important;
-  }
-}
-
-/* ============================================================
    Bento dashboard (2026-12-20) — ตามภาพอ้างอิง Bento Grid
    ============================================================ */.bento {
   display: grid;
@@ -589,5 +485,12 @@
   .hero-search input,
   .home .hero-search input {
     height: 34px;
+  }
+}
+
+/* มือถือ: ป้ายหมวดหมู่บนการ์ดกลับมาใหญ่พออ่าน (Owner ขอให้ใหญ่ขึ้น) */
+@media (max-width: 767px) {
+  .shell-main .card .card-body .cat {
+    font-size: 11px !important;
   }
 }
