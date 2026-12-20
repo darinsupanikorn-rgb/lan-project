@@ -1,0 +1,50 @@
+import type { NextConfig } from "next";
+
+const securityHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' data: blob: https:",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join("; "),
+  },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
+const nextConfig: NextConfig = {
+  images: { localPatterns: [{ pathname: '/logo.png' }] },
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
+  async rewrites() {
+    return { beforeFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }], afterFiles: [], fallback: [] };
+  },
+  serverExternalPackages: ["pg"],
+  experimental: {
+    serverActions: { bodySizeLimit: "16mb" },
+    // เก็บหน้าเพจที่เพิ่งเปิดไว้ 30 วิใน client cache → เปลี่ยนหน้าไปกลับไม่ต้องโหลดใหม่ทุกครั้ง
+    // (การกระทำที่แก้ข้อมูลเรียก revalidatePath อยู่แล้ว จึงเห็นของใหม่ทันที)
+    staleTimes: { dynamic: 30, static: 300 },
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

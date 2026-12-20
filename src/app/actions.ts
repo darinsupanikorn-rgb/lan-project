@@ -1,0 +1,1751 @@
+"use server";
+
+import { createHash, randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { db, now, transaction, uid } from "@/lib/db";
+import { ensureCurrentGame, getProjectById, isBlocked } from "@/lib/queries";
+import { isAdminUser } from "@/lib/admin";
+import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
+import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
+import { clearSession, getCurrentUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
+import {
+  FORGOT_EMAIL,
+  FORGOT_IP,
+  REGISTER_IDENTITY,
+  REGISTER_IP,
+  RESET_IP,
+  attemptHash,
+} from "@/lib/rate-limit";
+import {
+  countAttempts,
+  isOverLimit,
+  recordAttempt,
+  releaseLogin,
+  reserveLogin,
+  sweepAttempts,
+} from "@/lib/rate-limit-store";
+
+/* ---------------- auth ---------------- */
+
+async function requestIp(): Promise<string> {
+  const h = await headers();
+  return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+}
+
+export async function loginAction(formData: FormData) {
+  const target = String(formData.get("next") ?? "");
+  const next = /^\/(?!\/)/.test(target) && !/[\\\s]/.test(target) ? target : "";
+  const username = String(formData.get("username") ?? "").trim().toLowerCase();
+
+  // กันเดารหัสผ่าน: 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
+  // ต่อคู่ IP + ชื่อผู้ใช้, เพิ่มเพดานรวมต่อ IP (กัน spraying ข้ามชื่อผู้ใช้)
+  // การจองสิทธิ์เป็น atomic (advisory lock + insert ใน transaction) → request พร้อมกันก็ไม่เกินเพดาน
+  // ข้อความ error เป็นแบบรวม ไม่บอกว่าชื่อผู้ใช้มีจริงหรือไม่
+  const ip = await requestIp();
+  const key = attemptHash("login", username, ip);
+  const ipKey = attemptHash("login-ip", "", ip);
+  const reserved = await reserveLogin(key, ipKey);
+  if (reserved.wait > 0) {
+    redirect(`/login?error=locked&wait=${reserved.wait}&next=${encodeURIComponent(next)}`);
+  }
+
+  const userId = await login(username, String(formData.get("password") ?? ""));
+  if (!userId) {
+    await sweepAttempts();
+    redirect(`/login?error=credentials&next=${encodeURIComponent(next)}`);
+  }
+  await releaseLogin(key, reserved.accountRowId, reserved.ipRowId);
+  if (next) redirect(next);
+
+  // ผู้ใช้ใหม่ → ถามข้อมูลสั้น ๆ ก่อน
+  const ob = await db
+    .prepare("SELECT done FROM onboarding WHERE user_id = ?")
+    .get<{ done: number }>(userId);
+  redirect(ob?.done === 1 ? "/" : "/welcome");
+}
+
+export type RegisterFormState = {
+  error?: string;
+  values?: { username: string; email: string };
+} | null;
+
+export async function registerAction(
+  _prevState: RegisterFormState,
+  formData: FormData,
+): Promise<RegisterFormState> {
+  const username = String(formData.get("username") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  const email = String(formData.get("email") ?? "").trim().slice(0, 120);
+  const values = { username, email };
+
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) return { error: "invalid", values };
+  if (password.length < 8) return { error: "short", values };
+  if (password !== confirm) return { error: "mismatch", values };
+  if (Buffer.byteLength(password) > 4096) return { error: "long", values };
+
+  if (formData.get("terms") !== "on") return { error: "terms", values };
+  if (!email) return { error: "emailRequired", values };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
+
+  // กันสแปมสมัคร: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
+  // (นับเฉพาะครั้งที่ข้อมูลผ่านครบแล้ว) ข้อความ error เป็นแบบรวม ไม่บอกว่าอะไรซ้ำ
+  const ip = await requestIp();
+  const ipKey = attemptHash("register", "any", ip);
+  const userKey = attemptHash("register-user", username, "");
+  const emailKey = attemptHash("register-email", email, "");
+  const [ipBlocked, userBlocked, emailBlocked] = await Promise.all([
+    isOverLimit(ipKey, "register", REGISTER_IP),
+    isOverLimit(userKey, "register-user", REGISTER_IDENTITY),
+    isOverLimit(emailKey, "register-email", REGISTER_IDENTITY),
+  ]);
+  if (ipBlocked || userBlocked || emailBlocked) return { error: "slow", values };
+  await Promise.all([
+    recordAttempt(ipKey, "register"),
+    recordAttempt(userKey, "register-user"),
+    recordAttempt(emailKey, "register-email"),
+  ]);
+
+  // ตรวจชื่อ/อีเมลซ้ำก่อนคำนวณ scrypt (1 request = 1 scrypt แพง) แล้วยังเช็คซ้ำใน transaction กัน race
+  const clash = await db
+    .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
+    .get(username);
+  if (clash) return { error: "taken", values };
+  const emailClash = await db
+    .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+    .get(email);
+  if (emailClash) return { error: "emailTaken", values };
+
+  const passwordHash = await hashPassword(password);
+
+  let taken = "";
+  try {
+    await transaction(async tx => {
+      const clash = await tx
+        .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
+        .get(username);
+      if (clash) {
+        taken = "taken";
+        return;
+      }
+      // อีเมลคือกุญแจของ forgot/reset และ Google Sign-In → ต้องไม่ซ้ำ (กันเดาบัญชีผิด)
+      const emailClash = await tx
+        .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+        .get(email);
+      if (emailClash) {
+        taken = "emailTaken";
+        return;
+      }
+      // คอลัมน์ NOT NULL ที่ไม่มี default: name / initial / created_at (ตรวจจาก schema จริง)
+      await tx.prepare(
+        `INSERT INTO users (id, username, name, initial, password_hash, email, banned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+      ).run(uid(), username, username, username.charAt(0).toUpperCase(), passwordHash, email, now());
+    });
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) {
+      return { error: "taken", values };
+    }
+    throw err;
+  }
+  if (taken) return { error: taken, values };
+
+  const userId = await login(username, password);
+  redirect(userId ? "/welcome" : "/login");
+}
+
+/* ---------------- แบบสอบถามตอนเข้าแอป ---------------- */
+
+export async function saveOnboardingAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect("/login?next=/welcome");
+  if (me.banned) redirect("/login?banned=1");
+
+  const ageRaw = Number(formData.get("age") ?? 0);
+  const age = Number.isFinite(ageRaw) ? Math.min(120, Math.max(0, Math.round(ageRaw))) : 0;
+
+  const audienceRaw = String(formData.get("audience") ?? "other");
+  const audience = ["student", "working", "freelance", "other"].includes(audienceRaw)
+    ? audienceRaw
+    : "other";
+
+  const studyLevel = String(formData.get("studyLevel") ?? "").slice(0, 20);
+  const interests = formData.getAll("interests").map(String).filter(Boolean).slice(0, 9);
+  const workStyle = formData.getAll("style").map(String).filter(Boolean).slice(0, 6);
+  const ts = now();
+
+  await db
+    .prepare(
+      `INSERT INTO onboarding (user_id, age, audience, study_level, interests, work_style, done, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET
+         age = excluded.age,
+         audience = excluded.audience,
+         study_level = excluded.study_level,
+         interests = excluded.interests,
+         work_style = excluded.work_style,
+         done = 1,
+         updated_at = excluded.updated_at`,
+    )
+    .run(
+      me.id,
+      age,
+      audience,
+      studyLevel,
+      JSON.stringify(interests),
+      JSON.stringify(workStyle),
+      ts,
+      ts,
+    );
+
+  // ให้อายุที่ตอบตอนเริ่มใช้ไปโผล่ในโปรไฟล์/ตั้งค่า (users.age) ด้วย
+  if (age > 0) {
+    await db.prepare("UPDATE users SET age = ? WHERE id = ?").run(age, me.id);
+  }
+
+  revalidatePath("/");
+  redirect("/");
+}
+
+/* ---------------- ลืม/รีเซ็ตรหัสผ่าน ---------------- */
+
+export async function forgotPasswordAction(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim();
+  if (email) {
+    // กัน email bomb + ค่าใช้จ่าย Resend: 1 คำขอ/อีเมล/15 นาที และ 5 คำขอ/IP/ชั่วโมง
+    // บันทึก attempt ทุกครั้ง (แม้อีเมลไม่มีบัญชี) เพื่อไม่ให้ตัว limiter เองกลายเป็นช่องทางเช็คว่าอีเมลมีจริง
+    const ipKey = attemptHash("forgot-ip", "", await requestIp());
+    const emailKey = attemptHash("forgot-email", email, "");
+    const [emailCount, ipCount] = await Promise.all([
+      countAttempts(emailKey, "forgot-email", FORGOT_EMAIL.windowSec),
+      countAttempts(ipKey, "forgot-ip", FORGOT_IP.windowSec),
+    ]);
+    const blocked = emailCount.n >= FORGOT_EMAIL.max || ipCount.n >= FORGOT_IP.max;
+    if (!blocked) {
+      await Promise.all([
+        recordAttempt(emailKey, "forgot-email"),
+        recordAttempt(ipKey, "forgot-ip"),
+      ]);
+      await sweepAttempts();
+
+      const user = await db
+        .prepare(
+          "SELECT id, username, (reset_expires_at > now()) AS still_valid FROM users WHERE email <> '' AND lower(email) = lower(?)",
+        )
+        .get<{ id: string; username: string; still_valid: boolean }>(email);
+      // ถ้ามีลิงก์ที่ยังไม่หมดอายุ: ไม่สร้างใหม่และไม่ส่งซ้ำ (เก็บเฉพาะ hash จึงส่งลิงก์เดิมซ้ำไม่ได้)
+      // เพื่อไม่ invalidate ลิงก์เดิมของผู้ใช้ที่ยังใช้งานได้
+      if (user && !user.still_valid) {
+        const token = randomBytes(32).toString("hex");
+        const hash = createHash("sha256").update(token).digest("hex");
+        const expires = new Date(Date.now() + 30 * 60_000).toISOString();
+        await db
+          .prepare("UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?")
+          .run(hash, expires, user.id);
+
+        const resendKey = (process.env.RESEND_API_KEY ?? "").trim();
+        if (resendKey) {
+          const h = await headers();
+          const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+          const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
+          const link = `${proto}://${host}/reset?token=${token}`;
+          let sent = false;
+          try {
+            const res = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${resendKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                from: process.env.RESET_FROM_EMAIL ?? "onboarding@resend.dev",
+                to: [email],
+                subject: "รีเซ็ตรหัสผ่าน Lan Project",
+                text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
+              }),
+            });
+            sent = res.ok;
+            if (!res.ok) console.warn(`password reset email failed: status ${res.status}`);
+          } catch {
+            console.warn("password reset email failed: network error");
+          }
+          // ส่งไม่สำเร็จ → ล้าง token เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown (ไม่ทิ้งลิงก์ที่ไม่มีใครได้รับ)
+          if (!sent) {
+            await db
+              .prepare("UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?")
+              .run(user.id);
+          }
+        } else {
+          // ยังไม่มีผู้ให้บริการอีเมล: บันทึกฝั่งเซิร์ฟเวอร์เท่านั้น (ไม่บันทึก token เด็ดขาด)
+          console.warn(`password reset requested: user=${user.username}`);
+        }
+      }
+    }
+  }
+  // ตอบแบบเดียวกันเสมอ ไม่เปิดเผยว่าอีเมลมีบัญชีอยู่หรือไม่
+  redirect("/forgot?sent=1");
+}
+
+export async function resetPasswordAction(formData: FormData) {
+  // จำกัดต่อ IP รวมกับฝั่ง login (RL-04): 10 ความพยายาม/15 นาที
+  const ipKey = attemptHash("reset", "", await requestIp());
+  const { n } = await countAttempts(ipKey, "reset", RESET_IP.windowSec);
+  if (n >= RESET_IP.max) redirect("/reset?error=slow");
+  await recordAttempt(ipKey, "reset");
+
+  const token = String(formData.get("token") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (!/^[a-f0-9]{64}$/.test(token)) redirect("/reset?error=invalid");
+  if (password.length < 8) redirect(`/reset?token=${token}&error=short`);
+  if (password !== confirm) redirect(`/reset?token=${token}&error=mismatch`);
+  if (Buffer.byteLength(password) > 4096) redirect(`/reset?token=${token}&error=long`);
+
+  const hash = createHash("sha256").update(token).digest("hex");
+  let done = false;
+  await transaction(async (tx) => {
+    const user = await tx
+      .prepare(
+        "SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > now() FOR UPDATE",
+      )
+      .get<{ id: string }>(hash);
+    if (!user) return;
+    await tx
+      .prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?")
+      .run(await hashPassword(password), user.id);
+    await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
+    done = true;
+  });
+  if (!done) redirect("/reset?error=invalid");
+  await clearSession();
+  redirect("/login?changed=1");
+}
+
+export async function logoutAction() {
+  await clearSession();
+  redirect("/");
+}
+
+/* ---------------- likes ---------------- */
+
+export async function toggleLikeAction(projectId: string, slug: string) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/p/${slug}`);
+  if (user.banned) redirect("/login?banned=1");
+
+  const existing = await db
+    .prepare("SELECT 1 AS x FROM likes WHERE user_id = ? AND project_id = ?")
+    .get(user.id, projectId);
+
+  if (existing) {
+    await db.prepare("DELETE FROM likes WHERE user_id = ? AND project_id = ?").run(user.id, projectId);
+  } else {
+    await db.prepare("INSERT INTO likes (user_id, project_id, created_at) VALUES (?, ?, ?)").run(
+      user.id,
+      projectId,
+      now(),
+    );
+  }
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath("/");
+  revalidatePath("/saved");
+}
+
+/* ---------------- forks ---------------- */
+
+export async function toggleForkAction(projectId: string, slug: string) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/p/${slug}`);
+  if (user.banned) redirect("/login?banned=1");
+  if (!await getProjectById(projectId,user.id)) return;
+  if (!await getProjectById(projectId,user.id)) return;
+
+  const existing = await db
+    .prepare("SELECT 1 AS x FROM forks WHERE user_id = ? AND project_id = ?")
+    .get(user.id, projectId);
+
+  if (existing) {
+    await db.prepare("DELETE FROM forks WHERE user_id = ? AND project_id = ?").run(user.id, projectId);
+  } else {
+    await db.prepare("INSERT INTO forks (user_id, project_id, created_at) VALUES (?, ?, ?)").run(
+      user.id,
+      projectId,
+      now(),
+    );
+  }
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath(`/u/${user.username}`);
+  revalidatePath("/");
+}
+
+/* ---------------- ผู้ช่วย AI (แชทเก็บประวัติ) ---------------- */
+
+export async function askAiAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/ai");
+  if (user.banned) redirect("/login?banned=1");
+
+  const q = String(formData.get("q") ?? "").trim().slice(0, 500);
+  if (!q) return;
+
+  const { assist } = await import("@/lib/ai");
+  const ts = new Date().toISOString();
+
+  await db.prepare(
+    "INSERT INTO ai_messages (id, user_id, role, body, meta, created_at) VALUES (?, ?, 'user', ?, '{}', ?)",
+  ).run(uid(), user.id, q, ts);
+
+  const reply = await assist(q, user.id);
+  const meta = JSON.stringify({
+    href: reply.href,
+    hrefLabel: reply.hrefLabel,
+    projects: reply.projects.map((p) => p.slug),
+    options: reply.options,
+  });
+
+  await db.prepare(
+    "INSERT INTO ai_messages (id, user_id, role, body, meta, created_at) VALUES (?, ?, 'bot', ?, ?, ?)",
+  ).run(uid(), user.id, reply.text, meta, new Date(Date.now() + 1).toISOString());
+
+  revalidatePath("/ai");
+  redirect("/ai#latest");
+}
+
+/**
+ * ผู้ยังไม่เข้าสู่ระบบ: ถาม AI แบบ POST ในหน้าเดิม (ไม่เอา ?q= ลง URL)
+ * คืนคำตอบแบบตัดให้เหลือเฉพาะฟิลด์ที่ต้องแสดงผล
+ */
+export async function askAiPreviewAction(question: string) {
+  const q = String(question ?? "").trim().slice(0, 500);
+  const { assist } = await import("@/lib/ai");
+  const reply = await assist(q, null);
+  return {
+    text: reply.text,
+    projects: reply.projects.map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      tagline: p.tagline,
+      category: p.category,
+      authorName: p.author.name,
+    })),
+    href: reply.href,
+    hrefLabel: reply.hrefLabel,
+    options: reply.options ?? [],
+  };
+}
+
+export async function clearAiAction() {
+  const user = await getCurrentUser();
+  if (!user) return;
+  await db.prepare("DELETE FROM ai_messages WHERE user_id = ?").run(user.id);
+  revalidatePath("/ai");
+}
+
+/* ---------------- มินิเกมประจำสัปดาห์ ---------------- */
+
+/**
+ * บันทึกผลการเล่นในโปรเจคเกมที่ถูกสุ่มสัปดาห์นี้
+ * - ชนะสะสม (บวกเพิ่ม)
+ * - คะแนนเก็บค่าสูงสุด
+ */
+/**
+ * เพดานคะแนนต่อเกม (กันกรอกเลขมั่วขึ้นอันดับ 1):
+ * - math-battle: ได้สูงสุด +20/ข้อ (10+streak bonus) ใน 60 วิ → เผื่อสายเทพ 1,000
+ * - mystery-box-challenge: +10+3×streak/ข้อ → 2,000
+ * - lie-detector-quiz: +1/ข้อถูก → 100 · guitar-fretboard-notes: +1/โน้ต → 500
+ * - snake-simulator: +1/อาหาร ความเร็วจำกัด → 5,000
+ * - เกมอื่น/ลิงก์ภายนอก: DEFAULT 10,000
+ * หมายเหตุตามจริง: เกมฝั่ง client ยังปลอมคะแนนใต้เพดานได้ — token+cap+elapsed ช่วยยกกำแพง ไม่ใช่หลักฐานการเล่นจริง
+ */
+const GAME_SCORE_CAPS: Record<string, number> = {
+  "math-battle": 1000,
+  "mystery-box-challenge": 2000,
+  "lie-detector-quiz": 100,
+  "guitar-fretboard-notes": 500,
+  "snake-simulator": 5000,
+};
+const DEFAULT_GAME_SCORE_CAP = 10000;
+
+export async function submitGameResultAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/game");
+  if (user.banned) redirect("/login?banned=1");
+
+  const win = formData.get("win") ? 1 : 0;
+  const scoreRaw = Number(formData.get("score") ?? 0);
+  const score = Number.isFinite(scoreRaw) ? Math.max(0, Math.round(scoreRaw)) : 0;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 80);
+  const token = String(formData.get("token") ?? "").trim();
+
+  if (!win && !score && !note) redirect("/game?error=empty");
+  if (!/^[a-f0-9]{64}$/.test(token)) redirect("/game?error=token");
+
+  const game = await ensureCurrentGame();
+  if (!game) redirect("/game");
+  const ts = now();
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+
+  await transaction(async (tx) => {
+    const sess = await tx
+      .prepare(
+        `SELECT gs.id, gs.created_at, gs.expires_at, gs.consumed_at, gs.user_id, gs.game_id, p.slug
+         FROM game_sessions gs
+         JOIN games g ON g.id = gs.game_id
+         JOIN projects p ON p.id = g.project_id
+         WHERE gs.token_hash = ? FOR UPDATE OF gs`,
+      )
+      .get<{
+        id: string;
+        created_at: string;
+        expires_at: string;
+        consumed_at: string | null;
+        user_id: string;
+        game_id: string;
+        slug: string;
+      }>(tokenHash);
+    if (
+      !sess ||
+      sess.user_id !== user.id ||
+      sess.game_id !== game.id ||
+      sess.consumed_at ||
+      new Date(sess.expires_at).getTime() <= Date.now()
+    ) {
+      redirect("/game?error=token");
+    }
+    if (Date.now() - new Date(sess.created_at).getTime() < 10_000) {
+      redirect("/game?error=toosoon");
+    }
+    const cap = GAME_SCORE_CAPS[sess.slug] ?? DEFAULT_GAME_SCORE_CAP;
+    if (score > cap) redirect("/game?error=cap");
+
+    const consumed = await tx
+      .prepare("UPDATE game_sessions SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
+      .run(ts, sess.id);
+    if (!consumed.changes) redirect("/game?error=token");
+
+    await tx.prepare(
+      `INSERT INTO game_plays (game_id, user_id, wins, score, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(game_id, user_id) DO UPDATE SET
+         wins = game_plays.wins + excluded.wins,
+         score = GREATEST(game_plays.score, excluded.score),
+         note = CASE
+           WHEN excluded.wins > 0 OR excluded.score > game_plays.score THEN excluded.note
+           ELSE game_plays.note
+         END,
+         updated_at = excluded.updated_at`,
+    ).run(game.id, user.id, win, score, note, ts, ts);
+  });
+
+  revalidatePath("/game");
+  revalidatePath("/");
+  redirect("/game?saved=1");
+}
+
+/* ---------------- comments ---------------- */
+
+export async function addCommentAction(formData: FormData) {
+  const slug = String(formData.get("slug") ?? "");
+  const projectId = String(formData.get("projectId") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  const parentId = String(formData.get("parentId") ?? "") || null;
+
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/p/${slug}`);
+  if (user.banned) redirect("/login?banned=1");
+  if (!body || !projectId) return;
+  if (!await getProjectById(projectId,user.id)) return;
+
+  await db.prepare(
+    "INSERT INTO comments (id, project_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(uid(), projectId, user.id, parentId, body.slice(0, 2000), now());
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath("/notifications");
+}
+
+/** แก้ความคิดเห็นของตัวเอง */
+export async function editCommentAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!id || !body) return;
+
+  await db
+    .prepare("UPDATE comments SET body = ? WHERE id = ? AND user_id = ?")
+    .run(body.slice(0, 2000), id, user.id);
+
+  revalidatePath(`/p/${slug}`);
+}
+
+/** ลบความคิดเห็นของตัวเอง — ถ้ามีการตอบกลับอยู่ให้เหลือข้อความแทน (ไม่ให้ลูกกำพร้า) */
+export async function deleteCommentAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  if (!id) return;
+
+  await transaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT id, user_id FROM comments WHERE id = ?")
+      .get<{ id: string; user_id: string }>(id);
+    if (!row || row.user_id !== user.id) return;
+    const replies = await tx
+      .prepare("SELECT COUNT(*) AS n FROM comments WHERE parent_id = ?")
+      .get<{ n: number }>(id);
+    if ((replies?.n ?? 0) > 0) {
+      await tx.prepare("UPDATE comments SET body = ? WHERE id = ?").run("(ความคิดเห็นถูกลบ)", id);
+    } else {
+      await tx.prepare("DELETE FROM comments WHERE id = ?").run(id);
+    }
+  });
+
+  revalidatePath(`/p/${slug}`);
+}
+
+/** กดหัวใจให้ความคิดเห็น (ต้องล็อกอิน) */
+export async function toggleCommentLikeAction(commentId: string, slug: string) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/p/${slug}`);
+  if (user.banned) redirect("/login?banned=1");
+
+  await transaction(async (tx) => {
+    const del = await tx
+      .prepare("DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?")
+      .run(commentId, user.id);
+    if (!del.changes) {
+      await tx
+        .prepare(
+          "INSERT INTO comment_likes (comment_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        )
+        .run(commentId, user.id);
+    }
+  });
+
+  revalidatePath(`/p/${slug}`);
+}
+
+/* ---------------- follows ---------------- */
+
+export async function toggleFollowAction(username: string) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/u/${username}`);
+  if (user.banned) redirect("/login?banned=1");
+
+  // ใช้ id เป็นหลัก เพื่อให้เปลี่ยนชื่อผู้ใช้ได้โดยไม่พัง
+  const target = await db
+    .prepare("SELECT id FROM users WHERE username = ?")
+    .get(username) as { id: string } | undefined;
+  if (!target || target.id === user.id) return;
+
+  const exists = await db
+    .prepare("SELECT 1 AS x FROM follows WHERE follower_id = ? AND following_id = ?")
+    .get(user.id, target.id);
+
+  if (exists) {
+    await db.prepare("DELETE FROM follows WHERE follower_id = ? AND following_id = ?").run(
+      user.id,
+      target.id,
+    );
+  } else {
+    await db.prepare("INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)").run(
+      user.id,
+      target.id,
+      now(),
+    );
+  }
+
+  revalidatePath(`/u/${username}`);
+  revalidatePath("/notifications");
+}
+
+/* ---------------- profile ---------------- */
+
+export async function updateProfileAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  const bio = String(formData.get("bio") ?? "").trim().slice(0, 400);
+  const skills = String(formData.get("skills") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
+  if (websiteRaw && !isValidProjectUrl(websiteRaw)) {
+    redirect("/settings?error=website#profile");
+  }
+  const website = websiteRaw;
+
+  const links = website ? [{ label: website, href: website }] : [];
+
+  await db.prepare(
+    "UPDATE users SET name = ?, bio = ?, skills = ?, links = ? WHERE id = ?",
+  ).run(name || user.name, bio, JSON.stringify(skills), JSON.stringify(links), user.id);
+
+  revalidatePath(`/u/${user.username}`);
+  revalidatePath("/settings");
+  redirect(`/u/${user.username}`);
+}
+
+
+/* ---------------- ให้ดาวโปรไฟล์ ---------------- */
+
+export async function rateProfileAction(targetUsername: string, stars: number) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=/u/${targetUsername}`);
+  if (user.banned) redirect("/login?banned=1");
+  if (user.username === targetUsername) return;
+
+  const target = await db
+    .prepare("SELECT id FROM users WHERE username = ?")
+    .get(targetUsername) as { id: string } | undefined;
+  if (!target) return;
+
+  const s = Math.min(5, Math.max(1, Math.round(stars)));
+
+  await db.prepare(
+    `INSERT INTO profile_ratings (rater_id, target_id, stars, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(rater_id, target_id)
+     DO UPDATE SET stars = excluded.stars, created_at = excluded.created_at`,
+  ).run(user.id, target.id, s, now());
+
+  revalidatePath(`/u/${targetUsername}`);
+}
+
+/* ---------------- uploads ---------------- */
+
+const MAX_IMAGE = 4 * 1024 * 1024; // 4 MB
+const MAX_VIDEO = 12 * 1024 * 1024; // 12 MB
+
+const IMAGE_TYPES: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+const VIDEO_TYPES: Record<string, string> = {
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+};
+
+async function saveUpload(file: unknown, kind: "image" | "video"): Promise<string> {
+  if (!file || typeof file === "string") return "";
+  const f = file as File;
+  if (!f.size) return "";
+
+  const map = kind === "image" ? IMAGE_TYPES : VIDEO_TYPES;
+  const max = kind === "image" ? MAX_IMAGE : MAX_VIDEO;
+  const ext = map[f.type];
+  if (!ext || f.size > max) return "";
+
+  const name = `${kind}-${uid()}${ext}`;
+  const buf = Buffer.from(await f.arrayBuffer());
+
+  // Storage เป็นที่เก็บหลักเมื่อตั้งค่าไว้: อัปโหลดก่อนตัดสินผล
+  // (บน Vercel filesystem อ่านอย่างเดียว — การเขียนดิสก์ต้องไม่ทำให้ request พังเด็ดขาด)
+  if (storageConfigured()) {
+    const ok = await uploadObject(name, buf, f.type);
+    if (!ok) return "";
+    try {
+      const dir = path.join(process.cwd(), "data", "uploads");
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, name), buf);
+    } catch {
+      /* best-effort mirror บนดิสก์ (dev) เท่านั้น — Storage สำเร็จแล้วถือว่าไฟล์ผ่าน */
+    }
+    return `/uploads/${name}`;
+  }
+
+  // ไม่มี Storage (dev ไม่ตั้ง service key): ใช้ไฟล์ในดิสก์แบบเดิม
+  const dir = path.join(process.cwd(), "data", "uploads");
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), buf);
+
+  return `/uploads/${name}`;
+}
+
+/* ---------- อัปโหลดตรงจากเบราว์เซอร์ขึ้น Storage ---------- */
+
+export type MediaUploadTicket = { ok: true; name: string; uploadUrl: string } | { ok: false; error: string };
+
+/**
+ * ออก "ตั๋ว" อัปโหลด: ชื่อไฟล์ที่เซิร์ฟเวอร์ตั้ง + signed URL ให้เบราว์เซอร์ PUT ไฟล์ขึ้น Storage เอง
+ * ไฟล์ใหญ่จึงไม่ต้องวิ่งผ่าน Vercel Function (จำกัด request 4.5 MB)
+ * error "unconfigured" = ไม่มี Storage (dev) → ฝั่งฟอร์มส่งไฟล์แบบเดิม
+ */
+export async function createMediaUploadAction(
+  kind: "image" | "video",
+  contentType: string,
+  size: number,
+): Promise<MediaUploadTicket> {
+  const user = await getCurrentUser();
+  if (!user || user.banned) return { ok: false, error: "auth" };
+  if (!storageConfigured()) return { ok: false, error: "unconfigured" };
+  const map = kind === "image" ? IMAGE_TYPES : kind === "video" ? VIDEO_TYPES : null;
+  const max = kind === "image" ? MAX_IMAGE : MAX_VIDEO;
+  const ext = map?.[contentType];
+  if (!map || !ext || !Number.isFinite(size) || size <= 0 || size > max) {
+    return { ok: false, error: kind === "image" ? "cover" : "video" };
+  }
+
+  // กันสแปมขอตั๋ว: ไม่เกิน 30 ใบ/ชั่วโมง/ผู้ใช้
+  const key = attemptHash("upload", user.id, "-");
+  const n = await db
+    .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key_hash = ? AND kind = 'upload' AND ts > now() - interval '1 hour'")
+    .get<{ n: number }>(key);
+  if ((n?.n ?? 0) >= 30) return { ok: false, error: "slow" };
+  await db.prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'upload')").run(key);
+
+  const name = `${kind}-${uploaderTag(user.id)}-${uid()}${ext}`;
+  const uploadUrl = await createSignedUploadUrl(name);
+  if (!uploadUrl) return { ok: false, error: kind === "image" ? "cover" : "video" };
+  return { ok: true, name, uploadUrl };
+}
+
+/** ป้ายเจ้าของในชื่อไฟล์ — ให้ผู้ใช้อ้างได้เฉพาะไฟล์ที่ตัวเองขอตั๋วอัปโหลดไว้ */
+function uploaderTag(userId: string) {
+  return "u" + createHash("sha256").update(`upload|${userId}`).digest("hex").slice(0, 12);
+}
+
+const UPLOADED_NAME: Record<"image" | "video", RegExp> = {
+  image: /^image-u[0-9a-f]{12}-[0-9a-f-]{36}\.(png|jpg|webp|gif)$/,
+  video: /^video-u[0-9a-f]{12}-[0-9a-f-]{36}\.(mp4|webm)$/,
+};
+
+/**
+ * รับไฟล์ที่เบราว์เซอร์อัปขึ้น Storage แล้ว (ชื่ออยู่ในช่อง hidden) — ตรวจชื่อ + มีไฟล์จริง + ขนาดไม่เกิน
+ * คืน "/uploads/<name>" · "" ถ้าไม่ได้ส่งมา · null ถ้าไม่ผ่าน (ไฟล์เกินจะถูกลบทิ้ง)
+ */
+async function claimUploaded(
+  raw: FormDataEntryValue | null,
+  kind: "image" | "video",
+  userId: string,
+): Promise<string | null> {
+  const name = String(raw ?? "").trim();
+  if (!name) return "";
+  if (!UPLOADED_NAME[kind].test(name)) return null;
+  if (!name.startsWith(`${kind}-${uploaderTag(userId)}-`)) return null;
+  const size = await objectSize(name);
+  const max = kind === "image" ? MAX_IMAGE : MAX_VIDEO;
+  if (size === null) return null;
+  if (size > max) {
+    await deleteObject(name);
+    return null;
+  }
+  return `/uploads/${name}`;
+}
+
+/* ---------------- projects ---------------- */
+
+function slugify(input: string): string {
+  const base = input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return base || `project-${Date.now().toString(36)}`;
+}
+
+/** ลบไฟล์ที่อัปโหลดไว้เอง (เฉพาะ /uploads/ ของโปรเจคนี้) — best-effort */
+async function removeUploadFile(url: string) {
+  if (!url.startsWith("/uploads/")) return;
+  const name = path.basename(url);
+  // ไฟล์ของผู้ใช้อยู่ใน Storage (บน Vercel) — เดิมลบแค่ในดิสก์ ไฟล์จึงค้างใน Storage ตลอด
+  if (/^(image|video)-/.test(name)) await deleteObject(name);
+  try {
+    fs.unlinkSync(path.join(process.cwd(), "data", "uploads", name));
+  } catch {
+    /* ไม่มีไฟล์อยู่แล้ว — ไม่ต้องทำอะไร */
+  }
+}
+
+export type ProjectFormValues = {
+  title: string;
+  tagline: string;
+  description: string;
+  problem: string;
+  category: string;
+  status: string;
+  gradient: string;
+  liveUrl: string;
+  repoUrl: string;
+  videoUrl: string;
+  tech: string;
+};
+export type ProjectFormState = { error?: string; values?: ProjectFormValues } | null;
+
+export async function createProjectAction(
+  _prevState: ProjectFormState,
+  formData: FormData,
+): Promise<ProjectFormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/new");
+  if (user.banned) redirect("/login?banned=1");
+
+  const title = String(formData.get("title") ?? "").trim().slice(0, 80);
+  const tagline = String(formData.get("tagline") ?? "").trim().slice(0, 160);
+  const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
+  const problem = String(formData.get("problem") ?? "").trim().slice(0, 400);
+  const category =
+    String(formData.get("category") ?? "").trim().slice(0, 40) || "เครื่องมือ";
+  const statusRaw = String(formData.get("status") ?? "live");
+  const status = ["live", "building", "idea"].includes(statusRaw) ? statusRaw : "live";
+  const liveUrl = String(formData.get("liveUrl") ?? "").trim();
+  const repoUrl = String(formData.get("repoUrl") ?? "").trim();
+  const tech = String(formData.get("tech") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  const gradientRaw = String(formData.get("gradient") ?? "g1");
+  const gradient = /^g[1-8]$/.test(gradientRaw) ? gradientRaw : "g1";
+  const videoUrl = String(formData.get("videoUrl") ?? "").trim().slice(0, 400);
+
+  const values: ProjectFormValues = {
+    title, tagline, description, problem, category, status, gradient,
+    liveUrl, repoUrl, videoUrl,
+    tech: String(formData.get("tech") ?? ""),
+  };
+  if (!isValidProjectUrl(liveUrl) || !isValidProjectUrl(repoUrl) || !isValidProjectUrl(videoUrl)) {
+    return { error: "url", values };
+  }
+  if (hasIllegalGuaranteeClaim(title, tagline, description, problem, category)) {
+    return { error: "claim", values };
+  }
+  if (!title || !tagline) return { error: "missing", values };
+  // บังคับให้ทุกคนเขียนรายละเอียดโปรเจค (Owner สั่ง)
+  if (!description) return { error: "desc", values };
+
+  const coverFile = formData.get("cover");
+  const videoFileInput = formData.get("video");
+
+  const coverClaimed = await claimUploaded(formData.get("coverUploaded"), "image", user.id);
+  const videoClaimed = await claimUploaded(formData.get("videoUploaded"), "video", user.id);
+  const cover = coverClaimed || await saveUpload(coverFile, "image");
+  const videoFile = videoClaimed || await saveUpload(videoFileInput, "video");
+
+  const coverRejected =
+    coverClaimed === null || (coverFile instanceof File && coverFile.size > 0 && !cover);
+  const videoRejected =
+    videoClaimed === null || (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile);
+
+  if (coverRejected) return { error: "cover", values };
+  if (videoRejected) return { error: "video", values };
+
+  const video = videoFile || videoUrl;
+
+  let slug = slugify(title);
+  let clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+  while (clash) {
+    slug = `${slugify(title)}-${uid().slice(0, 6)}`;
+    clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+  }
+
+  const id = uid();
+  const ts = now();
+
+  await db.prepare(
+    `INSERT INTO projects (id, slug, author_id, title, tagline, description, problem, category,
+      status, free, emoji, gradient, published_at, updated_at, pinned, tech, features,
+      cover_url, video_url, gallery, moderation_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, 0, ?, '[]', ?, ?, '[]', 'pending')`,
+  ).run(
+    id,
+    slug,
+    user.id,
+    title,
+    tagline,
+    description,
+    problem,
+    category,
+    status,
+    gradient,
+    ts,
+    ts,
+    JSON.stringify(tech),
+    cover,
+    video,
+  );
+
+  const linkStmt = await db.prepare(
+    "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
+  );
+  if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
+  if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
+
+  revalidatePath("/");
+  revalidatePath(`/u/${user.username}`);
+  redirect(`/p/${slug}`);
+}
+
+export async function updateProjectAction(
+  _prevState: ProjectFormState,
+  formData: FormData,
+): Promise<ProjectFormState> {
+  const user = await getCurrentUser();
+  const slug = String(formData.get("slug") ?? "");
+  if (!user) redirect(`/login?next=/p/${slug}/edit`);
+  if (user.banned) redirect("/login?banned=1");
+
+  const existing = await db
+    .prepare(
+      `SELECT id, slug, author_id, title, tagline, description, problem, category,
+              cover_url, video_url, moderation_status FROM projects WHERE slug = ?`,
+    )
+    .get<{
+      id: string; slug: string; author_id: string; title: string; tagline: string;
+      description: string | null; problem: string | null; category: string | null;
+      cover_url: string; video_url: string; moderation_status: string | null;
+    }>(slug);
+  if (!existing || existing.author_id !== user.id) redirect(`/p/${slug}`);
+
+  const title = String(formData.get("title") ?? "").trim().slice(0, 80);
+  const tagline = String(formData.get("tagline") ?? "").trim().slice(0, 160);
+  const description = String(formData.get("description") ?? "").trim().slice(0, 2000);
+  const problem = String(formData.get("problem") ?? "").trim().slice(0, 400);
+  const category =
+    String(formData.get("category") ?? "").trim().slice(0, 40) || "เครื่องมือ";
+  const statusRaw = String(formData.get("status") ?? "live");
+  const status = ["live", "building", "idea"].includes(statusRaw) ? statusRaw : "live";
+  const liveUrl = String(formData.get("liveUrl") ?? "").trim();
+  const repoUrl = String(formData.get("repoUrl") ?? "").trim();
+  const tech = String(formData.get("tech") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  const gradientRaw = String(formData.get("gradient") ?? "g1");
+  const gradient = /^g[1-8]$/.test(gradientRaw) ? gradientRaw : "g1";
+  const videoUrl = String(formData.get("videoUrl") ?? "").trim().slice(0, 400);
+
+  const values: ProjectFormValues = {
+    title, tagline, description, problem, category, status, gradient,
+    liveUrl, repoUrl, videoUrl,
+    tech: String(formData.get("tech") ?? ""),
+  };
+  if (!isValidProjectUrl(liveUrl) || !isValidProjectUrl(repoUrl) || !isValidProjectUrl(videoUrl)) {
+    return { error: "url", values };
+  }
+  if (hasIllegalGuaranteeClaim(title, tagline, description, problem, category)) {
+    return { error: "claim", values };
+  }
+  if (!title || !tagline) return { error: "missing", values };
+  // บังคับให้ทุกคนเขียนรายละเอียดโปรเจค (Owner สั่ง)
+  if (!description) return { error: "desc", values };
+
+  const coverFile = formData.get("cover");
+  const videoFileInput = formData.get("video");
+  const coverClaimed = await claimUploaded(formData.get("coverUploaded"), "image", user.id);
+  const videoClaimed = await claimUploaded(formData.get("videoUploaded"), "video", user.id);
+  if (coverClaimed === null) return { error: "cover", values };
+  if (videoClaimed === null) return { error: "video", values };
+  const coverUploaded = coverClaimed || await saveUpload(coverFile, "image");
+  const videoFile = videoClaimed || await saveUpload(videoFileInput, "video");
+  if (coverFile instanceof File && coverFile.size > 0 && !coverUploaded) return { error: "cover", values };
+  if (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile) return { error: "video", values };
+
+  const cover = coverUploaded || existing.cover_url || "";
+  const video = videoFile || videoUrl || existing.video_url || "";
+
+  // โปรเจคที่ approved แล้วคง approved ได้ก็ต่อเมื่อแก้แค่ส่วนที่ไม่เสี่ยง (สถานะ/สี/เทคโนโลยี)
+  // ถ้าเปลี่ยนเนื้อหาที่ผู้ชมเห็น (ชื่อ คำอธิบาย ลิงก์ รูป วิดีโอ) → กลับเป็น pending ให้ตรวจใหม่
+  // กันกรณีส่งโปรเจคดีให้ผ่านก่อน แล้วค่อยเปลี่ยนลิงก์เป็นเว็บหลอกลวง
+  const oldLinks = await db
+    .prepare("SELECT kind, href FROM project_links WHERE project_id = ? ORDER BY kind")
+    .all<{ kind: string; href: string }>(existing.id);
+  const linkOf = (kind: string) => oldLinks.find((l) => l.kind === kind)?.href ?? "";
+  const contentChanged =
+    title !== existing.title ||
+    tagline !== existing.tagline ||
+    description !== (existing.description ?? "") ||
+    problem !== (existing.problem ?? "") ||
+    category !== (existing.category ?? "") ||
+    liveUrl !== linkOf("live") ||
+    repoUrl !== linkOf("repo") ||
+    cover !== (existing.cover_url || "") ||
+    video !== (existing.video_url || "");
+  const wasApproved = (existing.moderation_status ?? "approved") === "approved";
+  const moderationStatus = wasApproved && !contentChanged ? "approved" : "pending";
+  await transaction(async (tx) => {
+  await tx.prepare(
+    `UPDATE projects SET title = ?, tagline = ?, description = ?, problem = ?, category = ?,
+       status = ?, gradient = ?, tech = ?, cover_url = ?, video_url = ?, updated_at = ?, moderation_status = ?
+     WHERE id = ? AND author_id = ?`,
+  ).run(
+    title, tagline, description, problem, category, status, gradient,
+    JSON.stringify(tech), cover, video, now(), moderationStatus, existing.id, user.id,
+  );
+
+  await tx.prepare("DELETE FROM project_links WHERE project_id = ?").run(existing.id);
+  const linkStmt = tx.prepare(
+    "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
+  );
+  if (liveUrl) await linkStmt.run(existing.id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
+  if (repoUrl) await linkStmt.run(existing.id, "repo", "ดูโค้ด ↗", repoUrl);
+  });
+
+  if (coverUploaded && existing.cover_url && existing.cover_url !== cover) await removeUploadFile(existing.cover_url);
+  if ((videoFile || videoUrl) && existing.video_url && existing.video_url !== video) await removeUploadFile(existing.video_url);
+
+  revalidatePath("/");
+  revalidatePath(`/p/${slug}`);
+  revalidatePath(`/u/${user.username}`);
+  redirect(`/p/${slug}`);
+}
+
+export async function deleteProjectAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.banned) redirect("/login?banned=1");
+  const slug = String(formData.get("slug") ?? "");
+
+  let coverUrl = "";
+  let videoUrl = "";
+  await transaction(async tx => {
+    if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) redirect(`/p/${slug}?error=wrongpass`);
+    const proj = await tx
+      .prepare("SELECT id, cover_url, video_url FROM projects WHERE slug = ? AND author_id = ?")
+      .get<{ id: string; cover_url: string; video_url: string }>(slug, user.id);
+    if (!proj) return;
+    coverUrl = proj.cover_url || "";
+    videoUrl = proj.video_url || "";
+    // ลบแถวลูกที่อ้างโปรเจคนี้ก่อน (FK ใน DB จริงเป็น NO ACTION) — เรียงลูกก่อนแม่
+    await tx.prepare(
+      `DELETE FROM game_votes
+       WHERE game_id IN (SELECT id FROM games WHERE project_id = ?)
+          OR entry_id IN (SELECT id FROM game_entries WHERE project_id = ?)`,
+    ).run(proj.id, proj.id);
+    await tx.prepare(
+      "DELETE FROM game_plays WHERE game_id IN (SELECT id FROM games WHERE project_id = ?)",
+    ).run(proj.id);
+    await tx.prepare("DELETE FROM game_entries WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM games WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM comments WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM likes WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM forks WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM project_links WHERE project_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM reports WHERE target_type = 'project' AND target_id = ?").run(proj.id);
+    await tx.prepare("DELETE FROM projects WHERE slug = ? AND author_id = ?").run(slug, user.id);
+  });
+
+  await removeUploadFile(coverUrl);
+  await removeUploadFile(videoUrl);
+
+  revalidatePath("/");
+  revalidatePath(`/u/${user.username}`);
+  redirect(`/u/${user.username}`);
+}
+
+/* ---------------- moderation (แอดมิน) ---------------- */
+
+export async function adminSetModerationAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const projectId = String(formData.get("projectId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!projectId || !["approved", "rejected", "flagged"].includes(status)) {
+    redirect("/admin/moderation");
+  }
+  const proj = await db
+    .prepare("SELECT slug FROM projects WHERE id = ?")
+    .get<{ slug: string }>(projectId);
+  if (!proj) redirect("/admin/moderation");
+  await db
+    .prepare("UPDATE projects SET moderation_status = ? WHERE id = ?")
+    .run(status, projectId);
+  revalidatePath("/admin/moderation");
+  revalidatePath(`/p/${proj.slug}`);
+  revalidatePath("/");
+  redirect("/admin/moderation");
+}
+
+/**
+ * แอดมินตัดสินรายงานผู้ใช้:
+ * - confirm: หักความประพฤติ 10 คะแนน (ต่ำกว่า 50 = ระงับบัญชี) แล้วปิดรายงานที่ค้างทั้งหมดของคนนั้น
+ * - dismiss: ปิดรายงานโดยไม่หักคะแนน
+ * - unban: ปลดระงับและคืนคะแนนเป็น 50
+ * บัญชีแอดมินถูกระงับผ่านทางนี้ไม่ได้
+ */
+export async function adminResolveUserReportAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const targetId = String(formData.get("targetId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!targetId || !["confirm", "dismiss", "unban"].includes(decision)) redirect("/admin/moderation");
+
+  const target = await db
+    .prepare("SELECT id, username, role, conduct FROM users WHERE id = ?")
+    .get<{ id: string; username: string; role: string | null; conduct: number | null }>(targetId);
+  if (!target) redirect("/admin/moderation");
+
+  await transaction(async (tx) => {
+    if (decision === "unban") {
+      await tx
+        .prepare("UPDATE users SET banned = 0, conduct = GREATEST(coalesce(conduct, 100), 50) WHERE id = ?")
+        .run(target.id);
+      return;
+    }
+    if (decision === "confirm" && !isAdminUser(target)) {
+      const next = Math.max(0, (target.conduct ?? 100) - 10);
+      await tx
+        .prepare("UPDATE users SET conduct = ?, banned = CASE WHEN ? < 50 THEN 1 ELSE banned END WHERE id = ?")
+        .run(next, next, target.id);
+    }
+    await tx
+      .prepare("UPDATE reports SET status = ? WHERE target_type = 'user' AND target_id = ? AND status = 'open'")
+      .run(decision === "confirm" ? "resolved" : "dismissed", target.id);
+  });
+
+  revalidatePath("/admin/moderation");
+  redirect("/admin/moderation");
+}
+
+/* ---------------- chat ---------------- */
+
+export async function sendMessageAction(formData: FormData) {
+  const user = await getCurrentUser();
+  const to = String(formData.get("to") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+
+  if (!user) redirect(`/login?next=/chat/${to}`);
+  if (user.banned) return;
+  if (!body || !to) return;
+
+  // ใช้ id ของผู้รับ (ไม่ใช่ username) เพื่อรองรับการเปลี่ยนชื่อผู้ใช้
+  const target = await db
+    .prepare("SELECT id FROM users WHERE username = ?")
+    .get(to) as { id: string } | undefined;
+  if (!target || target.id === user.id) return;
+  if (await isBlocked(user.id, target.id)) return;
+
+  await db.prepare("INSERT INTO messages (id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(
+    uid(),
+    user.id,
+    target.id,
+    body.slice(0, 1000),
+    now(),
+  );
+
+  revalidatePath(`/chat/${to}`);
+  revalidatePath("/chat");
+}
+
+/* ---------------- settings ---------------- */
+
+import fs from "node:fs";
+import path from "node:path";
+
+const AVATAR_PAIRS: Record<string, [string, string]> = {
+  blue: ["#4b8ef8", "#0f9d58"],
+  teal: ["#12a8a0", "#1a6ef5"],
+  green: ["#0f9d58", "#38a3f2"],
+  violet: ["#1a6ef5", "#8b5cf6"],
+  amber: ["#e0a33a", "#c2410c"],
+  slate: ["#64748b", "#1e293b"],
+};
+
+export async function updateProfileSettingsAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  const bio = String(formData.get("bio") ?? "").trim().slice(0, 400);
+  const email = String(formData.get("email") ?? "").trim().slice(0, 120);
+  const phone = String(formData.get("phone") ?? "").trim().slice(0, 30);
+  const skills = String(formData.get("skills") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
+  if (websiteRaw && !isValidProjectUrl(websiteRaw)) {
+    redirect("/settings?error=website#profile");
+  }
+  const website = websiteRaw;
+  const avatarKey = String(formData.get("avatar") ?? "blue");
+  const pair = AVATAR_PAIRS[avatarKey] ?? AVATAR_PAIRS.blue;
+
+  const roleRaw = String(formData.get("role") ?? "both");
+  const role = ["viewer", "developer", "both"].includes(roleRaw) ? roleRaw : "both";
+  const track = String(formData.get("track") ?? "").trim().slice(0, 40);
+  const ageRaw = Number(formData.get("age") ?? 0);
+  const age = Number.isFinite(ageRaw) ? Math.min(100, Math.max(0, Math.round(ageRaw))) : 0;
+
+  // รูปโปรไฟล์: อัปโหลดใหม่ > ลบรูป > คงรูปเดิม
+  const avatarFile = formData.get("avatarFile");
+  const uploaded = await saveUpload(avatarFile, "image");
+  if (avatarFile instanceof File && avatarFile.size > 0 && !uploaded) {
+    redirect("/settings?error=avatar#profile");
+  }
+  const removeAvatar = formData.get("removeAvatar") ? true : false;
+  const avatarUrl = uploaded || (removeAvatar ? "" : user.avatarUrl);
+
+  // รูปหน้าปก: อัปโหลดใหม่ > ลบรูป > คงรูปเดิม
+  const coverFile = formData.get("coverFile");
+  const coverUploaded = await saveUpload(coverFile, "image");
+  if (coverFile instanceof File && coverFile.size > 0 && !coverUploaded) {
+    redirect("/settings?error=avatar#profile");
+  }
+  const removeCover = formData.get("removeCover") ? true : false;
+  const coverUrl = coverUploaded || (removeCover ? "" : user.coverUrl);
+
+  // ชื่อผู้ใช้: เปลี่ยนได้ 1 ครั้งใน 30 วัน
+  const usernameRaw = String(formData.get("username") ?? "")
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+  let username = user.username;
+  let usernameChangedAt = user.usernameChangedAt;
+
+  if (usernameRaw && usernameRaw !== user.username) {
+    if (!/^[a-z0-9_]{3,24}$/.test(usernameRaw)) {
+      redirect("/settings?error=username_format#profile");
+    }
+
+    const last = user.usernameChangedAt ? new Date(user.usernameChangedAt).getTime() : 0;
+    if (last && Date.now() - last < 30 * 24 * 60 * 60 * 1000) {
+      redirect("/settings?error=username_cooldown#profile");
+    }
+
+    const clash = await db
+      .prepare("SELECT 1 AS x FROM users WHERE username = ? AND id <> ?")
+      .get(usernameRaw, user.id);
+    if (clash) redirect("/settings?error=username_taken#profile");
+
+    username = usernameRaw;
+    usernameChangedAt = now();
+  }
+
+  await db.prepare(
+    `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
+       avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
+       username = ?, username_changed_at = ?
+     WHERE id = ?`,
+  ).run(
+    name || user.name,
+    bio,
+    email,
+    phone,
+    JSON.stringify(skills),
+    JSON.stringify(website ? [{ label: website, href: website }] : []),
+    pair[0],
+    pair[1],
+    role,
+    track,
+    age,
+    avatarUrl,
+    coverUrl,
+    username,
+    usernameChangedAt,
+    user.id,
+  );
+
+  revalidatePath("/settings");
+  revalidatePath(`/u/${username}`);
+  redirect("/settings?saved=profile#profile");
+}
+
+export async function updatePasswordAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  const current = String(formData.get("current") ?? "");
+  const next = String(formData.get("next") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+
+  if (next.length < 8) redirect("/settings?error=short#account");
+  if (next !== confirm) redirect("/settings?error=mismatch#account");
+
+  if (Buffer.byteLength(next) > 4096) redirect("/settings?error=long#account");
+  await transaction(async tx => {
+    if (!await proveCurrentPassword(tx, user.id, current)) redirect("/settings?error=wrongpass#account");
+    await tx.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(next), user.id);
+    await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
+  });
+  await clearSession();
+  redirect("/login?changed=1&next=/settings");
+}
+
+export async function updateSecurityAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  const google = formData.get("google") ? 1 : 0;
+
+  // LINE / 2FA ถูกเอาออกจากหน้าตั้งค่าแล้ว — อัปเดตเฉพาะ Google
+  await db.prepare("UPDATE users SET social_google = ? WHERE id = ?").run(google, user.id);
+
+  revalidatePath("/settings");
+  redirect("/settings?saved=security#account");
+}
+
+export async function updateNotificationsAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  await db.prepare("UPDATE users SET notify_email = ?, notify_system = ?, notify_app = ? WHERE id = ?").run(
+    formData.get("email") ? 1 : 0,
+    formData.get("system") ? 1 : 0,
+    formData.get("app") ? 1 : 0,
+    user.id,
+  );
+
+  revalidatePath("/settings");
+  redirect("/settings?saved=notifications#notifications");
+}
+
+export async function updateAppearanceAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  // ธีมเปลี่ยนจากปุ่มมุมขวาบน (header) เท่านั้น — ฟอร์มนี้ไม่มีช่องธีมแล้ว ถ้าไม่ส่งมาให้คงค่าเดิม
+  const themeRaw = formData.get("theme");
+  const theme = themeRaw ? String(themeRaw) : user.themePref;
+  const lang = String(formData.get("lang") ?? "th");
+  const timezone = String(formData.get("timezone") ?? "Asia/Bangkok");
+
+  await db.prepare("UPDATE users SET theme = ?, lang = ?, timezone = ? WHERE id = ?").run(
+    theme === "dark" || theme === "light" ? theme : "system",
+    lang === "en" ? "en" : "th",
+    timezone,
+    user.id,
+  );
+
+  revalidatePath("/settings");
+  revalidatePath("/");
+  redirect("/settings?saved=appearance#appearance");
+}
+
+export async function updatePrivacyAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  const visibility = String(formData.get("visibility") ?? "public");
+  const cookies = formData.get("cookies") ? 1 : 0;
+
+  await db.prepare("UPDATE users SET visibility = ?, cookies_ok = ? WHERE id = ?").run(
+    ["public", "followers", "private"].includes(visibility) ? visibility : "public",
+    cookies,
+    user.id,
+  );
+
+  revalidatePath("/settings");
+  revalidatePath(`/u/${user.username}`);
+  redirect("/settings?saved=privacy#privacy");
+}
+
+export async function deleteAccountAction(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.banned) redirect("/login?banned=1");
+
+  const confirm = String(formData.get("confirm") ?? "");
+  if (confirm !== user.username) redirect("/settings?error=confirm#danger");
+
+  await transaction(async tx => {
+    if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) {
+      redirect("/settings?error=wrongpass#danger");
+    }
+    await deleteAccountData(tx, user.id);
+  });
+  await clearSession();
+  revalidatePath("/");
+  redirect("/");
+}
+
+async function deleteAccountData(db: typeof import("@/lib/db").db, del: string) {
+  const myProjects = "SELECT id FROM projects WHERE author_id = ?";
+  const myGames = `SELECT id FROM games WHERE project_id IN (${myProjects})`;
+  const myEntries = "SELECT id FROM game_entries WHERE user_id = ?";
+
+  // ลบข้อมูลที่ไม่ใช่ของเราแต่อ้างถึงโปรเจค/เกมของเราก่อน
+  await db
+    .prepare(
+      `DELETE FROM game_votes
+       WHERE voter_id = ? OR entry_id IN (${myEntries}) OR game_id IN (${myGames})`,
+    )
+    .run(del, del, del);
+  await db
+    .prepare(`DELETE FROM game_plays WHERE user_id = ? OR game_id IN (${myGames})`)
+    .run(del, del);
+  await db
+    .prepare(`DELETE FROM game_entries WHERE user_id = ? OR project_id IN (${myProjects})`)
+    .run(del, del);
+  await db.prepare(`DELETE FROM games WHERE project_id IN (${myProjects})`).run(del);
+
+  await db.prepare("DELETE FROM profile_ratings WHERE rater_id = ? OR target_id = ?").run(del, del);
+  // ตารางที่ไม่อยู่ใน schema.sql แต่ FK อ้าง users แบบ NO ACTION ใน DB จริง — ต้องลบเองก่อน users ไม่งั้น DELETE FROM users พัง 500
+  await db.prepare("DELETE FROM profile_reviews WHERE author_id = ? OR target_id = ?").run(del, del);
+  await db.prepare("DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?").run(del, del);
+  await db.prepare("DELETE FROM onboarding WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM ai_messages WHERE user_id = ?").run(del);
+  await db
+    .prepare(`DELETE FROM forks WHERE user_id = ? OR project_id IN (${myProjects})`)
+    .run(del, del);
+  await db
+    .prepare(`DELETE FROM comments WHERE user_id = ? OR project_id IN (${myProjects})`)
+    .run(del, del);
+  await db
+    .prepare(`DELETE FROM likes WHERE user_id = ? OR project_id IN (${myProjects})`)
+    .run(del, del);
+  await db
+    .prepare(`DELETE FROM project_links WHERE project_id IN (${myProjects})`)
+    .run(del);
+  await db.prepare("DELETE FROM follows WHERE follower_id = ? OR following_id = ?").run(del, del);
+  await db.prepare("DELETE FROM messages WHERE from_id = ? OR to_id = ?").run(del, del);
+  await db.prepare("DELETE FROM reports WHERE reporter_id = ?").run(del);
+  // ตารางที่เพิ่มทีหลัง (ไม่มี FK) — เก็บกวาดไม่ให้ข้อมูลค้างแบบกำพร้า
+  await db.prepare("DELETE FROM comment_likes WHERE user_id = ?").run(del);
+  // ตารางเกม/ชุมชน/ตลาด/ตารางเรียน ที่มี FK อ้าง users (ลบลูกก่อนเสมอ)
+  await db
+    .prepare(
+      `DELETE FROM mb_scores
+       WHERE user_id = ? OR room_id IN (SELECT id FROM mb_rooms WHERE host_id = ? OR guest_id = ?)`,
+    )
+    .run(del, del, del);
+  await db.prepare("DELETE FROM mb_rooms WHERE host_id = ? OR guest_id = ?").run(del, del);
+  await db
+    .prepare(
+      `DELETE FROM gc_comments
+       WHERE user_id = ? OR post_id IN (SELECT id FROM gc_posts WHERE user_id = ?)`,
+    )
+    .run(del, del);
+  await db
+    .prepare(
+      `DELETE FROM gc_likes
+       WHERE user_id = ? OR post_id IN (SELECT id FROM gc_posts WHERE user_id = ?)`,
+    )
+    .run(del, del);
+  await db.prepare("DELETE FROM gc_posts WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM market_items WHERE seller_id = ? OR buyer_id = ?").run(del, del);
+  await db.prepare("DELETE FROM study_tasks WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM period_logs WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM rr_bookings WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM mt_goal WHERE user_id = ?").run(del);
+  await db.prepare("DELETE FROM mt_tx WHERE user_id = ?").run(del);
+  await db
+    .prepare(`DELETE FROM project_ping_dedupes WHERE viewer_key = ? OR project_id IN (${myProjects})`)
+    .run(`u:${del}`, del);
+  await db.prepare("DELETE FROM projects WHERE author_id = ?").run(del);
+  await db.prepare("DELETE FROM users WHERE id = ?").run(del);
+}
+
+export async function setThemePreferenceAction(theme: string) {
+  const user = await getCurrentUser();
+  if (!user) return;
+  await db.prepare("UPDATE users SET theme = ? WHERE id = ?").run(
+    theme === "dark" ? "dark" : "light",
+    user.id,
+  );
+  revalidatePath("/settings");
+}
+
+/* ---------------- notifications / views / reports ---------------- */
+
+export async function markNotificationsSeenAction() {
+  const user = await getCurrentUser();
+  if (!user) return;
+  await db.prepare("UPDATE users SET notif_seen_at = ? WHERE id = ?").run(new Date().toISOString(), user.id);
+  revalidatePath("/notifications");
+  revalidatePath("/");
+}
+
+/** คีย์ผู้ชมสำหรับกันนับซ้ำ: ผู้ใช้ที่ล็อกอินใช้ id, ผู้เยี่ยมชมใช้คุกกี้ถาวร */
+async function viewerKey(): Promise<string> {
+  const store = await cookies();
+  let vid = store.get("sila_vid")?.value;
+  if (!vid || !/^[a-f0-9-]{20,}$/.test(vid)) {
+    vid = uid();
+    store.set("sila_vid", vid, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  return vid;
+}
+
+/**
+ * นับยอดเข้าชม/เล่น แบบไม่ซ้ำ: 1 ครั้งต่อ (โปรเจค, ผู้ดู, วัน)
+ * เจ้าของเปิดดูเองหรือกดรีเฟรชไม่ทำตัวเลขเพิ่ม
+ */
+async function pingOnce(slug: string, kind: "view" | "play") {
+  const proj = await db
+    .prepare("SELECT id, author_id FROM projects WHERE slug = ?")
+    .get<{ id: string; author_id: string }>(slug);
+  if (!proj) return;
+
+  const user = await getCurrentUser();
+  if (user && user.id === proj.author_id) return;
+
+  const key = user ? `u:${user.id}` : `a:${await viewerKey()}`;
+  const day = new Date().toISOString().slice(0, 10);
+
+  const ins = await db
+    .prepare(
+      `INSERT INTO project_ping_dedupes (project_id, viewer_key, kind, day)
+       VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    )
+    .run(proj.id, key, kind, day);
+  if (!ins.changes) return; // วันนี้ของคนนี้ นับไปแล้ว
+
+  const col = kind === "view" ? "views" : "plays";
+  await db
+    .prepare(`UPDATE projects SET ${col} = COALESCE(${col}, 0) + 1 WHERE id = ?`)
+    .run(proj.id);
+}
+
+export async function pingProjectViewAction(slug: string) {
+  await pingOnce(slug, "view");
+}
+
+export async function pingProjectPlayAction(slug: string) {
+  await pingOnce(slug, "play");
+}
+
+export async function createReportAction(formData: FormData) {
+  const user = await getCurrentUser();
+  const targetType = String(formData.get("targetType") ?? "project");
+  const targetId = String(formData.get("targetId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 80);
+  const detail = String(formData.get("detail") ?? "").trim().slice(0, 600);
+  const slug = String(formData.get("slug") ?? "");
+
+  if (!targetId || !reason) redirect(`/report/${slug}?error=missing`);
+
+  await db.prepare(
+    "INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(uid(), targetType, targetId, user?.id ?? null, reason, detail, now());
+
+  redirect(`/report/${slug}?sent=1`);
+}
+
+/* ---------------- รายงาน / บล็อกผู้ใช้ ---------------- */
+
+export async function reportUserAction(formData: FormData) {
+  const me = await getCurrentUser();
+  const username = String(formData.get("username") ?? "");
+  if (!me) redirect(`/login?next=/chat/${username}`);
+
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 80);
+  const detail = String(formData.get("detail") ?? "").trim().slice(0, 600);
+
+  const target = await db
+    .prepare("SELECT id, conduct FROM users WHERE username = ?")
+    .get<{ id: string; conduct: number }>(username);
+
+  if (!target || target.id === me.id || !reason) redirect(`/chat/${username}`);
+
+  // หนึ่งคนรายงานได้ครั้งเดียว (กันสแปม)
+  const dup = await db
+    .prepare("SELECT 1 AS x FROM reports WHERE target_type = 'user' AND target_id = ? AND reporter_id = ?")
+    .get(target.id, me.id);
+
+  if (!dup) {
+    // เก็บรายงานเข้าคิวให้แอดมินตัดสิน — ไม่หักคะแนน/ไม่แบนอัตโนมัติ
+    // (เดิมหัก 10 คะแนนต่อรายงานและแบนเมื่อ < 50 → สมัครบัญชีปลอม 6 บัญชีก็แบนใครก็ได้ รวมถึงแอดมิน)
+    await db
+      .prepare(
+        `INSERT INTO reports (id, target_type, target_id, reporter_id, reason, detail, status, created_at)
+         VALUES (?, 'user', ?, ?, ?, ?, 'open', ?)`,
+      )
+      .run(uid(), target.id, me.id, reason, detail, now());
+  }
+
+  revalidatePath("/chat");
+  redirect(`/chat/${username}?reported=1`);
+}
+
+export async function toggleBlockAction(formData: FormData) {
+  const me = await getCurrentUser();
+  const username = String(formData.get("username") ?? "");
+  if (!me) redirect(`/login?next=/chat/${username}`);
+
+  const target = await db
+    .prepare("SELECT id FROM users WHERE username = ?")
+    .get<{ id: string }>(username);
+  if (!target || target.id === me.id) redirect(`/chat/${username}`);
+
+  const exists = await db
+    .prepare("SELECT 1 AS x FROM blocks WHERE blocker_id = ? AND blocked_id = ?")
+    .get(me.id, target.id);
+
+  if (exists) {
+    await db
+      .prepare("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?")
+      .run(me.id, target.id);
+  } else {
+    await db
+      .prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)")
+      .run(me.id, target.id, now());
+  }
+
+  revalidatePath("/chat");
+  revalidatePath(`/chat/${username}`);
+  redirect(`/chat/${username}`);
+}
+
+/* ---------------- เครดิตโปรไฟล์ (โพสต์) ---------------- */
+
+export async function createProfilePostAction(formData: FormData) {
+  const me = await getCurrentUser();
+  const username = String(formData.get("username") ?? "");
+  if (!me) redirect(`/login?next=/u/${username}`);
+  if (me.banned) redirect("/login?banned=1");
+
+  const target = await db
+    .prepare("SELECT id FROM users WHERE username = ?")
+    .get<{ id: string }>(username);
+  if (!target || target.id === me.id) redirect(`/u/${username}`);
+
+  const body = String(formData.get("body") ?? "").trim().slice(0, 600);
+  const file = formData.get("image");
+  const image = await saveUpload(file, "image");
+
+  if (file instanceof File && file.size > 0 && !image) {
+    redirect(`/u/${username}?tab=credit&error=image`);
+  }
+  if (!body && !image) redirect(`/u/${username}?tab=credit&error=empty`);
+
+  await db
+    .prepare(
+      `INSERT INTO profile_reviews (id, target_id, author_id, stars, body, image_url, created_at)
+       VALUES (?, ?, ?, 5, ?, ?, ?)`,
+    )
+    .run(uid(), target.id, me.id, body, image, now());
+
+  revalidatePath(`/u/${username}`);
+  redirect(`/u/${username}?tab=credit`);
+}
+
+export async function deleteProfilePostAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me) redirect("/login");
+
+  const id = String(formData.get("id") ?? "");
+  const username = String(formData.get("username") ?? "");
+
+  await db.prepare("DELETE FROM profile_reviews WHERE id = ? AND author_id = ?").run(id, me.id);
+  revalidatePath(`/u/${username}`);
+  redirect(`/u/${username}?tab=credit`);
+}

@@ -1,0 +1,50 @@
+▲ Next.js 16.5.0
+- Local:         http://127.0.0.1:61614
+- Network:       http://127.0.0.1:61614
+✓ Ready in 499ms
+✓ Running next.config.ts took 84ms
+PASS | A1 login: 6th attempt after 5 failures is locked | expected: error=locked&wait≈60 | actual: /login?error=locked&wait=60&next=
+PASS | A2 login: correct password cannot bypass lockout | expected: error=locked | actual: /login?error=locked&wait=60&next=
+PASS | A3 locked page shows wait and does not leak the username | expected: contains 'กรุณารออีก' and not 'alice' | actual: containsWait=true containsAlice=false
+PASS | A4 DB: exactly 5 failure rows for the (ip,username) key | expected: 5 | actual: 5
+PASS | A5 login: after cooldown, 6th failure recorded then next is locked ~120s (exponential) | expected: credentials then locked, wait≈120 | actual: /login?error=credentials&next= then /login?error=locked&wait=120&next=
+PASS | B1 login: success clears only its own counter (other IP's rows remain) | expected: 303, total rows 9→6 (ip1=6 kept, ip2=3 cleared) | actual: status=303, rows before=9, after=6
+PASS | C1 login: identical response for existing vs nonexistent username | expected: same location (error=credentials) | actual: /login?error=credentials&next= vs /login?error=credentials&next=
+password reset requested: user=bob
+PASS | C2 forgot: identical response for existing vs nonexistent email | expected: both /forgot?sent=1 | actual: /forgot?sent=1 vs /forgot?sent=1
+PASS | C3 reset: invalid token gives generic message, no account info | expected: error=invalid | actual: /reset?error=invalid
+password reset requested: user=erin
+PASS | D1 forgot: 2nd request within 15 min does not rotate the token (no-op) | expected: sent=1, hash unchanged, 1 counter row | actual: second=/forgot?sent=1, sameHash=true, rows=1
+PASS | D2 forgot: per-email limit does not block a different email from the same IP | expected: sent=1 and ip counter recorded | actual: /forgot?sent=1, ipRows=2
+PASS | E1 register: 5 accounts/hour/IP allowed, 6th throttled with generic message | expected: 5 created (303), 6th shows 'สมัครถี่เกินไป' | actual: created=5, sixthThrottled=true
+PASS | F1 reset: 10 attempts/15min/IP then blocked even with a valid token | expected: 10x invalid, then error=slow | actual: invalid=10, 11th=/reset?error=slow
+PASS | F2 reset: valid token still works after clearing the window | expected: /login?changed=1 | actual: /login?changed=1
+PASS | G1 concurrent burst of 10 wrong logins (same IP+username) | expected: 5 credentials, 5 locked, 5 DB rows | actual: credentials=5, locked=5, rows=5
+PASS | H1 21st attempt after 20 wrong logins across 20 usernames from one IP | expected: 20 credentials then locked, wait ≤ 60 | actual: credentials=20, 21st=/login?error=locked&wait=58&next=
+PASS | H2 another IP is not affected by the capped IP | expected: error=credentials | actual: /login?error=credentials&next=
+PASS | H3 window slides: after the rows age out, the IP is allowed again | expected: error=credentials | actual: /login?error=credentials&next=
+PASS | I1 success does not delete a concurrent later reservation | expected: correct=303, later wrong row survives (1 row left) | actual: correct=303, wrong=/login?error=credentials&next=, rows=1
+PASS | I2 after release, the cap is still enforced (no over-issue) | expected: error=locked&wait≈60 | actual: /login?error=locked&wait=60&next=
+
+===== SUMMARY =====
+PASS  A1 login: 6th attempt after 5 failures is locked
+PASS  A2 login: correct password cannot bypass lockout
+PASS  A3 locked page shows wait and does not leak the username
+PASS  A4 DB: exactly 5 failure rows for the (ip,username) key
+PASS  A5 login: after cooldown, 6th failure recorded then next is locked ~120s (exponential)
+PASS  B1 login: success clears only its own counter (other IP's rows remain)
+PASS  C1 login: identical response for existing vs nonexistent username
+PASS  C2 forgot: identical response for existing vs nonexistent email
+PASS  C3 reset: invalid token gives generic message, no account info
+PASS  D1 forgot: 2nd request within 15 min does not rotate the token (no-op)
+PASS  D2 forgot: per-email limit does not block a different email from the same IP
+PASS  E1 register: 5 accounts/hour/IP allowed, 6th throttled with generic message
+PASS  F1 reset: 10 attempts/15min/IP then blocked even with a valid token
+PASS  F2 reset: valid token still works after clearing the window
+PASS  G1 concurrent burst of 10 wrong logins (same IP+username)
+PASS  H1 21st attempt after 20 wrong logins across 20 usernames from one IP
+PASS  H2 another IP is not affected by the capped IP
+PASS  H3 window slides: after the rows age out, the IP is allowed again
+PASS  I1 success does not delete a concurrent later reservation
+PASS  I2 after release, the cap is still enforced (no over-issue)
+20/20 cases passed

@@ -1,0 +1,474 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import BackButton from "@/components/BackButton";
+import Avatar from "@/components/Avatar";
+import CoverArt from "@/components/CoverArt";
+import DeleteProjectButton from "@/components/DeleteProjectButton";
+import ShareButton from "@/components/ShareButton";
+import ViewPing from "@/components/ViewPing";
+import CommentForm from "@/components/CommentForm";
+import CommentActions from "@/components/CommentActions";
+import CommentLikeButton from "@/components/CommentLikeButton";
+import ReplyButton from "@/components/ReplyButton";
+import FollowButton from "@/components/FollowButton";
+import ForkButton from "@/components/ForkButton";
+import LikeButton from "@/components/LikeButton";
+import { timeAgo } from "@/lib/format";
+import { effectiveStatusBadge } from "@/lib/links";
+import { parseVideo } from "@/lib/media";
+import { getProject, isFollowing, listComments } from "@/lib/queries";
+import { isPlayable } from "@/lib/playables";
+import { getCurrentUser } from "@/lib/session";
+import { statusMeta } from "@/lib/status";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const project = await getProject(slug, (await getCurrentUser())?.id);
+  if (!project) return { title: "ไม่พบโปรเจค — Lan Project", robots: { index: false } };
+  return {
+    title: `${project.title} — Lan Project`,
+    description: project.tagline,
+    openGraph: {
+      title: project.title,
+      description: project.tagline,
+      type: "article",
+      images: project.coverUrl ? [project.coverUrl] : undefined,
+    },
+  };
+}
+
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { slug } = await params;
+  const { error } = await searchParams;
+  const user = await getCurrentUser();
+  const project = await getProject(slug, user?.id);
+  if (!project) {
+    notFound();
+  }
+
+
+  const dev = project.author;
+  const status = statusMeta[project.status];
+  // ป้ายสถานะตามลิงก์จริง/cron link_status (เดโมในเว็บ, ลิงก์ใช้ได้, เปิดไม่ได้, ยังไม่มีลิงก์)
+  const badge = effectiveStatusBadge(project);
+  const disclaimerKind = /สุขภาพ/.test(project.category)
+    ? "health"
+    : /การเงิน/.test(project.category)
+      ? "finance"
+      : null;
+  const comments = await listComments(project.id, user?.id ?? null);
+  const video = parseVideo(project.videoUrl);
+  const following = user ? await isFollowing(user.id, dev.id) : false;
+  const isMine = user?.id === dev.id;
+
+  return (
+    <main className="page">
+      <BackButton />
+
+      <nav className="crumbs">
+        <Link href="/">หน้าแรก</Link>
+        <span className="sep">›</span>
+        <Link href={`/c/${encodeURIComponent(project.category)}`}>{project.category}</Link>
+        <span className="sep">›</span>
+        <span className="cur">{project.title}</span>
+      </nav>
+
+      <ViewPing slug={project.slug} />
+
+      <div className="detail">
+        <div>
+          <div className="gallery">
+            <div className={`shot ${project.gradient}`}>
+              <span className={`badge ${badge.className}`}>{badge.label}</span>
+              {project.coverUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img className="cover-img" src={project.coverUrl} alt={project.title} />
+              ) : (
+                <CoverArt seed={project.slug} />
+              )}
+            </div>
+          </div>
+
+          <div className="title-row">
+            <h1>{project.title}</h1>
+            <div className="chips-top">
+              <span className={`tag ${badge.className}`}>{badge.label}</span>
+              {project.free && <span className="tag free">ฟรี</span>}
+            </div>
+          </div>
+
+          <p className="tagline">{project.tagline}</p>
+
+          {project.moderationStatus !== "approved" && (
+            <p className={`alert ${project.moderationStatus === "pending" ? "" : "bad"}`} role="note">
+              {project.moderationStatus === "pending" &&
+                "รอตรวจสอบ — โปรเจคนี้ยังไม่แสดงต่อสาธารณะจนกว่าจะผ่านการตรวจสอบ"}
+              {project.moderationStatus === "rejected" &&
+                "ถูกปฏิเสธ/รอแก้ไข — โปรเจคนี้ถูกซ่อนจากสาธารณะ กรุณาแก้ไขเนื้อหาแล้วรอตรวจสอบอีกครั้ง"}
+              {project.moderationStatus === "flagged" &&
+                "ถูกส่งกลับให้แก้ไข — โปรเจคนี้ถูกซ่อนจากสาธารณะ กรุณาแก้ไขเนื้อหาแล้วบันทึกใหม่เพื่อรอตรวจสอบ"}
+            </p>
+          )}
+
+          {disclaimerKind && (
+            <p className="alert disclaimer" role="note">
+              ข้อสงวนสิทธิ์: โปรเจคนี้เป็นเพียงตัวอย่างเพื่อการศึกษาและการสาธิตเท่านั้น
+              {disclaimerKind === "health"
+                ? " ไม่ใช่คำแนะนำทางการแพทย์ การวินิจฉัย หรือการรักษา — โปรดปรึกษาผู้เชี่ยวชาญด้านสุขภาพสำหรับการตัดสินใจเรื่องสุขภาพของคุณ"
+                : " ไม่ใช่คำแนะนำทางการเงินหรือการลงทุน และไม่ใช่ข้อเสนอให้ใช้บริการทางการเงินใด ๆ — โปรดปรึกษาผู้เชี่ยวชาญด้านการเงินสำหรับการตัดสินใจของคุณ"}
+            </p>
+          )}
+
+          <div className="cta">
+            {isPlayable(project.slug) ? (
+              <Link className="btn green" href={`/play/${project.slug}`}>
+                เล่นเลย ↗
+              </Link>
+            ) : (
+              (() => {
+                const live = project.links.find(
+                  (l) => l.kind === "live" && l.href && l.href !== "#",
+                );
+                return live ? (
+                  <a className="btn green" href={live.href} target="_blank" rel="noopener noreferrer">
+                    ลองใช้เลย ↗
+                  </a>
+                ) : (
+                  <button className="btn green" disabled>
+                    ยังไม่เปิดให้ใช้
+                  </button>
+                );
+              })()
+            )}
+
+            {(() => {
+              const repo = project.links.find((l) => l.kind === "repo" && l.href && l.href !== "#");
+              return repo ? (
+                <a className="btn" href={repo.href} target="_blank" rel="noopener noreferrer">
+                  ดูโค้ด
+                </a>
+              ) : null;
+            })()}
+
+            <LikeButton
+              projectId={project.id}
+              slug={project.slug}
+              liked={project.liked}
+              count={project.likes}
+              guest={!user}
+            />
+
+            <ForkButton
+              projectId={project.id}
+              slug={project.slug}
+              forked={project.forked}
+              count={project.forks}
+              guest={!user}
+            />
+
+            {!isMine && (
+              <Link className="btn" href={`/chat/${dev.username}`}>
+                ✉ ส่งข้อความ
+              </Link>
+            )}
+
+            <ShareButton title={project.title} />
+
+            {isMine && (
+              <>
+                <Link className="btn soft" href={`/p/${project.slug}/edit`}>
+                  แก้ไขโปรเจค
+                </Link>
+                <DeleteProjectButton slug={project.slug} />
+              </>
+            )}
+          </div>
+
+          {isMine && error === "wrongpass" && (
+            <p className="alert bad" role="alert">
+              รหัสผ่านไม่ถูกต้อง — โปรเจคยังอยู่ครบ กรุณาลองอีกครั้ง
+            </p>
+          )}
+
+          <div className="tabs">
+            <a href="#overview" className="on">
+              ภาพรวม
+            </a>
+            <a href="#comments">
+              คอมเมนต์<span className="n">{project.comments}</span>
+            </a>
+            <a href="#tech">รายละเอียดเทคนิค</a>
+          </div>
+
+          {video && (
+            <div className="block video-block">
+              <h2>{video.kind === "link" ? "วิดีโอตัวอย่าง" : "วิดีโอแนะนำโปรเจค"}</h2>
+              {video.kind === "youtube" && (
+                <div className="video-frame">
+                  <iframe
+                    src={video.src}
+                    title={project.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              )}
+              {video.kind === "file" && (
+                <video className="video-frame" src={video.src} controls preload="metadata" />
+              )}
+              {video.kind === "link" && (
+                <a className="btn" href={video.src} target="_blank" rel="noopener noreferrer">
+                  เปิดวิดีโอ ↗
+                </a>
+              )}
+            </div>
+          )}
+
+          <div className="problem" id="overview" data-reveal suppressHydrationWarning>
+            <div className="lbl">แก้ปัญหาอะไร</div>
+            <p>{project.problem || "ยังไม่ได้ระบุปัญหา"}</p>
+          </div>
+
+          <div className="block about" data-reveal suppressHydrationWarning>
+            <h2>เกี่ยวกับโปรเจค</h2>
+            <p>{project.description || "ยังไม่มีคำอธิบาย"}</p>
+            {project.features.length > 0 && (
+              <ul>
+                {project.features.map((f) => {
+                  const [head, ...rest] = f.split(" — ");
+                  return (
+                    <li key={f}>
+                      <strong>{head}</strong>
+                      {rest.length ? ` — ${rest.join(" — ")}` : ""}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {project.tech.length > 0 && (
+            <div className="block" id="tech">
+              <h2>เทคโนโลยีที่ใช้</h2>
+              <div className="tech">
+                {project.tech.map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ---------------- COMMENTS ---------------- */}
+          <div className="block" id="comments">
+            <div className="cmt-head">
+              <h2>ความคิดเห็น</h2>
+              <span className="cnt">{project.comments} ความคิดเห็น</span>
+            </div>
+
+            <CommentForm
+              slug={project.slug}
+              projectId={project.id}
+              userName={user?.name}
+              userInitial={user?.initial}
+              avatar={user?.avatar}
+            />
+
+            {comments.length === 0 && (
+              <p className="cmt-login">ยังไม่มีความคิดเห็น — เป็นคนแรกที่แสดงความคิดเห็น</p>
+            )}
+
+            {comments.map((c) => (
+              <div className="cmt" key={c.id}>
+                <Avatar user={c.author} />
+                <div className="cmt-main">
+                  <div className="cmt-top">
+                    <Link className="cmt-name" href={`/u/${c.author.username}`}>
+                      {c.author.name}
+                    </Link>
+                    <span className="cmt-time">{timeAgo(c.createdAt)}</span>
+                    {c.author.id === dev.id && (
+                      <span className="tag" style={{ fontSize: 9, padding: "2px 7px" }}>
+                        ผู้สร้าง
+                      </span>
+                    )}
+                  </div>
+                  <p className="cmt-body">{c.body}</p>
+                  <div className="cmt-acts">
+                    <CommentLikeButton
+                      commentId={c.id}
+                      slug={project.slug}
+                      likes={c.likes}
+                      liked={c.likedByMe}
+                      guest={!user}
+                    />
+                    {user && c.author.id === user.id ? (
+                      <CommentActions id={c.id} slug={project.slug} body={c.body} />
+                    ) : (
+                      <ReplyButton id={c.id} name={c.author.name} />
+                    )}
+                  </div>
+
+                  {c.replies.map((r) => (
+                    <div className="reply" key={r.id}>
+                      <div className="cmt">
+                        <Avatar user={r.author} />
+                        <div className="cmt-main">
+                          <div className="cmt-top">
+                            <Link className="cmt-name" href={`/u/${r.author.username}`}>
+                              {r.author.name}
+                            </Link>
+                            <span className="cmt-time">{timeAgo(r.createdAt)}</span>
+                          </div>
+                          <p className="cmt-body">{r.body}</p>
+                          <div className="cmt-acts">
+                            <CommentLikeButton
+                              commentId={r.id}
+                              slug={project.slug}
+                              likes={r.likes}
+                              liked={r.likedByMe}
+                              guest={!user}
+                            />
+                            {user && r.author.id === user.id ? (
+                              <CommentActions id={r.id} slug={project.slug} body={r.body} />
+                            ) : (
+                              <ReplyButton id={r.id} name={r.author.name} />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ---------------- RIGHT ---------------- */}
+        <aside className="side-col">
+          <div className="panel">
+            <div className="panel-title">นักพัฒนา</div>
+            <div className="creator-top">
+              <Avatar user={dev} />
+              <div>
+                <div className="creator-name">{dev.name}</div>
+                <div className="creator-handle">@{dev.username}</div>
+              </div>
+            </div>
+            <p className="creator-bio">{dev.bio}</p>
+            <div className="creator-stats">
+              <div>
+                <b>{dev.projects}</b>ผลงาน
+              </div>
+              <div>
+                <b>{dev.followers}</b>ผู้ติดตาม
+              </div>
+            </div>
+            <div className="creator-actions">
+              {isMine ? (
+                <Link className="btn soft" href="/settings">
+                  แก้ไขโปรไฟล์
+                </Link>
+              ) : (
+                <>
+                  <FollowButton username={dev.username} following={following} guest={!user} />
+                  <Link className="btn" href={`/chat/${dev.username}`}>
+                    แชท
+                  </Link>
+                </>
+              )}
+              <Link className="btn soft creator-profile" href={`/u/${dev.username}`}>
+                ดูโปรไฟล์
+              </Link>
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="panel-title">รายละเอียด</div>
+            <div className="meta-row">
+              <span className="k">สถานะ</span>
+              <span
+                className="v"
+                style={{
+                  color:
+                    project.status === "live"
+                      ? "var(--green)"
+                      : project.status === "building"
+                        ? "var(--amber)"
+                        : "var(--ink-3)",
+                }}
+              >
+                {status.th}
+              </span>
+            </div>
+            <div className="meta-row">
+              <span className="k">หมวดหมู่</span>
+              <span className="v">{project.category}</span>
+            </div>
+            <div className="meta-row">
+              <span className="k">ราคา</span>
+              <span className={project.free ? "v free" : "v"}>
+                {project.free ? "ฟรี" : "มีค่าใช้จ่าย"}
+              </span>
+            </div>
+            {project.verifiedAt && (
+              <div className="meta-row">
+                <span className="k">ตรวจล่าสุด</span>
+                <span className="v" style={{ color: "var(--green)" }}>
+                  ✓ {new Date(project.verifiedAt).toLocaleDateString("th-TH", {
+                    day: "numeric",
+                    month: "short",
+                    year: "2-digit",
+                  })}
+                </span>
+              </div>
+            )}
+            <div className="meta-row">
+              <span className="k">ผู้เข้าชม</span>
+              <span className="v">{project.views.toLocaleString("th-TH")}</span>
+            </div>
+            <div className="meta-row">
+              <span className="k">เข้าเล่น</span>
+              <span className="v">{project.plays.toLocaleString("th-TH")}</span>
+            </div>
+            <div className="meta-row">
+              <span className="k">รีโปรเจค</span>
+              <span className="v">{project.forks.toLocaleString("th-TH")} ครั้ง</span>
+            </div>
+            <div className="meta-row">
+              <span className="k">เผยแพร่</span>
+              <span className="v">{timeAgo(project.published)}</span>
+            </div>
+            {project.links
+              .filter((l) => l.href && l.href !== "#")
+              .map((l) => (
+                <div className="meta-row" key={l.label}>
+                  <span className="k">ลิงก์</span>
+                  <span className="v link">
+                    <a href={l.href} target="_blank" rel="noopener noreferrer">
+                      {l.label}
+                    </a>
+                  </span>
+                </div>
+              ))}
+            <Link className="report" href={`/report/${project.slug}`}>
+              ⚑ รายงานโปรเจคนี้
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}

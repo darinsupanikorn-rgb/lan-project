@@ -1,0 +1,32 @@
+import { redirect } from "next/navigation";
+import ProjectCard from "@/components/ProjectCard";
+import { savedProjects } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export default async function SavedPage() {
+  const me = await getCurrentUser();
+  if (!me) redirect("/login?next=/saved");
+
+  const projects = await savedProjects(me.id);
+
+  return (
+    <main className="narrow narrow-wide">
+      <h1 className="page-title">บันทึกไว้</h1>
+      <p className="page-sub">โปรเจคที่คุณกดถูกใจ — {projects.length} รายการ</p>
+
+      {projects.length === 0 ? (
+        <p className="empty">
+          ยังไม่มีรายการ — กด <span style={{ color: "var(--red)" }}>♡</span> ที่หน้าโปรเจคเพื่อเก็บไว้
+        </p>
+      ) : (
+        <div className="grid">
+          {projects.map((p) => (
+            <ProjectCard key={p.slug} project={p} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

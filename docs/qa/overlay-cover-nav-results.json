@@ -1,0 +1,607 @@
+{
+  "status": "verified",
+  "checkedAt": "2026-12-10T04:31:04.738Z",
+  "results": [
+    {
+      "width": 360,
+      "theme": "light",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 360,
+      "path": "/u/kant",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 110,
+      "icons": 4
+    },
+    {
+      "width": 360,
+      "path": "/u/solodev",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 110,
+      "icons": 4
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 390,
+      "path": "/u/kant",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 110,
+      "icons": 4
+    },
+    {
+      "width": 390,
+      "path": "/u/solodev",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 110,
+      "icons": 4
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 768,
+      "path": "/u/kant",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    },
+    {
+      "width": 768,
+      "path": "/u/solodev",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 1024,
+      "theme": "dark",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 1024,
+      "path": "/u/kant",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    },
+    {
+      "width": 1024,
+      "path": "/u/solodev",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "slide": 0,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "วางแผนการอ่านหนังสือ"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "slide": 1,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "กล่องปริศนา"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "slide": 2,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "What if? สถานการณ์สมมุติ"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "slide": 3,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "Escape Room คณิต"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "slide": 4,
+      "overflow": false,
+      "inside": true,
+      "clear": true,
+      "icons": 4,
+      "title": "เครื่องจับคำโกหก"
+    },
+    {
+      "width": 1440,
+      "path": "/u/kant",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    },
+    {
+      "width": 1440,
+      "path": "/u/solodev",
+      "fixture": true,
+      "overflow": false,
+      "hasCover": true,
+      "above": true,
+      "height": 170,
+      "icons": 4
+    }
+  ],
+  "errors": []
+}

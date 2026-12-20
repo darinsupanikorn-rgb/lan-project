@@ -1,0 +1,273 @@
+{
+  "status": "verified",
+  "checkedAt": "2026-12-10T02:24:55.680Z",
+  "errors": [],
+  "results": [
+    {
+      "path": "/u/kant",
+      "width": 360,
+      "scrollWidth": 360,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        161,
+        161
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/solodev",
+      "width": 360,
+      "scrollWidth": 360,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        161,
+        161
+      ],
+      "cards": 30,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 360,
+      "scrollWidth": 360,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 1,
+      "actionWidths": [
+        161,
+        161
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 360,
+      "scrollWidth": 360,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        161,
+        161
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant",
+      "width": 390,
+      "scrollWidth": 390,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        176,
+        176
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/solodev",
+      "width": 390,
+      "scrollWidth": 390,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        176,
+        176
+      ],
+      "cards": 30,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 390,
+      "scrollWidth": 390,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 1,
+      "actionWidths": [
+        176,
+        176
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 390,
+      "scrollWidth": 390,
+      "avatar": 88,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        176,
+        176
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant",
+      "width": 768,
+      "scrollWidth": 768,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        365,
+        365
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/solodev",
+      "width": 768,
+      "scrollWidth": 753,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        357.5,
+        357.5
+      ],
+      "cards": 30,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 768,
+      "scrollWidth": 753,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 1,
+      "actionWidths": [
+        357.5,
+        357.5
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 768,
+      "scrollWidth": 753,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        357.5,
+        357.5
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        420,
+        420
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/solodev",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        420,
+        420
+      ],
+      "cards": 30,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 1,
+      "actionWidths": [
+        420,
+        420
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "avatar": 160,
+      "stats": 3,
+      "icons": 4,
+      "stars": 0,
+      "actionWidths": [
+        420,
+        420
+      ],
+      "cards": 0,
+      "brokenImages": 0
+    },
+    {
+      "interaction": "credit-tab",
+      "passed": true
+    },
+    {
+      "interaction": "owner-profile",
+      "path": "/u/kant",
+      "settings": "/settings",
+      "actions": [
+        {
+          "text": "แก้ไขโปรไฟล์",
+          "href": "/settings"
+        },
+        {
+          "text": "ลงโปรเจค",
+          "href": "/new"
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "colors": {
+        "background": "rgb(10, 18, 29)",
+        "text": "rgb(233, 240, 248)"
+      }
+    }
+  ]
+}

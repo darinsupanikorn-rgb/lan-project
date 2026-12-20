@@ -1,0 +1,44 @@
+BEGIN;
+SET LOCAL lock_timeout = '10s';
+DO $migration$
+DECLARE
+  name text;
+  rel regclass;
+  cols text;
+  seq regclass;
+  role_name text;
+BEGIN
+  FOREACH name IN ARRAY ARRAY['ai_messages','blocks','comments','follows','forks','game_entries',
+    'game_plays','game_votes','games','gc_comments','gc_likes','gc_posts','likes','market_items',
+    'mb_rooms','mb_scores','messages','mt_goal','mt_tx','news','onboarding','period_logs',
+    'profile_ratings','profile_reviews','project_links','projects','reports','rr_bookings',
+    'rr_rooms','study_tasks','users'] LOOP
+    rel := format('public.%I',name)::regclass;
+    EXECUTE format('REVOKE ALL ON TABLE %s FROM PUBLIC, anon, authenticated',rel);
+    SELECT string_agg(quote_ident(attname),',') INTO cols FROM pg_attribute
+      WHERE attrelid=rel AND attnum>0 AND NOT attisdropped;
+    EXECUTE format('REVOKE ALL (%s) ON TABLE %s FROM PUBLIC, anon, authenticated',cols,rel);
+    FOR seq IN SELECT objid::regclass FROM pg_depend d JOIN pg_class c ON c.oid=d.objid
+      WHERE d.classid='pg_class'::regclass AND d.refclassid='pg_class'::regclass
+        AND refobjid=rel AND c.relkind='S' AND deptype IN ('a','i') LOOP
+      EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, anon, authenticated',seq);
+      IF has_sequence_privilege('anon',seq,'SELECT,UPDATE,USAGE') OR has_sequence_privilege('authenticated',seq,'SELECT,UPDATE,USAGE') THEN
+        RAISE EXCEPTION 'Unexpected sequence access for %',seq;
+      END IF;
+    END LOOP;
+    FOREACH role_name IN ARRAY ARRAY['anon','authenticated'] LOOP
+      IF has_table_privilege(role_name,rel,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        OR has_any_column_privilege(role_name,rel,'SELECT,INSERT,UPDATE,REFERENCES') THEN
+        RAISE EXCEPTION 'Unexpected client access to %',rel;
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF has_schema_privilege('anon','sila_private','USAGE') OR has_schema_privilege('authenticated','sila_private','USAGE')
+    OR NOT has_schema_privilege(current_user,'sila_private','USAGE')
+    OR NOT (has_table_privilege(current_user,'sila_private.sessions','SELECT') AND has_table_privilege(current_user,'sila_private.sessions','INSERT') AND has_table_privilege(current_user,'sila_private.sessions','DELETE'))
+    OR NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='sila_private.sessions'::regclass AND confrelid='public.users'::regclass AND contype='f' AND confdeltype='c' AND convalidated) THEN
+    RAISE EXCEPTION 'Session grant or foreign key check failed';
+  END IF;
+END
+$migration$;
+COMMIT;

@@ -1,0 +1,95 @@
+{
+  "status": "verified",
+  "checkedAt": "2026-12-10T02:44:26.100Z",
+  "results": [
+    {
+      "width": 360,
+      "theme": "light",
+      "overflow": 360,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(233, 242, 254), rgb(255, 255, 255))"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "overflow": 360,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(19, 42, 69), rgb(19, 31, 46))"
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "overflow": 390,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(233, 242, 254), rgb(255, 255, 255))"
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "overflow": 390,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(19, 42, 69), rgb(19, 31, 46))"
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "overflow": 753,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(233, 242, 254), rgb(255, 255, 255))"
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "overflow": 753,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(19, 42, 69), rgb(19, 31, 46))"
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "overflow": 1425,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(233, 242, 254), rgb(255, 255, 255))"
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "overflow": 1425,
+      "navBelow": true,
+      "eyebrow": false,
+      "chipFont": 15,
+      "gameIcon": true,
+      "gameBorder": "4px",
+      "gameBackground": "linear-gradient(115deg, rgb(19, 42, 69), rgb(19, 31, 46))"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,908 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-10T05:21:14.618Z",
+  "scope": "Actual uploaded cover only; exactly one cover. No fixtures or account mutations. Earlier cover-fixture/no-cover screenshots are superseded and incorrectly labeled.",
+  "results": [
+    {
+      "width": 360,
+      "theme": "light",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 332,
+        "height": 11244.703125,
+        "bottom": 11299.703125
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 332,
+        "height": 132,
+        "bottom": 187
+      },
+      "summary": {
+        "x": 14,
+        "y": 175,
+        "width": 332,
+        "height": 215.578125,
+        "bottom": 390.578125
+      },
+      "avatar": {
+        "x": 14,
+        "y": 179,
+        "width": 88,
+        "height": 88,
+        "bottom": 267
+      },
+      "name": {
+        "x": 120,
+        "y": 175,
+        "width": 226,
+        "height": 33,
+        "bottom": 208
+      },
+      "stats": {
+        "x": 120,
+        "y": 239.796875,
+        "width": 226,
+        "height": 20.6875,
+        "bottom": 260.484375
+      },
+      "bio": {
+        "x": 120,
+        "y": 272.484375,
+        "width": 226,
+        "height": 48.09375,
+        "bottom": 320.578125
+      },
+      "actions": {
+        "x": 14,
+        "y": 342.578125,
+        "width": 332,
+        "height": 48,
+        "bottom": 390.578125
+      },
+      "tabs": {
+        "x": 14,
+        "y": 414.578125,
+        "width": 332,
+        "height": 74.6875,
+        "bottom": 489.265625
+      },
+      "projects": {
+        "x": 14,
+        "y": 531.265625,
+        "width": 332,
+        "height": 10690.4375,
+        "bottom": 11221.703125
+      },
+      "columns": "332px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(235, 240, 244)",
+      "editHit": true
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 332,
+        "height": 11244.703125,
+        "bottom": 11299.703125
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 332,
+        "height": 132,
+        "bottom": 187
+      },
+      "summary": {
+        "x": 14,
+        "y": 175,
+        "width": 332,
+        "height": 215.578125,
+        "bottom": 390.578125
+      },
+      "avatar": {
+        "x": 14,
+        "y": 179,
+        "width": 88,
+        "height": 88,
+        "bottom": 267
+      },
+      "name": {
+        "x": 120,
+        "y": 175,
+        "width": 226,
+        "height": 33,
+        "bottom": 208
+      },
+      "stats": {
+        "x": 120,
+        "y": 239.796875,
+        "width": 226,
+        "height": 20.6875,
+        "bottom": 260.484375
+      },
+      "bio": {
+        "x": 120,
+        "y": 272.484375,
+        "width": 226,
+        "height": 48.09375,
+        "bottom": 320.578125
+      },
+      "actions": {
+        "x": 14,
+        "y": 342.578125,
+        "width": 332,
+        "height": 48,
+        "bottom": 390.578125
+      },
+      "tabs": {
+        "x": 14,
+        "y": 414.578125,
+        "width": 332,
+        "height": 74.6875,
+        "bottom": 489.265625
+      },
+      "projects": {
+        "x": 14,
+        "y": 531.265625,
+        "width": 332,
+        "height": 10690.4375,
+        "bottom": 11221.703125
+      },
+      "columns": "332px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(10, 18, 29)",
+      "editHit": true
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 362,
+        "height": 11807.796875,
+        "bottom": 11862.796875
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 362,
+        "height": 132.59375,
+        "bottom": 187.59375
+      },
+      "summary": {
+        "x": 14,
+        "y": 175.59375,
+        "width": 362,
+        "height": 215.578125,
+        "bottom": 391.171875
+      },
+      "avatar": {
+        "x": 14,
+        "y": 179.59375,
+        "width": 88,
+        "height": 88,
+        "bottom": 267.59375
+      },
+      "name": {
+        "x": 120,
+        "y": 175.59375,
+        "width": 256,
+        "height": 33,
+        "bottom": 208.59375
+      },
+      "stats": {
+        "x": 120,
+        "y": 240.390625,
+        "width": 256,
+        "height": 20.6875,
+        "bottom": 261.078125
+      },
+      "bio": {
+        "x": 120,
+        "y": 273.078125,
+        "width": 256,
+        "height": 48.09375,
+        "bottom": 321.171875
+      },
+      "actions": {
+        "x": 14,
+        "y": 343.171875,
+        "width": 362,
+        "height": 48,
+        "bottom": 391.171875
+      },
+      "tabs": {
+        "x": 14,
+        "y": 415.171875,
+        "width": 362,
+        "height": 74.6875,
+        "bottom": 489.859375
+      },
+      "projects": {
+        "x": 14,
+        "y": 531.859375,
+        "width": 362,
+        "height": 11252.9375,
+        "bottom": 11784.796875
+      },
+      "columns": "362px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(244, 248, 252)",
+      "editHit": true
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 362,
+        "height": 11807.796875,
+        "bottom": 11862.796875
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 362,
+        "height": 132.59375,
+        "bottom": 187.59375
+      },
+      "summary": {
+        "x": 14,
+        "y": 175.59375,
+        "width": 362,
+        "height": 215.578125,
+        "bottom": 391.171875
+      },
+      "avatar": {
+        "x": 14,
+        "y": 179.59375,
+        "width": 88,
+        "height": 88,
+        "bottom": 267.59375
+      },
+      "name": {
+        "x": 120,
+        "y": 175.59375,
+        "width": 256,
+        "height": 33,
+        "bottom": 208.59375
+      },
+      "stats": {
+        "x": 120,
+        "y": 240.390625,
+        "width": 256,
+        "height": 20.6875,
+        "bottom": 261.078125
+      },
+      "bio": {
+        "x": 120,
+        "y": 273.078125,
+        "width": 256,
+        "height": 48.09375,
+        "bottom": 321.171875
+      },
+      "actions": {
+        "x": 14,
+        "y": 343.171875,
+        "width": 362,
+        "height": 48,
+        "bottom": 391.171875
+      },
+      "tabs": {
+        "x": 14,
+        "y": 415.171875,
+        "width": 362,
+        "height": 74.6875,
+        "bottom": 489.859375
+      },
+      "projects": {
+        "x": 14,
+        "y": 531.859375,
+        "width": 362,
+        "height": 11252.9375,
+        "bottom": 11784.796875
+      },
+      "columns": "362px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(10, 18, 29)",
+      "editHit": true
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 725,
+        "height": 6167.078125,
+        "bottom": 6222.078125
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 725,
+        "height": 180,
+        "bottom": 235
+      },
+      "summary": {
+        "x": 14,
+        "y": 211,
+        "width": 725,
+        "height": 250.578125,
+        "bottom": 461.578125
+      },
+      "avatar": {
+        "x": 55.46875,
+        "y": 227,
+        "width": 124,
+        "height": 124,
+        "bottom": 351
+      },
+      "name": {
+        "x": 207.46875,
+        "y": 211,
+        "width": 490.0625,
+        "height": 45,
+        "bottom": 256
+      },
+      "stats": {
+        "x": 207.46875,
+        "y": 303.59375,
+        "width": 490.0625,
+        "height": 24.09375,
+        "bottom": 327.6875
+      },
+      "bio": {
+        "x": 207.46875,
+        "y": 349.6875,
+        "width": 490.0625,
+        "height": 25.890625,
+        "bottom": 375.578125
+      },
+      "actions": {
+        "x": 55.46875,
+        "y": 403.578125,
+        "width": 642.0625,
+        "height": 58,
+        "bottom": 461.578125
+      },
+      "tabs": {
+        "x": 14,
+        "y": 517.578125,
+        "width": 725,
+        "height": 61.09375,
+        "bottom": 578.671875
+      },
+      "projects": {
+        "x": 14,
+        "y": 620.671875,
+        "width": 725,
+        "height": 5523.40625,
+        "bottom": 6144.078125
+      },
+      "columns": "352.5px 352.5px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(213, 218, 223)",
+      "editHit": true
+    },
+    {
+      "width": 768,
+      "theme": "dark",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 14,
+        "y": 55,
+        "width": 725,
+        "height": 6167.078125,
+        "bottom": 6222.078125
+      },
+      "cover": {
+        "x": 14,
+        "y": 55,
+        "width": 725,
+        "height": 180,
+        "bottom": 235
+      },
+      "summary": {
+        "x": 14,
+        "y": 211,
+        "width": 725,
+        "height": 250.578125,
+        "bottom": 461.578125
+      },
+      "avatar": {
+        "x": 55.46875,
+        "y": 227,
+        "width": 124,
+        "height": 124,
+        "bottom": 351
+      },
+      "name": {
+        "x": 207.46875,
+        "y": 211,
+        "width": 490.0625,
+        "height": 45,
+        "bottom": 256
+      },
+      "stats": {
+        "x": 207.46875,
+        "y": 303.59375,
+        "width": 490.0625,
+        "height": 24.09375,
+        "bottom": 327.6875
+      },
+      "bio": {
+        "x": 207.46875,
+        "y": 349.6875,
+        "width": 490.0625,
+        "height": 25.890625,
+        "bottom": 375.578125
+      },
+      "actions": {
+        "x": 55.46875,
+        "y": 403.578125,
+        "width": 642.0625,
+        "height": 58,
+        "bottom": 461.578125
+      },
+      "tabs": {
+        "x": 14,
+        "y": 517.578125,
+        "width": 725,
+        "height": 61.09375,
+        "bottom": 578.671875
+      },
+      "projects": {
+        "x": 14,
+        "y": 620.671875,
+        "width": 725,
+        "height": 5523.40625,
+        "bottom": 6144.078125
+      },
+      "columns": "352.5px 352.5px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(10, 18, 29)",
+      "editHit": true
+    },
+    {
+      "width": 1187,
+      "theme": "light",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 264,
+        "y": 63,
+        "width": 888,
+        "height": 3886.046875,
+        "bottom": 3949.046875
+      },
+      "cover": {
+        "x": 264,
+        "y": 63,
+        "width": 888,
+        "height": 204,
+        "bottom": 267
+      },
+      "summary": {
+        "x": 264,
+        "y": 243,
+        "width": 888,
+        "height": 248.578125,
+        "bottom": 491.578125
+      },
+      "avatar": {
+        "x": 328,
+        "y": 259,
+        "width": 124,
+        "height": 124,
+        "bottom": 383
+      },
+      "name": {
+        "x": 480,
+        "y": 243,
+        "width": 608,
+        "height": 45,
+        "bottom": 288
+      },
+      "stats": {
+        "x": 480,
+        "y": 335.59375,
+        "width": 608,
+        "height": 22.09375,
+        "bottom": 357.6875
+      },
+      "bio": {
+        "x": 480,
+        "y": 379.6875,
+        "width": 560,
+        "height": 25.890625,
+        "bottom": 405.578125
+      },
+      "actions": {
+        "x": 328,
+        "y": 433.578125,
+        "width": 760,
+        "height": 58,
+        "bottom": 491.578125
+      },
+      "tabs": {
+        "x": 264,
+        "y": 547.578125,
+        "width": 888,
+        "height": 61.09375,
+        "bottom": 608.671875
+      },
+      "projects": {
+        "x": 264,
+        "y": 650.671875,
+        "width": 888,
+        "height": 3236.375,
+        "bottom": 3887.046875
+      },
+      "columns": "282.656px 282.672px 282.656px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(244, 248, 252)",
+      "editHit": true
+    },
+    {
+      "width": 1187,
+      "theme": "dark",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 264,
+        "y": 63,
+        "width": 888,
+        "height": 3886.046875,
+        "bottom": 3949.046875
+      },
+      "cover": {
+        "x": 264,
+        "y": 63,
+        "width": 888,
+        "height": 204,
+        "bottom": 267
+      },
+      "summary": {
+        "x": 264,
+        "y": 243,
+        "width": 888,
+        "height": 248.578125,
+        "bottom": 491.578125
+      },
+      "avatar": {
+        "x": 328,
+        "y": 259,
+        "width": 124,
+        "height": 124,
+        "bottom": 383
+      },
+      "name": {
+        "x": 480,
+        "y": 243,
+        "width": 608,
+        "height": 45,
+        "bottom": 288
+      },
+      "stats": {
+        "x": 480,
+        "y": 335.59375,
+        "width": 608,
+        "height": 22.09375,
+        "bottom": 357.6875
+      },
+      "bio": {
+        "x": 480,
+        "y": 379.6875,
+        "width": 560,
+        "height": 25.890625,
+        "bottom": 405.578125
+      },
+      "actions": {
+        "x": 328,
+        "y": 433.578125,
+        "width": 760,
+        "height": 58,
+        "bottom": 491.578125
+      },
+      "tabs": {
+        "x": 264,
+        "y": 547.578125,
+        "width": 888,
+        "height": 61.09375,
+        "bottom": 608.671875
+      },
+      "projects": {
+        "x": 264,
+        "y": 650.671875,
+        "width": 888,
+        "height": 3236.375,
+        "bottom": 3887.046875
+      },
+      "columns": "282.656px 282.672px 282.656px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(10, 18, 29)",
+      "editHit": true
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 314.5,
+        "y": 63,
+        "width": 1040,
+        "height": 4202.765625,
+        "bottom": 4265.765625
+      },
+      "cover": {
+        "x": 314.5,
+        "y": 63,
+        "width": 1040,
+        "height": 204,
+        "bottom": 267
+      },
+      "summary": {
+        "x": 314.5,
+        "y": 243,
+        "width": 1040,
+        "height": 248.578125,
+        "bottom": 491.578125
+      },
+      "avatar": {
+        "x": 378.5,
+        "y": 259,
+        "width": 124,
+        "height": 124,
+        "bottom": 383
+      },
+      "name": {
+        "x": 530.5,
+        "y": 243,
+        "width": 760,
+        "height": 45,
+        "bottom": 288
+      },
+      "stats": {
+        "x": 530.5,
+        "y": 335.59375,
+        "width": 760,
+        "height": 22.09375,
+        "bottom": 357.6875
+      },
+      "bio": {
+        "x": 530.5,
+        "y": 379.6875,
+        "width": 560,
+        "height": 25.890625,
+        "bottom": 405.578125
+      },
+      "actions": {
+        "x": 378.5,
+        "y": 433.578125,
+        "width": 912,
+        "height": 58,
+        "bottom": 491.578125
+      },
+      "tabs": {
+        "x": 314.5,
+        "y": 547.578125,
+        "width": 1040,
+        "height": 61.09375,
+        "bottom": 608.671875
+      },
+      "projects": {
+        "x": 314.5,
+        "y": 650.671875,
+        "width": 1040,
+        "height": 3553.09375,
+        "bottom": 4203.765625
+      },
+      "columns": "333.328px 333.328px 333.344px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(244, 248, 252)",
+      "editHit": true
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "source": "actual-account-cover",
+      "fixture": false,
+      "edgeCheck": {
+        "count": 1,
+        "fixture": false,
+        "after": "none",
+        "afterBackground": "none",
+        "filter": "none",
+        "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+        "loaded": true
+      },
+      "overflow": false,
+      "main": {
+        "x": 314.5,
+        "y": 63,
+        "width": 1040,
+        "height": 4202.765625,
+        "bottom": 4265.765625
+      },
+      "cover": {
+        "x": 314.5,
+        "y": 63,
+        "width": 1040,
+        "height": 204,
+        "bottom": 267
+      },
+      "summary": {
+        "x": 314.5,
+        "y": 243,
+        "width": 1040,
+        "height": 248.578125,
+        "bottom": 491.578125
+      },
+      "avatar": {
+        "x": 378.5,
+        "y": 259,
+        "width": 124,
+        "height": 124,
+        "bottom": 383
+      },
+      "name": {
+        "x": 530.5,
+        "y": 243,
+        "width": 760,
+        "height": 45,
+        "bottom": 288
+      },
+      "stats": {
+        "x": 530.5,
+        "y": 335.59375,
+        "width": 760,
+        "height": 22.09375,
+        "bottom": 357.6875
+      },
+      "bio": {
+        "x": 530.5,
+        "y": 379.6875,
+        "width": 560,
+        "height": 25.890625,
+        "bottom": 405.578125
+      },
+      "actions": {
+        "x": 378.5,
+        "y": 433.578125,
+        "width": 912,
+        "height": 58,
+        "bottom": 491.578125
+      },
+      "tabs": {
+        "x": 314.5,
+        "y": 547.578125,
+        "width": 1040,
+        "height": 61.09375,
+        "bottom": 608.671875
+      },
+      "projects": {
+        "x": 314.5,
+        "y": 650.671875,
+        "width": 1040,
+        "height": 3553.09375,
+        "bottom": 4203.765625
+      },
+      "columns": "333.328px 333.328px 333.344px",
+      "mask": "linear-gradient(rgb(0, 0, 0) 45%, rgba(0, 0, 0, 0) 100%)",
+      "bg": "rgb(10, 18, 29)",
+      "editHit": true
+    }
+  ],
+  "errors": []
+}

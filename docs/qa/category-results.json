@@ -1,0 +1,78 @@
+{
+  "status": "verified",
+  "checkedAt": "2026-12-10T04:28:31.244Z",
+  "results": [
+    {
+      "width": 360,
+      "overflow": 360,
+      "tiles": 8,
+      "pages": 8,
+      "previousDisabled": true,
+      "broken": 0,
+      "next": true,
+      "last": {
+        "end": true,
+        "disabled": true
+      },
+      "reset": true
+    },
+    {
+      "width": 390,
+      "overflow": 390,
+      "tiles": 8,
+      "pages": 8,
+      "previousDisabled": true,
+      "broken": 0,
+      "next": true,
+      "last": {
+        "end": true,
+        "disabled": true
+      },
+      "reset": true
+    },
+    {
+      "width": 768,
+      "overflow": 753,
+      "tiles": 8,
+      "pages": 3,
+      "previousDisabled": true,
+      "broken": 0,
+      "next": true,
+      "last": {
+        "end": true,
+        "disabled": true
+      },
+      "reset": true
+    },
+    {
+      "width": 1440,
+      "overflow": 1425,
+      "tiles": 8,
+      "pages": 2,
+      "previousDisabled": true,
+      "broken": 0,
+      "next": true,
+      "last": {
+        "end": true,
+        "disabled": true
+      },
+      "reset": true
+    },
+    {
+      "width": 1920,
+      "overflow": 1905,
+      "tiles": 8,
+      "pages": 2,
+      "previousDisabled": true,
+      "broken": 0,
+      "next": true,
+      "last": {
+        "end": true,
+        "disabled": true
+      },
+      "reset": true
+    }
+  ],
+  "destination": "/c/เกม",
+  "errors": []
+}

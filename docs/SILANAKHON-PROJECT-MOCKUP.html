@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ศิลนคร — Project Page Mockup v0.1</title>
+<style>
+  :root,[data-theme="light"]{
+    --bg:#f4f8fc; --bg-2:#ffffff; --surface:#ffffff; --surface-2:#f7fafd;
+    --line:#e3ebf4; --line-2:#cfdcea;
+    --ink:#0e1a2b; --ink-2:#53657c; --ink-3:#8494a8;
+    --blue:#1a6ef5; --blue-2:#4b8ef8; --blue-soft:#e9f2fe;
+    --green:#0f9d58; --green-soft:#e6f7ee; --amber:#c98a17; --amber-soft:#fdf3e0;
+    --red:#d9473f; --red-soft:#fdeceb;
+    --shadow:0 14px 34px -20px rgba(16,42,76,.42);
+  }
+  [data-theme="dark"]{
+    --bg:#0b1420; --bg-2:#101b2a; --surface:#14202f; --surface-2:#1a2839;
+    --line:#243449; --line-2:#31465f;
+    --ink:#e9f0f8; --ink-2:#a3b4c9; --ink-3:#7d8fa6;
+    --blue:#4d9bff; --blue-2:#7ab6ff; --blue-soft:#132a45;
+    --green:#3ecf8e; --green-soft:#0f2a20; --amber:#e0b054; --amber-soft:#2a2113;
+    --red:#ff6b64; --red-soft:#2b1514;
+    --shadow:0 16px 36px -18px rgba(0,0,0,.8);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans Thai","Sarabun","IBM Plex Sans Thai",-apple-system,"Segoe UI",system-ui,sans-serif;
+    font-size:15px;line-height:1.7;transition:background .2s,color .2s;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer}
+
+  /* ---------- TOPBAR ---------- */
+  .topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg-2) 90%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:1280px;margin:0 auto;padding:0 20px;height:62px;display:flex;align-items:center;gap:18px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+  .logo .mark{width:28px;height:28px;border-radius:8px;background:linear-gradient(145deg,var(--blue-2),var(--blue));display:grid;place-items:center;color:#fff;font-size:14px;font-weight:900}
+  .nav{display:flex;gap:2px}
+  .nav a{padding:8px 12px;border-radius:8px;font-size:14px;color:var(--ink-2);transition:all .16s}
+  .nav a:hover{color:var(--blue);background:var(--blue-soft)}
+  .search{margin-left:auto;flex:1;max-width:320px;position:relative}
+  .search input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 14px 0 38px;font-size:13.5px;font-family:inherit;outline:none;transition:all .16s}
+  .search input::placeholder{color:var(--ink-3)}
+  .search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  .search .ico{position:absolute;left:13px;top:9px;color:var(--ink-3);font-size:14px}
+  .btn{height:38px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:600;transition:all .16s;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .btn:hover{border-color:var(--line-2);background:var(--surface-2)}
+  .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+  .btn.primary:hover{background:var(--blue-2);border-color:var(--blue-2)}
+  .btn.green{background:var(--green);color:#fff;border-color:var(--green);font-weight:700;box-shadow:0 6px 18px -8px rgba(15,157,88,.8)}
+  .btn.green:hover{background:#12b465;border-color:#12b465}
+  .tg{width:38px;padding:0;justify-content:center;font-size:15px}
+  @media(max-width:900px){.nav{display:none}.search{max-width:none}}
+
+  /* ---------- PAGE ---------- */
+  .page{max-width:1280px;margin:0 auto;padding:18px 20px 90px}
+  .crumbs{font-size:12.5px;color:var(--ink-3);margin-bottom:14px;display:flex;gap:7px;flex-wrap:wrap}
+  .crumbs a:hover{color:var(--blue)}
+  .crumbs .sep{opacity:.5}
+  .crumbs .cur{color:var(--ink-2);font-weight:600}
+
+  .detail{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:26px;align-items:start}
+  @media(max-width:1000px){.detail{grid-template-columns:1fr;gap:20px}}
+
+  /* ---------- GALLERY ---------- */
+  .gallery{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
+  .shot{
+    position:relative;aspect-ratio:16/9;border-radius:11px;overflow:hidden;
+    display:grid;place-items:center;font-size:86px;
+    background:linear-gradient(145deg,#1e5a8f,#0a1626);
+  }
+  .shot::after{content:"";position:absolute;inset:0;background:radial-gradient(700px 260px at 78% 12%,rgba(15,157,88,.35),transparent 62%)}
+  .shot .emoji{position:relative;z-index:1;filter:drop-shadow(0 10px 30px rgba(0,0,0,.55))}
+  .shot .badge{position:absolute;top:12px;left:12px;z-index:2;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:6px;background:rgba(6,14,24,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);color:#cfe0ef}
+  .shot .badge.live{color:#7fe6b3;border-color:rgba(127,230,179,.34)}
+  .shot .count{position:absolute;right:12px;bottom:12px;z-index:2;font-size:11.5px;color:#dfe9f3;background:rgba(6,14,24,.68);backdrop-filter:blur(6px);padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.12)}
+  .thumbs{display:flex;gap:8px;margin-top:10px}
+  .thumbs i{
+    flex:1;aspect-ratio:16/9;border-radius:7px;border:1px solid var(--line);
+    background:linear-gradient(145deg,#215a86,#0d1a28);display:block;opacity:.62;
+    transition:opacity .15s,border-color .15s;cursor:pointer;
+  }
+  .thumbs i:hover{opacity:.9;border-color:var(--blue-2)}
+  .thumbs i.on{opacity:1;border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft)}
+
+  /* ---------- TITLE BLOCK ---------- */
+  .title-row{display:flex;align-items:flex-start;gap:12px;margin:20px 0 4px;flex-wrap:wrap}
+  h1{margin:0;font-size:clamp(25px,3.4vw,34px);line-height:1.2;font-weight:800;letter-spacing:-.025em}
+  .chips-top{display:flex;gap:6px;align-items:center;padding-top:7px}
+  .tag{
+    font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    padding:4px 9px;border-radius:6px;border:1px solid transparent;
+  }
+  .tag.live{color:var(--green);background:var(--green-soft);border-color:color-mix(in srgb,var(--green) 26%,transparent)}
+  .tag.free{color:var(--blue);background:var(--blue-soft);border-color:color-mix(in srgb,var(--blue) 26%,transparent)}
+  .tag.cat{color:var(--ink-2);background:var(--surface-2);border-color:var(--line)}
+  .tagline{font-size:16px;color:var(--ink-2);margin:0 0 22px;max-width:680px}
+
+  /* ---------- CTA ---------- */
+  .cta{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:26px}
+  .cta .btn{height:42px;padding:0 20px;font-size:14px;border-radius:11px}
+  .cta .like-btn .num{color:var(--red);font-weight:700}
+  .cta .icon-only{width:42px;padding:0;justify-content:center}
+
+  /* ---------- TABS ---------- */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:24px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs a{
+    padding:11px 15px;font-size:13.5px;color:var(--ink-3);font-weight:600;
+    border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;
+  }
+  .tabs a:hover{color:var(--ink)}
+  .tabs a.on{color:var(--blue);border-bottom-color:var(--blue)}
+  .tabs a .n{font-size:11px;color:var(--ink-3);margin-left:4px}
+
+  /* ---------- CONTENT ---------- */
+  .block{margin-bottom:30px}
+  .block h2{font-size:15px;font-weight:800;margin:0 0 12px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+  .block h2::before{content:"";width:3px;height:15px;border-radius:2px;background:var(--blue)}
+
+  /* problem callout */
+  .problem{
+    background:var(--blue-soft);border:1px solid color-mix(in srgb,var(--blue) 18%,transparent);
+    border-left:3px solid var(--blue);border-radius:11px;padding:16px 18px;margin-bottom:26px;
+  }
+  .problem .lbl{font-size:10.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--blue);margin-bottom:5px}
+  .problem p{margin:0;font-size:15px;color:var(--ink);font-weight:600}
+
+  .about p{margin:0 0 14px;color:var(--ink-2);font-size:14.5px}
+  .about ul{margin:0;padding-left:20px;color:var(--ink-2);font-size:14.5px}
+  .about li{margin-bottom:6px}
+  .about li strong{color:var(--ink)}
+
+  .tech{display:flex;flex-wrap:wrap;gap:7px}
+  .tech span{
+    font-size:12px;padding:5px 11px;border-radius:7px;
+    background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+
+  /* ---------- COMMENTS ---------- */
+  .cmt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .cmt-head h2{margin:0}
+  .cmt-head .cnt{font-size:12.5px;color:var(--ink-3)}
+
+  .cmt-form{display:flex;gap:10px;margin-bottom:22px}
+  .cmt-form .av{width:34px;height:34px;font-size:12px;margin-top:2px}
+  .cmt-input{
+    flex:1;background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:11px 13px;font-family:inherit;font-size:13.5px;color:var(--ink);
+    resize:none;outline:none;transition:all .15s;min-height:44px;
+  }
+  .cmt-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  .cmt-input::placeholder{color:var(--ink-3)}
+  .cmt-send{height:40px;padding:0 18px;align-self:flex-end;font-size:13px}
+
+  .cmt{display:flex;gap:11px;padding:14px 0;border-top:1px solid var(--line)}
+  .cmt:first-of-type{border-top:none;padding-top:0}
+  .av{
+    width:26px;height:26px;border-radius:50%;flex:0 0 auto;
+    display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;
+    background:linear-gradient(140deg,var(--av-a,#1a6ef5),var(--av-b,#0f9d58));
+  }
+  .cmt-main{min-width:0;flex:1}
+  .cmt-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+  .cmt-name{font-size:13px;font-weight:700}
+  .cmt-time{font-size:11.5px;color:var(--ink-3)}
+  .cmt-body{margin:0;font-size:13.8px;color:var(--ink-2);line-height:1.65}
+  .cmt-acts{display:flex;gap:14px;margin-top:7px;font-size:12px;color:var(--ink-3)}
+  .cmt-acts button{background:none;border:none;padding:0;font-size:12px;color:var(--ink-3);font-family:inherit;transition:color .14s}
+  .cmt-acts button:hover{color:var(--blue)}
+  .cmt-acts .liked{color:var(--red);font-weight:700}
+  .cmt .reply{border-left:2px solid var(--line);padding-left:13px;margin-top:12px}
+
+  /* ---------- SIDE PANEL ---------- */
+  .side-col{position:sticky;top:84px;display:flex;flex-direction:column;gap:14px}
+  @media(max-width:1000px){.side-col{position:static}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+  .panel-title{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px}
+
+  /* creator */
+  .creator-top{display:flex;gap:11px;align-items:center;margin-bottom:12px}
+  .creator-top .av{width:42px;height:42px;font-size:16px}
+  .creator-name{font-size:15px;font-weight:800;line-height:1.3}
+  .creator-handle{font-size:12px;color:var(--ink-3)}
+  .creator-bio{font-size:12.8px;color:var(--ink-2);line-height:1.6;margin:0 0 13px}
+  .creator-stats{display:flex;gap:16px;margin-bottom:13px;font-size:12px;color:var(--ink-3)}
+  .creator-stats b{display:block;font-size:15px;color:var(--ink);font-weight:800;line-height:1.3}
+  .creator-actions{display:flex;gap:7px}
+  .creator-actions .btn{flex:1;height:36px;font-size:13px;justify-content:center}
+
+  /* meta rows */
+  .meta-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .meta-row:first-of-type{border-top:none;padding-top:0}
+  .meta-row .k{color:var(--ink-3);flex:0 0 auto}
+  .meta-row .v{color:var(--ink);font-weight:600;text-align:right}
+  .meta-row .v.free{color:var(--green)}
+  .meta-row .v.link{color:var(--blue);font-weight:600}
+  .meta-row .v.link:hover{text-decoration:underline}
+
+  .report{display:block;text-align:center;font-size:11.5px;color:var(--ink-3);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .report:hover{color:var(--red)}
+
+  .mock-tag{position:fixed;right:14px;bottom:14px;z-index:60;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:var(--surface);border:1px solid var(--line);color:var(--ink-3);padding:6px 11px;border-radius:100px;box-shadow:var(--shadow)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="logo"><span class="mark">ศ</span>ศิลนคร</div>
+    <nav class="nav"><a href="#">สำรวจ</a><a href="#">ฟีด</a><a href="#">นักพัฒนา</a></nav>
+    <div class="search"><span class="ico">⌕</span><input placeholder="วันนี้มีปัญหาอะไร?" /></div>
+    <button class="btn primary">＋ ลงโปรเจค</button>
+    <button class="btn tg" id="tg" title="สลับธีม">☾</button>
+  </div>
+</header>
+
+<main class="page">
+
+  <nav class="crumbs">
+    <a href="#">หน้าแรก</a><span class="sep">›</span>
+    <a href="#">การศึกษา</a><span class="sep">›</span>
+    <span class="cur">ติวเตอร์ AI</span>
+  </nav>
+
+  <div class="detail">
+
+    <!-- ================= LEFT ================= -->
+    <div class="main-col">
+
+      <div class="gallery">
+        <div class="shot">
+          <span class="badge live">● LIVE</span>
+          <span class="emoji">🎓</span>
+          <span class="count">1 / 4</span>
+        </div>
+        <div class="thumbs">
+          <i class="on"></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <div class="title-row">
+        <h1>ติวเตอร์ AI</h1>
+        <div class="chips-top">
+          <span class="tag live">● LIVE</span>
+          <span class="tag free">ฟรี</span>
+        </div>
+      </div>
+      <p class="tagline">อัปไฟล์เรียน แล้วให้ AI ออกข้อสอบให้ทบทวน — ใช้ฟรี ไม่ต้องสมัคร</p>
+
+      <div class="cta">
+        <button class="btn green">ลองใช้เลย ↗</button>
+        <button class="btn">ดูโค้ด</button>
+        <button class="btn like-btn">♥ <span class="num">1.2k</span> ถูกใจ</button>
+        <button class="btn icon-only" title="แชร์">↗</button>
+        <button class="btn icon-only" title="บันทึก">☆</button>
+      </div>
+
+      <div class="tabs">
+        <a href="#" class="on">ภาพรวม</a>
+        <a href="#">คอมเมนต์<span class="n">84</span></a>
+        <a href="#">รายละเอียดเทคนิค</a>
+      </div>
+
+      <div class="problem">
+        <div class="lbl">แก้ปัญหาอะไร</div>
+        <p>ช่วงสอบเพื่อน ๆ ต้องเสียเงินซื้อแอปติวทั้งที่เนื้อหาอยู่ในไฟล์เรียนแล้ว</p>
+      </div>
+
+      <div class="block about">
+        <h2>เกี่ยวกับโปรเจค</h2>
+        <p>อัปโหลดสไลด์ PDF หรือสรุปเรียน แล้วระบบจะสร้างชุดข้อสอบพร้อมเฉลยให้ทบทวน
+        เลือกได้ว่าจะเอาข้อสอบแบบไหน — ปรนัย เติมคำ หรือคำถามปลายเปิด</p>
+        <ul>
+          <li><strong>สร้างข้อสอบจากไฟล์จริง</strong> — ไม่ต้องพิมพ์เนื้อหาใหม่</li>
+          <li><strong>เลือกความยากได้</strong> — ง่าย / กลาง / ยาก</li>
+          <li><strong>ทำซ้ำได้ไม่จำกัด</strong> — ข้อสอบชุดใหม่ทุกครั้ง</li>
+          <li><strong>ใช้ฟรี</strong> — ไม่ต้องสมัคร ไม่ต้องใส่บัตร</li>
+        </ul>
+      </div>
+
+      <div class="block">
+        <h2>เทคโนโลยีที่ใช้</h2>
+        <div class="tech">
+          <span>Next.js</span><span>TypeScript</span><span>Supabase</span>
+          <span>OpenAI API</span><span>Tailwind</span><span>Vercel</span>
+        </div>
+      </div>
+
+      <!-- ============ COMMENTS ============ -->
+      <div class="block" id="comments">
+        <div class="cmt-head">
+          <h2>ความคิดเห็น</h2>
+          <span class="cnt">84 ความคิดเห็น</span>
+        </div>
+
+        <div class="cmt-form">
+          <span class="av" style="--av-a:#1a6ef5;--av-b:#0f9d58">ค</span>
+          <textarea class="cmt-input" rows="1" placeholder="แลกเปลี่ยนความคิดเห็นกับนักพัฒนา…"></textarea>
+          <button class="btn primary cmt-send">ส่ง</button>
+        </div>
+
+        <div class="cmt">
+          <span class="av" style="--av-a:#38a3f2;--av-b:#12a8a0">ป</span>
+          <div class="cmt-main">
+            <div class="cmt-top"><span class="cmt-name">ปอ</span><span class="cmt-time">2 ชั่วโมงที่แล้ว</span></div>
+            <p class="cmt-body">ใช้ติวสอบไฟนอลแล้วครับ ออกข้อสอบตรงกับที่อาจารย์เน้นเลย ประหยัดเงินซื้อแอปไปหลายร้อย</p>
+            <div class="cmt-acts"><button class="liked">♥ 12</button><button>ตอบกลับ</button></div>
+          </div>
+        </div>
+
+        <div class="cmt">
+          <span class="av" style="--av-a:#1a6ef5;--av-b:#8b5cf6">น</span>
+          <div class="cmt-main">
+            <div class="cmt-top"><span class="cmt-name">นภัส</span><span class="cmt-time">1 ชั่วโมงที่แล้ว</span><span class="tag" style="font-size:9px;padding:2px 7px">ผู้สร้าง</span></div>
+            <p class="cmt-body">ขอบคุณครับ! ตอนนี้กำลังทำโหมด “ติวเป็นกลุ่ม” อยู่ น่าจะออกภายในเดือนนี้</p>
+            <div class="cmt-acts"><button>♥ 5</button><button>ตอบกลับ</button></div>
+
+            <div class="reply">
+              <div class="cmt" style="border:none;padding:0">
+                <span class="av" style="--av-a:#38a3f2;--av-b:#12a8a0">ป</span>
+                <div class="cmt-main">
+                  <div class="cmt-top"><span class="cmt-name">ปอ</span><span class="cmt-time">45 นาทีที่แล้ว</span></div>
+                  <p class="cmt-body">รอเลยครับ 🙌</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cmt">
+          <span class="av" style="--av-a:#0f9d58;--av-b:#38a3f2">อ</span>
+          <div class="cmt-main">
+            <div class="cmt-top"><span class="cmt-name">อาร์ม</span><span class="cmt-time">เมื่อวานนี้</span></div>
+            <p class="cmt-body">อ่าน PDF ภาษาไทยได้แม่นไหมครับ? ลองกับไฟล์สแกนแล้วบ้างหรือยัง</p>
+            <div class="cmt-acts"><button>♥ 3</button><button>ตอบกลับ</button></div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ================= RIGHT ================= -->
+    <aside class="side-col">
+
+      <!-- creator -->
+      <div class="panel">
+        <div class="panel-title">นักพัฒนา</div>
+        <div class="creator-top">
+          <span class="av" style="--av-a:#4b8ef8;--av-b:#0f9d58">น</span>
+          <div>
+            <div class="creator-name">นภัส</div>
+            <div class="creator-handle">@naphat</div>
+          </div>
+        </div>
+        <p class="creator-bio">นักศึกษาวิทยาการคอมพิวเตอร์ ทำโปรเจคแก้ปัญหาตัวเองแล้วเอามาแชร์</p>
+        <div class="creator-stats">
+          <div><b>6</b>ผลงาน</div>
+          <div><b>1.8k</b>ผู้ติดตาม</div>
+        </div>
+        <div class="creator-actions">
+          <button class="btn primary">ติดตาม</button>
+          <button class="btn">ดูโปรไฟล์</button>
+        </div>
+      </div>
+
+      <!-- meta -->
+      <div class="panel">
+        <div class="panel-title">รายละเอียด</div>
+        <div class="meta-row"><span class="k">สถานะ</span><span class="v" style="color:var(--green)">● ใช้งานได้แล้ว</span></div>
+        <div class="meta-row"><span class="k">หมวดหมู่</span><span class="v">การศึกษา</span></div>
+        <div class="meta-row"><span class="k">ราคา</span><span class="v free">ฟรี</span></div>
+        <div class="meta-row"><span class="k">แพลตฟอร์ม</span><span class="v">เว็บ</span></div>
+        <div class="meta-row"><span class="k">เผยแพร่</span><span class="v">12 พ.ย. 2026</span></div>
+        <div class="meta-row"><span class="k">อัปเดตล่าสุด</span><span class="v">3 ธ.ค. 2026</span></div>
+        <div class="meta-row"><span class="k">ลิงก์</span><span class="v"><a class="link" href="#">เปิดเว็บไซต์ ↗</a></span></div>
+        <a class="report" href="#">⚑ รายงานโปรเจคนี้</a>
+      </div>
+
+    </aside>
+  </div>
+</main>
+
+<div class="mock-tag">Project Mockup v0.1</div>
+
+<script>
+  const tg = document.getElementById('tg');
+  tg.addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    tg.textContent = next === 'dark' ? '☀' : '☾';
+  });
+</script>
+</body>
+</html>

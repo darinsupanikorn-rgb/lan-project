@@ -1,0 +1,283 @@
+{
+  "status": "verified",
+  "checkedAt": "2026-12-10T01:56:42.737Z",
+  "errors": [],
+  "results": [
+    {
+      "path": "/",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "กล่องปริศนา",
+      "stars": 0,
+      "cover": false,
+      "cards": 10,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": [
+        "nb-slide",
+        "nb-slide",
+        "",
+        "nb-slide",
+        ""
+      ]
+    },
+    {
+      "width": 360,
+      "interaction": "featured-next",
+      "passed": true
+    },
+    {
+      "path": "/u/kant",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "กันต์",
+      "stars": 1,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/solodev",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "Dr. SoloDev",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/apps",
+      "width": 360,
+      "scrollWidth": 360,
+      "heading": "แอปทั้งหมด",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "กล่องปริศนา",
+      "stars": 0,
+      "cover": false,
+      "cards": 10,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": [
+        "nb-slide",
+        "nb-slide",
+        "",
+        "nb-slide",
+        ""
+      ]
+    },
+    {
+      "width": 390,
+      "interaction": "featured-next",
+      "passed": true
+    },
+    {
+      "path": "/u/kant",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "กันต์",
+      "stars": 1,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/solodev",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "Dr. SoloDev",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": "22px",
+      "avatarWidth": 64,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/apps",
+      "width": 390,
+      "scrollWidth": 390,
+      "heading": "แอปทั้งหมด",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "กล่องปริศนา",
+      "stars": 0,
+      "cover": false,
+      "cards": 10,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": [
+        "nb-slide",
+        "",
+        "nb-slide",
+        "",
+        ""
+      ]
+    },
+    {
+      "width": 1440,
+      "interaction": "featured-next",
+      "passed": true
+    },
+    {
+      "path": "/u/kant",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "26px",
+      "avatarWidth": 80,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=credit",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "กันต์",
+      "stars": 1,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "26px",
+      "avatarWidth": 80,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/kant?tab=about",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "กันต์",
+      "stars": 0,
+      "cover": false,
+      "cards": 0,
+      "brokenImages": [],
+      "profileFont": "26px",
+      "avatarWidth": 80,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/u/solodev",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "Dr. SoloDev",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": "26px",
+      "avatarWidth": 80,
+      "visibleOverflow": []
+    },
+    {
+      "path": "/apps",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "heading": "แอปทั้งหมด",
+      "stars": 0,
+      "cover": false,
+      "cards": 30,
+      "brokenImages": [],
+      "profileFont": null,
+      "visibleOverflow": []
+    },
+    {
+      "interaction": "credit-tab",
+      "passed": true
+    },
+    {
+      "interaction": "search-submit",
+      "passed": true
+    },
+    {
+      "theme": "dark",
+      "colors": {
+        "background": "rgb(10, 18, 29)",
+        "text": "rgb(233, 240, 248)"
+      }
+    }
+  ]
+}

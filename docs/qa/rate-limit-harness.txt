@@ -1,0 +1,20 @@
+▲ Next.js 16.5.0
+- Local:         http://127.0.0.1:59927
+- Network:       http://127.0.0.1:59927
+✓ Ready in 452ms
+✓ Running next.config.ts took 83ms
+PASS login: 5 failures allowed, 6th locked (~60s), cooldown shown, correct password cannot bypass
+PASS login: cooldown expires, next failure doubles to ~120s (exponential backoff)
+PASS login: success after cooldown clears attempts
+PASS login: 10 parallel wrong logins → exactly 5 allowed, 5 locked (atomic reservation)
+PASS login: 20/min per IP blocks the 21st across usernames, other IPs unaffected, window slides
+password reset requested: user=second
+PASS forgot: 1 request per email per 15 min, existing token is not rotated, response stays generic
+PASS forgot: 5 requests/IP/hour, 6th request sends nothing (no token created)
+PASS reset: 10 attempts/IP/15 min, 11th blocked, valid token still usable after window
+register action fields: $ACTION_REF_1, $ACTION_1:N, $ACTION_1:N, $ACTION_KEY
+PASS register: 5/hour per IP, per username and per email; 6th throttled with a generic message
+ALL PASS
+cleanup: stopping next server
+cleanup: stopping embedded postgres
+cleanup: done

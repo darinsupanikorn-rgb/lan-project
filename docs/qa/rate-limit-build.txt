@@ -1,0 +1,75 @@
+
+> silanakhon@0.1.0 build
+> next build
+
+▲ Next.js 16.5.0 (Turbopack)
+- Environments: .env.local, .env
+✓ Running next.config.ts took 64ms
+- Experiments (use with caution):
+  · serverActions
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 869ms
+  Running TypeScript ...
+  Finished TypeScript in 3.1s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/18) ...
+  Generating static pages using 15 workers (4/18) 
+  Generating static pages using 15 workers (8/18) 
+  Generating static pages using 15 workers (13/18) 
+✓ Generating static pages using 15 workers (18/18) in 1284ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /about
+├ ƒ /admin/moderation
+├ ƒ /ai
+├ ƒ /api/cron/check-links
+├ ƒ /api/mb-room/[code]
+├ ƒ /api/media/[...path]
+├ ƒ /apps
+├ ƒ /c/[category]
+├ ƒ /chat
+├ ƒ /chat/[username]
+├ ƒ /developers
+├ ƒ /font-test
+├ ƒ /forgot
+├ ƒ /game
+├ ƒ /help
+├ ○ /icon.png
+├ ƒ /locked
+├ ƒ /login
+├ ○ /manifest.webmanifest
+├ ƒ /new
+├ ƒ /news
+├ ƒ /_not-found
+├ ƒ /notifications
+├ ƒ /play/collectible-trade-market
+├ ƒ /play/gamer-community-hub
+├ ƒ /play/math-battle
+├ ƒ /play/period-cycle-tracker
+├ ƒ /play/rehearsal-room-booking
+├ ƒ /play/[slug]
+├ ƒ /play/study-planner
+├ ƒ /privacy
+├ ƒ /p/[slug]
+├ ƒ /p/[slug]/edit
+├ ƒ /register
+├ ƒ /report/[slug]
+├ ƒ /reset
+├ ○ /robots.txt
+├ ƒ /saved
+├ ƒ /search
+├ ƒ /settings
+├ ƒ /sitemap.xml
+├ ƒ /terms
+├ ƒ /u/[username]
+└ ƒ /welcome
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

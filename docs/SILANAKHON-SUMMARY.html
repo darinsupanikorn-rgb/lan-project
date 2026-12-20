@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ศิลนคร — สรุปโปรเจค</title>
+<style>
+  :root{
+    --bg:#f6f5f1;
+    --ink:#161513;
+    --muted:#6d6961;
+    --line:#e2ded5;
+    --card:#fffefb;
+    --accent:#8a6d3b;
+    --accent-soft:#efe7d8;
+    --dark:#131211;
+    --ok:#2f7d52;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans Thai","Sarabun","IBM Plex Sans Thai",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    font-size:17px;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:0 20px 80px}
+
+  /* ---------- HERO ---------- */
+  header.hero{
+    background:
+      radial-gradient(1100px 420px at 12% -10%, #2a2620 0%, transparent 60%),
+      radial-gradient(700px 320px at 92% 8%, #3a2f1d 0%, transparent 62%),
+      var(--dark);
+    color:#f4f1ea;
+    padding:64px 0 56px;
+    border-bottom:1px solid #000;
+  }
+  .hero .wrap{padding-bottom:0}
+  .brand{
+    font-size:13px;letter-spacing:.34em;text-transform:uppercase;
+    color:#b99a63;font-weight:600;margin-bottom:18px;
+  }
+  h1{
+    font-size:clamp(38px,7vw,64px);
+    line-height:1.12;margin:0 0 18px;font-weight:800;letter-spacing:-.01em;
+  }
+  .lede{font-size:clamp(17px,2.4vw,21px);color:#cfc9bd;max-width:640px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+  .pill{
+    font-size:13.5px;padding:7px 14px;border-radius:100px;
+    border:1px solid #3b352b;background:#1c1a16;color:#d8d1c2;
+  }
+  .pill.live{border-color:#2f5a41;background:#16231b;color:#8fd9ae}
+
+  /* ---------- SECTION ---------- */
+  section{margin-top:58px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:20px}
+  .num{
+    font-size:12px;font-weight:700;letter-spacing:.16em;
+    color:var(--accent);padding-top:4px;
+  }
+  h2{font-size:clamp(21px,3vw,27px);margin:0;font-weight:750;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:15px;margin:-12px 0 22px}
+
+  /* ---------- CARDS ---------- */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr}}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:22px 22px 20px;
+  }
+  .card h3{margin:0 0 8px;font-size:16px;font-weight:700;letter-spacing:-.005em}
+  .card p{margin:0;color:#4a4741;font-size:15.5px}
+  .card .tag{
+    display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--accent);margin-bottom:10px;
+  }
+  .bad{border-left:3px solid #b5544a}
+  .good{border-left:3px solid var(--ok)}
+
+  /* ---------- CHIPS ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{
+    background:var(--card);border:1px solid var(--line);border-radius:100px;
+    padding:8px 15px;font-size:14.5px;color:#3d3a35;
+  }
+  .chip b{color:var(--ink);font-weight:700}
+
+  /* ---------- LIST ---------- */
+  ol.pages{
+    list-style:none;counter-reset:p;padding:0;margin:0;
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  }
+  @media(max-width:720px){ol.pages{grid-template-columns:1fr}}
+  ol.pages li{
+    counter-increment:p;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:12px 16px;font-size:15px;display:flex;gap:12px;
+  }
+  ol.pages li::before{
+    content:counter(p);font-weight:800;color:var(--accent);
+    font-size:13px;min-width:18px;padding-top:2px;
+  }
+  code{
+    background:#ece8df;border-radius:6px;padding:2px 7px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;
+  }
+
+  /* ---------- TIMELINE ---------- */
+  .steps{position:relative;padding-left:28px}
+  .steps::before{
+    content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;
+    background:linear-gradient(var(--accent),var(--line));
+  }
+  .step{position:relative;margin-bottom:20px}
+  .step::before{
+    content:"";position:absolute;left:-27px;top:7px;width:12px;height:12px;
+    border-radius:50%;background:var(--card);border:2.5px solid var(--accent);
+  }
+  .step h4{margin:0 0 3px;font-size:16px}
+  .step p{margin:0;color:var(--muted);font-size:14.5px}
+
+  /* ---------- STATS ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 16px;text-align:center;
+  }
+  .stat .v{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  .stat .k{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  /* ---------- WARN ---------- */
+  .warn{
+    background:#fff8ec;border:1px solid #e8d4ae;border-left:4px solid #c08b2e;
+    border-radius:12px;padding:18px 20px;margin-top:18px;
+  }
+  .warn strong{display:block;margin-bottom:4px;font-size:15px}
+  .warn p{margin:0;font-size:15px;color:#5b4a2c}
+
+  /* ---------- FOOTER ---------- */
+  footer{
+    margin-top:70px;padding-top:26px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;
+    flex-wrap:wrap;gap:10px;
+  }
+  .status{
+    display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:600;
+    color:#8a5a1b;background:#fdf3e0;border:1px solid #ecd9b6;
+    padding:9px 16px;border-radius:100px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#c08b2e;box-shadow:0 0 0 4px #f3e2c2}
+
+  @media print{
+    body{background:#fff;font-size:12pt}
+    header.hero{background:#131211 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    section{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand">Project Brief · v1.2</div>
+    <h1>ศิลนคร</h1>
+    <p class="lede">
+      ที่ที่นักพัฒนาเอาโปรเจคมาโชว์ และคนทั่วไปเข้ามาหาโปรเจคที่แก้ปัญหาของเขาได้
+    </p>
+    <div class="meta">
+      <span class="pill">ชื่อแบรนด์: ศิลนคร</span>
+      <span class="pill">โดเมน: ยังไม่มี</span>
+      <span class="pill">งบ: 0 บาท/เดือน</span>
+      <span class="pill">เดดไลน์: ไม่มี</span>
+      <span class="pill live">● รอคำสั่ง "ลงมือ"</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1 -->
+  <section>
+    <div class="sec-head"><span class="num">01</span><h2>ปัญหา</h2></div>
+    <div class="grid2">
+      <div class="card bad">
+        <span class="tag">ฝั่งคนทั่วไป</span>
+        <h3>ของดีมีอยู่ แต่เข้าไม่ถึง</h3>
+        <p>โปรเจคดี ๆ ถูกเก็บใน GitHub ซึ่งคนทั่วไปไม่รู้จัก ไม่รู้ว่ามีอยู่ และใช้งานไม่เป็น
+        สุดท้ายต้องไปจ่ายเงินซื้อเครื่องมือเชิงพาณิชย์ ทั้งที่มีของฟรีที่ดีกว่าอยู่แล้ว</p>
+      </div>
+      <div class="card bad">
+        <span class="tag">ฝั่งนักพัฒนา</span>
+        <h3>ทำเสร็จแล้ว แต่ไม่มีใครเห็น</h3>
+        <p>ไม่มีที่ลงผลงาน ไม่มีคนกดใจ ไม่มีคนคอมเมนต์ ไม่มีพื้นที่แลกเปลี่ยนความคิด
+        ทั้งที่งานนั้นแก้ปัญหาคนหมู่มากได้จริง</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <div class="sec-head"><span class="num">02</span><h2>ทางออก</h2></div>
+    <div class="grid2">
+      <div class="card good">
+        <span class="tag">โชว์ผลงาน</span>
+        <h3>นักพัฒนามีหน้าร้านของตัวเอง</h3>
+        <p>โปรไฟล์ · ลงผลงานได้เองด้วย Gmail · มีคนกดใจ คอมเมนต์ และติดตาม</p>
+      </div>
+      <div class="card good">
+        <span class="tag">แก้ปัญหา</span>
+        <h3>คนทั่วไปพิมพ์ปัญหา แล้วเจอของ</h3>
+        <p>ค้นด้วยคำว่า “ต้องติวสอบ” → เจอเครื่องมือที่ใช้ได้ทันที ไม่ต้องสมัคร ไม่ต้องรู้จัก GitHub</p>
+      </div>
+    </div>
+    <div class="warn">
+      <strong>ทำไมคนจะกลับมา</strong>
+      <p>เพราะมีฟีด มีคนกดใจ มีคอมเมนต์ และมีการติดตาม — ไม่ใช่เว็บรวมลิงก์ที่เปิดครั้งเดียวแล้วจากไป</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <div class="sec-head"><span class="num">03</span><h2>สิ่งที่ตกลงแล้ว</h2></div>
+    <div class="chips">
+      <span class="chip"><b>เปิดให้ทุกคนลงได้</b> — Gmail login</span>
+      <span class="chip"><b>ไม่มีระบบเงิน</b> ใน MVP</span>
+      <span class="chip"><b>ทุกประเภท</b> — เว็บ แอป เกม เครื่องมือ</span>
+      <span class="chip"><b>Like · Comment · Follow</b></span>
+      <span class="chip"><b>ฟีดกลาง</b> — เฉพาะโปรเจค</span>
+      <span class="chip"><b>หน้าแรก</b> — โชว์ผลงานยอดนิยมก่อน</span>
+      <span class="chip"><b>ขึ้นเลย</b> + report + admin ซ่อน</span>
+      <span class="chip"><b>แจ้งเตือน</b> in-app อย่างเดียว</span>
+      <span class="chip"><b>สองภาษา</b> ไทย / อังกฤษ</span>
+      <span class="chip"><b>ใช้ฟรี</b> 100%</span>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <div class="sec-head"><span class="num">04</span><h2>9 หน้าจอ</h2></div>
+    <ol class="pages">
+      <li><span><b>หน้าแรก</b><br><small>ค้นหา + ผลงานยอดนิยม</small></span></li>
+      <li><span><b>ค้นหา / สำรวจ</b><br><small>กรองตามหมวด สถานะ แพลตฟอร์ม</small></span></li>
+      <li><span><b>หน้าโปรเจค</b><br><small>ปัญหา · ภาพ · ปุ่มลองใช้ · คอมเมนต์</small></span></li>
+      <li><span><b>โปรไฟล์นักพัฒนา</b><br><small>bio · ทักษะ · ผลงานทั้งหมด</small></span></li>
+      <li><span><b>ฟีด</b><br><small>โปรเจคใหม่ + จากคนที่ติดตาม</small></span></li>
+      <li><span><b>ลงโปรเจค</b><br><small>ฟอร์ม + หลายลิงก์ + หลายภาพ</small></span></li>
+      <li><span><b>โปรเจคของฉัน</b><br><small>แก้ไข / ลบ</small></span></li>
+      <li><span><b>แจ้งเตือน</b><br><small>ใครกดใจ คอมเมนต์ ติดตาม</small></span></li>
+      <li><span><b>หลังบ้านแอดมิน</b><br><small>คิว report · ซ่อน · ตั้ง tag</small></span></li>
+    </ol>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <div class="sec-head"><span class="num">05</span><h2>เทคโนโลยี</h2></div>
+    <div class="grid3">
+      <div class="card"><h3>Next.js 15</h3><p>หน้าเว็บเร็ว SEO ดี</p></div>
+      <div class="card"><h3>Supabase</h3><p>ฐานข้อมูล + ล็อกอิน + เก็บรูป ในที่เดียว</p></div>
+      <div class="card"><h3>Vercel</h3><p> deploy ฟรี · งบ 0 บาท</p></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section>
+    <div class="sec-head"><span class="num">06</span><h2>แผนงาน</h2></div>
+    <div class="steps">
+      <div class="step"><h4>Sprint 1 — ลงของได้</h4><p>ล็อกอิน · โปรไฟล์ · ลงโปรเจค · หน้าโปรเจค</p></div>
+      <div class="step"><h4>Sprint 2 — หาของเจอ</h4><p>หน้าแรก · ค้นหา · tag · หมวดหมู่</p></div>
+      <div class="step"><h4>Sprint 3 — มีปฏิสัมพันธ์</h4><p>กดใจ · คอมเมนต์ · ติดตาม · แจ้งเตือน · ฟีด</p></div>
+      <div class="step"><h4>Sprint 4 — เปิดใช้จริง</h4><p>report · แอดมิน · สองภาษา · เก็บรายละเอียด</p></div>
+      <div class="step"><h4>ก่อนเปิดตัว — เติมของ</h4><p>Owner หาโปรเจคชุดแรก ~100 ชิ้น</p></div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section>
+    <div class="sec-head"><span class="num">07</span><h2>เป้าหมาย</h2></div>
+    <div class="stats">
+      <div class="stat"><div class="v">150</div><div class="k">โปรเจค (90 วัน)</div></div>
+      <div class="stat"><div class="v">80</div><div class="k">นักพัฒนา</div></div>
+      <div class="stat"><div class="v">1,000</div><div class="k">ผู้ใช้/เดือน</div></div>
+      <div class="stat"><div class="v">15%</div><div class="k">กลับมาใช้ซ้ำ</div></div>
+    </div>
+    <div class="warn">
+      <strong>⚠️ ความเสี่ยงใหญ่ที่สุด: ไม่ใช่โค้ด แต่คือ “ของในเว็บ”</strong>
+      <p>เว็บโซเชียลที่ไม่มีคนลงผลงาน = เว็บตาย · การหาโปรเจค 100 ชิ้นแรกคืองานหนักที่สุดของโปรเจคนี้</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>ศิลนคร · Project Brief v1.2 · 5 ธ.ค. 2026</span>
+    <span class="status"><span class="dot"></span> รอ Owner สั่ง "ลงมือ"</span>
+  </footer>
+
+</main>
+</body>
+</html>
