@@ -85,19 +85,66 @@ export default async function DashboardPage() {
     { label: "เล่น/ใช้งาน", value: total.plays },
     { label: "ผู้ติดตาม", value: user.followers },
   ];
+  const statValue = (label: string) => stats.find((s) => s.label === label)?.value ?? 0;
+
+  // แท่งกราฟเล็ก ๆ ในไทล์ใหญ่: 5 โปรเจคที่ถูกดูมากสุด (ข้อมูลจริง)
+  const topViewed = [...projects]
+    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+    .slice(0, 5);
+  const maxViewed = Math.max(1, ...topViewed.map((p) => p.views ?? 0));
 
   return (
     <main className="narrow narrow-wide">
       <h1 className="page-title">แดชบอร์ด</h1>
       <p className="page-sub">สถิติโปรเจคของคุณ {user.name} (@{user.username})</p>
 
-      <div className="dash-stats">
-        {stats.map((s) => (
-          <div className="dash-stat" key={s.label}>
-            <b>{nf.format(s.value)}</b>
-            <span>{s.label}</span>
-          </div>
-        ))}
+      <div className="bento">
+        <div className="bento-tile bento-big">
+          <span className="bento-label">เข้าชมรวม</span>
+          <b className="bento-value">{nf.format(total.views)}</b>
+          {topViewed.length > 0 && (
+            <div className="bento-bars" aria-hidden="true">
+              {topViewed.map((p) => (
+                <span className="bento-bar" key={p.id} title={`${p.title}: ${nf.format(p.views ?? 0)}`}>
+                  <i style={{ height: `${Math.max(8, Math.round(((p.views ?? 0) / maxViewed) * 100))}%` }} />
+                </span>
+              ))}
+            </div>
+          )}
+          <span className="bento-note">
+            จาก {projects.length} โปรเจค · เล่น {nf.format(total.plays)} ครั้ง
+          </span>
+        </div>
+
+        <div className="bento-tile">
+          <span className="bento-label">โปรเจค</span>
+          <b className="bento-value">{nf.format(statValue("โปรเจค"))}</b>
+        </div>
+
+        <div className="bento-tile">
+          <span className="bento-label">ผู้ติดตาม</span>
+          <b className="bento-value">{nf.format(statValue("ผู้ติดตาม"))}</b>
+        </div>
+
+        <div className="bento-tile">
+          <span className="bento-label">ถูกใจรวม</span>
+          <b className="bento-value">{nf.format(statValue("ถูกใจรวม"))}</b>
+        </div>
+
+        <div className="bento-tile">
+          <span className="bento-label">คอมเมนต์</span>
+          <b className="bento-value">{nf.format(statValue("คอมเมนต์"))}</b>
+        </div>
+
+        <div className="bento-tile bento-wide">
+          <span className="bento-label">เล่น/ใช้งาน</span>
+          <b className="bento-value">{nf.format(statValue("เล่น/ใช้งาน"))}</b>
+        </div>
+
+        <Link className="bento-tile bento-wide bento-cta" href="/new">
+          <span className="bento-label">เพิ่มผลงาน</span>
+          <b className="bento-value">＋ ลงโปรเจคใหม่</b>
+        </Link>
       </div>
 
       <section className="panel settings-sec">

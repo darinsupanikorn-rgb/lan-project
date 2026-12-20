@@ -146,7 +146,7 @@ export default async function ModerationPage() {
           <h2>ภาพรวมระบบ</h2>
           <p>ตัวเลขสดจากฐานข้อมูล</p>
         </div>
-        <ul className="mod-list">
+        <ul className="mod-list mod-summary">
           <li className="mod-row"><div><b>ผู้ใช้ทั้งหมด</b> <span className="page-sub" style={{ display: "inline", margin: 0 }}>{counts?.users ?? 0} บัญชี</span></div></li>
           <li className="mod-row"><div><b>โปรเจคทั้งหมด</b> <span className="page-sub" style={{ display: "inline", margin: 0 }}>{counts?.projects ?? 0} โปรเจค</span></div></li>
           <li className="mod-row"><div><b>รอตรวจสอบ</b> <span className="page-sub" style={{ display: "inline", margin: 0 }}>{pending.length} โปรเจค</span></div></li>
