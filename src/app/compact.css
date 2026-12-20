@@ -1,8 +1,8 @@
 /* ============================================================
    Compact & flat pass (2026-12-20)
    Owner request: "ให้แบนๆ ลงหน่อย เล็กๆ ลงหน่อย ตามความเหมาะสม"
-   โหลดหลังสุด → ทับค่าเดิมโดยไม่ต้องแก้ 13k บรรทัดของ globals.css
-   ปรับทีละขั้นได้ง่าย (แก้/ลบไฟล์นี้ไฟล์เดียว)
+   โหลดหลังสุด + ใช้ selector ระดับเดียวกับ design pass เดิม
+   (.home ..., .project-card ...) เพื่อให้ทับได้จริง
    ============================================================ */
 
 :root,
@@ -14,7 +14,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* ── Topbar ─────────────────────────────────────────────── */
+/* ── Topbar / ปุ่ม / ช่องค้นหา ─────────────────────────────── */
 .topbar-in {
   height: 54px;
   gap: 14px;
@@ -47,7 +47,6 @@
   top: 7px;
 }
 
-/* ── Buttons: เตี้ยลง แบนลง ─────────────────────────────── */
 .btn {
   height: 34px;
   padding: 0 12px;
@@ -65,12 +64,16 @@
   width: 34px;
 }
 
-/* ── Hero: เตี้ยลง เงาออก ───────────────────────────────── */
+/* ── Hero ──────────────────────────────────────────────────── */
 .hero {
   min-height: 232px;
   border-radius: 11px;
   margin-bottom: 24px;
   box-shadow: none;
+}
+
+.featured-project .hero {
+  min-height: 250px;
 }
 
 .hero-in {
@@ -92,13 +95,18 @@
   margin-bottom: 14px;
 }
 
-/* ── Sections / grids: ชิดขึ้น ──────────────────────────── */
-.sec {
-  margin-bottom: 26px;
+/* ── Sections / ค้นหา / กริด ──────────────────────────────── */
+.home .sec {
+  margin: 22px 0;
 }
 
-.sec-head {
+.home .sec-head {
   margin-bottom: 10px;
+}
+
+.home .sec-head h2 {
+  font-size: 15px;
+  gap: 7px;
 }
 
 .sec-head h2 {
@@ -111,7 +119,30 @@
   height: 14px;
 }
 
+.home .more,
 .sec-head .more {
+  font-size: 12px;
+}
+
+.home .search-sec {
+  margin: 16px 0 12px;
+}
+
+.home .hero-search {
+  border-radius: 8px;
+}
+
+.home .hero-search input {
+  font-size: 13px;
+}
+
+.home .q-chip {
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+
+.home .chip-label {
   font-size: 12px;
 }
 
@@ -120,51 +151,31 @@
   padding-bottom: 12px;
 }
 
+.home .shelf .card,
 .shelf .card {
-  flex: 0 0 230px;
+  flex: 0 0 210px;
 }
 
+.home .grid,
+.profile-clean .grid,
 .grid {
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 18px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
 }
 
-/* ── มินิเกมประจำสัปดาห์: ลดขนาดลง ──────────────────────── */
-.game-strip {
-  gap: 10px;
-  margin: 14px 0 4px;
-  padding: 9px 12px;
-  border-radius: 10px;
-}
-
-.game-strip .gs-ico svg {
-  width: 20px;
-  height: 20px;
-}
-
-.gs-main b {
-  font-size: 12.5px;
-}
-
-.gs-main span {
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-
-.game-strip .btn {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-
-/* ── Project card: แบน ไม่เด้ง ─────────────────────────── */
+/* ── การ์ดโปรเจค: เล็กลง แบน ไม่เด้ง ──────────────────────── */
 .card {
   border-radius: 8px;
 }
 
-.card:hover {
+.card:hover,
+.card.project-card:hover {
   transform: none;
   box-shadow: none;
+}
+
+.project-card .cover {
+  border-radius: 8px;
 }
 
 .badge {
@@ -178,24 +189,39 @@
   padding: 10px 11px 11px;
 }
 
+.project-card .card-body {
+  padding: 9px 0 0;
+}
+
+.project-card .cat,
 .cat,
 .card-meta .cat {
   font-size: 11.5px;
-  margin-bottom: 4px;
-}
-
-.card-body h3 {
-  font-size: 16px;
   margin-bottom: 3px;
 }
 
-.card-body .what {
-  font-size: 12px;
+.project-card .card-body h3,
+.card-body h3 {
+  font-size: 15px;
+  margin-bottom: 3px;
 }
 
+.project-card .card-body .what,
+.card-body .what {
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.project-card .card-foot,
 .card-foot {
-  margin-top: 9px;
-  padding-top: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  gap: 6px 10px;
+}
+
+.project-card .stats-mini {
+  font-size: 9.5px;
+  gap: 8px;
 }
 
 .card-foot .av {
@@ -204,13 +230,68 @@
   font-size: 9px;
 }
 
-/* ── Layout ────────────────────────────────────────────── */
+/* ── หมวดหมู่: ไทล์ใหญ่ขึ้นนิดนึง ─────────────────────────── */
+.category-name {
+  font-size: 15px;
+  padding: 8px 18px;
+}
+
+@media (max-width: 700px) {
+  .category-tile {
+    flex-basis: 46%;
+  }
+
+  .category-name {
+    font-size: 14px;
+  }
+}
+
+/* ── มินิเกมประจำสัปดาห์: เล็กลง (ชนะ .home .game-strip เดิม) ─ */
+.home .game-strip {
+  gap: 9px;
+  margin: 12px 0 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border-left-width: 3px;
+  box-shadow: none;
+}
+
+.home .game-strip .gs-ico {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 8px;
+}
+
+.home .game-strip .gs-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.home .gs-main b {
+  font-size: 12.5px;
+}
+
+.home .gs-main span {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.home .game-strip .btn {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+/* ── Layout ───────────────────────────────────────────────── */
 .layout {
   padding: 18px 18px 64px;
   gap: 22px;
 }
 
-/* ── Bottom nav: มือถือ เตี้ยลง ─────────────────────────── */
+/* ── Bottom nav: แบน เตี้ยลง ──────────────────────────────── */
 .bottom-nav,
 [data-theme="dark"] .bottom-nav {
   background: color-mix(in srgb, var(--bg-2) 96%, transparent);
@@ -246,5 +327,9 @@
 
   .shell-main {
     padding-bottom: 80px;
+  }
+
+  .featured-project .hero {
+    min-height: 190px;
   }
 }
