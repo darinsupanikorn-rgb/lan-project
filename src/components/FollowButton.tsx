@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toggleFollowAction } from "@/app/actions";
 import { requireLogin } from "@/components/LoginRequiredModal";
@@ -9,14 +10,17 @@ export default function FollowButton({
   following,
   disabled,
   guest,
+  refreshOnToggle,
 }: {
   username: string;
   following: boolean;
   disabled?: boolean;
   guest?: boolean;
+  refreshOnToggle?: boolean;
 }) {
   const [state, setState] = useState(following);
   const [pending, start] = useTransition();
+  const router = useRouter();
 
   function onClick() {
     if (guest) {
@@ -27,6 +31,7 @@ export default function FollowButton({
     setState((s) => !s);
     start(async () => {
       await toggleFollowAction(username);
+      if (refreshOnToggle) router.refresh();
     });
   }
 
