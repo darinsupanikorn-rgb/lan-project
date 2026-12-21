@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { logoutAction } from "@/app/actions";
 import Avatar from "@/components/Avatar";
 import BottomNav from "@/components/BottomNav";
@@ -111,6 +111,25 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readCollapsed, () => false);
+
+  // ---- มือถือ: เมนูสไลด์ (drawer) เปิดจากปุ่ม ☰ บน topbar ----
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setDrawerOpen(true);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("sila:open-drawer", onOpen);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("sila:open-drawer", onOpen);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  useEffect(() => {
+    const t = window.setTimeout(() => setDrawerOpen(false), 0);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
 
   function toggle() {
     const next = !collapsed;
@@ -231,6 +250,87 @@ export default function AppShell({
             </form>
           ) : (
             <Link href="/login" className="side-link">
+              <Icon name="user" />
+              <span className="side-label">เข้าสู่ระบบ</span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      <div
+        className={`drawer-scrim ${drawerOpen ? "open" : ""}`}
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+      />
+      <aside
+        className={`mobile-drawer ${drawerOpen ? "open" : ""}`}
+        aria-label="เมนู"
+        aria-hidden={!drawerOpen}
+      >
+        <div className="drawer-head">
+          <span>เมนู</span>
+          <button
+            type="button"
+            className="drawer-close"
+            aria-label="ปิดเมนู"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        {user ? (
+          <Link href={`/u/${user.username}`} className="side-user" onClick={() => setDrawerOpen(false)}>
+            <Avatar user={user} />
+            <span className="side-user-meta">
+              <span className="side-user-name">{user.name}</span>
+              <span className="side-user-handle">@{user.username}</span>
+            </span>
+          </Link>
+        ) : (
+          <Link href="/login" className="side-user" onClick={() => setDrawerOpen(false)}>
+            <span className="av" style={{ "--av-a": "#1a6ef5", "--av-b": "#0f9d58" } as React.CSSProperties}>
+              ?
+            </span>
+            <span className="side-user-meta">
+              <span className="side-user-name">ยังไม่เข้าสู่ระบบ</span>
+              <span className="side-user-handle">คลิกเพื่อเข้าสู่ระบบ</span>
+            </span>
+          </Link>
+        )}
+
+        <nav>
+          {groups.map((g) => (
+            <div className="side-group" key={`drawer-${g.title}`}>
+              <div className="side-group-title">{g.title}</div>
+              {g.items.map((item) => (
+                <Link
+                  key={`drawer-${g.title}-${item.label}`}
+                  href={item.href}
+                  className={`side-link ${pathname === item.href ? "on" : ""}`}
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <Icon name={item.icon} />
+                  <span className="side-label">{item.label}</span>
+                  {item.badge ? <span className="side-badge">{item.badge}</span> : null}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="side-bottom">
+          {user ? (
+            <form action={logoutAction}>
+              <button className="side-link" type="submit" aria-label="ออกจากระบบ">
+                <Icon name="logout" />
+                <span className="side-label">ออกจากระบบ</span>
+              </button>
+            </form>
+          ) : (
+            <Link href="/login" className="side-link" onClick={() => setDrawerOpen(false)}>
               <Icon name="user" />
               <span className="side-label">เข้าสู่ระบบ</span>
             </Link>
