@@ -52,10 +52,14 @@ export default async function ChatThreadPage({
   ]);
 
   return (
-    <main className="narrow chat-thread-page">
+    <main className="chat-fs chat-thread-page">
+      <div className="chat-fs-inner">
       <div className="chat-head">
-        <Link href="/chat" className="chat-back" aria-label="กลับไปหน้าแชท">
-          ‹
+        <Link href="/chat" className="chat-exit" aria-label="ออกจากแชท">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>ออก</span>
         </Link>
         <Avatar user={other} />
         <div className="chat-head-meta">
@@ -126,6 +130,7 @@ export default async function ChatThreadPage({
           </form>
         </div>
       </details>
+      </div>
     </main>
   );
 }
