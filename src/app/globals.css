@@ -15147,3 +15147,151 @@ body:has(.chat-fs) {
 .chat-fs .chat-panel {
   padding: 0;
 }
+
+/* ============================================================
+   ปรับตามฟีดแบ็ก Owner: ขอบการ์ดชัดขึ้น + แชทเต็มจอ/คีย์บอร์ด + แชทบอทเต็มจอ
+   ============================================================ */
+
+/* 1) ขอบการ์ดชัดเจนขึ้น (ทั้งการ์ดโปรเจค + แผงแชท) */
+.card,
+.card.project-card,
+.chat-dir,
+.chat-panel,
+.chat-fs .chat-panel,
+.ai-panel {
+  border-color: color-mix(in srgb, var(--ink) 24%, var(--line));
+}
+
+.chat-dir-list .chat-row.mv-row {
+  border-bottom-color: color-mix(in srgb, var(--ink) 16%, var(--line));
+}
+
+/* 2) กันช่องพิมพ์เด้ง/ลอยตอนคีย์บอร์ดเปิด — ใช้ 100dvh + resizes-content */
+.chat-fs {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+.chat-fs .chat-thread {
+  overscroll-behavior: contain;
+}
+
+.ai-fs .ai-panel {
+  padding: 0;
+}
+
+.ai-fs .ai-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 12px 4px;
+  overscroll-behavior: contain;
+}
+
+.ai-fs .ai-scroll .ai-composer {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  margin: 0 -12px;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-fs .ai-composer {
+  flex: 0 0 auto;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ai-fs .chat-head .ai-orb {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  font-size: 18px;
+}
+
+.ai-fs .ai-clear-form {
+  margin-left: auto;
+}
+
+.ai-fs .ai-note {
+  padding: 0 2px 10px;
+  margin: 0 0 4px;
+}
+
+/* ============================================================
+   หน้าแชทโฉม LINE (ตามภาพตัวอย่าง Owner)
+   - พื้นเต็มจอแบน (ไม่มีการ์ด/ขอบ)
+   - ฟองเรา = เขียว LINE (ตัวอักษรเข้ม) ขวา · ฟองเขา = เทาเข้ม ซ้าย + อวตารหัวกลุ่ม
+   - เวลาอยู่ข้างฟอง (ของเราซ้าย/ของเขาขวา) รูปแบบ HH:mm น.
+   ============================================================ */
+.chat-fs .chat-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+  padding: 0;
+}
+
+.chat-fs .chat-thread {
+  padding: 4px 2px 12px;
+}
+
+.chat-fs .chat-head {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+  margin-bottom: 4px;
+}
+
+.chat-thread-page .bubble-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chat-thread-page .bubble-line.mine .bubble-wrap {
+  flex-direction: row-reverse;
+}
+
+.chat-thread-page .chat-bubble {
+  padding: 9px 13px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  border: 1px solid transparent;
+}
+
+.chat-thread-page .bubble-line:not(.mine) .chat-bubble {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: transparent;
+  border-bottom-left-radius: 6px;
+}
+
+.chat-thread-page .bubble-line.mine .chat-bubble {
+  background: #9fe870;
+  color: #0e1b0e;
+  border-color: transparent;
+  border-bottom-right-radius: 6px;
+  box-shadow: none;
+}
+
+.chat-thread-page .bubble-time {
+  margin: 0 0 3px;
+  padding: 0;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.chat-thread-page .chat-form {
+  border: 0;
+  background: var(--surface-2);
+  padding: 5px 5px 5px 16px;
+}
+
+.chat-thread-page .chat-send {
+  background: #9fe870;
+  color: #0e1b0e;
+}

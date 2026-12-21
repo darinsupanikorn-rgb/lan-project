@@ -11,7 +11,7 @@ import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
-import { clearSession, getCurrentUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
+import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
   AI_ASK_IP,
   COMMENT_IP,
@@ -1342,42 +1342,49 @@ export async function adminResolveUserReportAction(formData: FormData) {
 /* ---------------- chat ---------------- */
 
 export async function sendMessageAction(formData: FormData) {
-  const user = await getCurrentUser();
+  // ใช้ session แบบเบา (1 คิวรี) — ไม่ต้องโหลด UserView เต็มตอนส่งข้อความ
+  const user = await getCurrentUserLite();
   const to = String(formData.get("to") ?? "");
   const body = cleanUgcText(formData.get("body"), 1000);
 
   if (!user) redirect(`/login?next=/chat/${to}`);
-  if (user.banned) return;
   if (!body || !to) return;
 
   const ip = await requestIp();
   if (!(await allowAttempt("message", user.id, ip, MESSAGE_IP))) return;
 
-  // ใช้ id ของผู้รับ (ไม่ใช่ username) เพื่อรองรับการเปลี่ยนชื่อผู้ใช้
-  // รวม 3 เช็ก (มีตัวตน/บล็อก/ผู้ส่งติดตามคู่สนทนา) เป็นคิวรีเดียว ลด round-trip ต่อข้อความ
-  const target = await db
-    .prepare(
-      `SELECT u.id,
-         EXISTS (SELECT 1 FROM blocks b
-                 WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
-                    OR (b.blocker_id = u.id AND b.blocked_id = ?)) AS blocked,
-         EXISTS (SELECT 1 FROM follows f
-                 WHERE f.follower_id = ? AND f.following_id = u.id) AS following
-       FROM users u WHERE username = ?`,
-    )
-    .get<{ id: string; blocked: boolean; following: boolean }>(user.id, user.id, user.id, to);
-  if (!target || target.id === user.id) return;
-  if (target.blocked) return;
+  // ตรวจเงื่อนไข (มีตัวตน/ไม่ใช่ตัวเอง/ไม่บล็อก/ผู้ส่งติดตามคู่สนทนา) + บันทึก ในคำสั่งเดียว
   // ทักได้ทุกคน แต่ต้องติดตามคู่สนทนาก่อน (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
-  if (!target.following) return;
-
-  await db.prepare("INSERT INTO messages (id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(
-    uid(),
-    user.id,
-    target.id,
-    body,
-    now(),
-  );
+  const inserted = await db
+    .prepare(
+      `INSERT INTO messages (id, from_id, to_id, body, created_at)
+       SELECT ?, ?, u.id, ?, ?
+       FROM users u
+       WHERE u.username = ?
+         AND u.id <> ?
+         AND NOT EXISTS (
+           SELECT 1 FROM blocks b
+           WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+              OR (b.blocker_id = u.id AND b.blocked_id = ?)
+         )
+         AND EXISTS (
+           SELECT 1 FROM follows f
+           WHERE f.follower_id = ? AND f.following_id = u.id
+         )
+       RETURNING id`,
+    )
+    .get<{ id: string }>(
+      uid(),
+      user.id,
+      body,
+      now(),
+      to,
+      user.id,
+      user.id,
+      user.id,
+      user.id,
+    );
+  if (!inserted) return;
 }
 
 /* ---------------- settings ---------------- */

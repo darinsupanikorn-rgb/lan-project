@@ -51,25 +51,31 @@ export default async function AiPage() {
   const suggestions = aiSuggestions();
 
   return (
-    <main className="narrow ai-page">
-      <header className="ai-head">
-        <span className="ai-orb" aria-hidden="true">
-          ✦
-        </span>
-        <div className="ai-head-text">
-          <h1 className="page-title">แชทบอท</h1>
-          <p className="page-sub">
-            ถามวิธีใช้ Lan Project หรือเล่าปัญหา แล้วผมช่วยหาโปรเจคที่แก้ได้
-          </p>
+    <main className="chat-fs ai-fs">
+      <div className="chat-fs-inner">
+        <div className="chat-head ai-head">
+          <Link href="/" className="chat-exit" aria-label="ออกจากแชทบอท">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>ออก</span>
+          </Link>
+          <span className="ai-orb" aria-hidden="true">✦</span>
+          <div className="chat-head-meta">
+            <div className="chat-head-name">แชทบอท</div>
+            <div className="chat-head-handle">ผู้ช่วย Lan Project</div>
+          </div>
+          {me && history.length > 0 && (
+            <form action={clearAiAction} className="ai-clear-form">
+              <button className="btn soft ai-clear" type="submit">
+                ล้างแชท
+              </button>
+            </form>
+          )}
         </div>
-        {me && history.length > 0 && (
-          <form action={clearAiAction} className="ai-clear-form">
-            <button className="btn soft ai-clear" type="submit">
-              ล้างแชท
-            </button>
-          </form>
-        )}
-      </header>
+
+        <section className="chat-panel ai-panel">
+          <div className="ai-scroll">
 
       {me && !hasThread && (
         <section className="ai-hero">
@@ -141,30 +147,33 @@ export default async function AiPage() {
         </div>
       )}
 
-      {me ? (
-        <div className="ai-composer">
-          <form className="ai-form" action={askAiAction}>
-            <input
-              name="q"
-              placeholder="พิมพ์คำถามของคุณ…"
-              aria-label="ถามผู้ช่วย"
-              autoComplete="off"
-              enterKeyHint="send"
-            />
-            <button className="btn primary ai-send" type="submit">
-              ส่ง
-            </button>
-          </form>
+        {me ? null : <AiGuestChat suggestions={suggestions} notes={CARD_NOTES} />}
 
-          <p className="ai-hint">พิมพ์เองได้เลย แล้วกด “ส่ง” หรือกด Enter</p>
-        </div>
-      ) : (
-        <AiGuestChat suggestions={suggestions} notes={CARD_NOTES} />
-      )}
+        <p className="ai-note">
+          ผู้ช่วยนี้ตอบจากคู่มือการใช้งานและคลังโปรเจคบนเซิร์ฟเวอร์ของ Lan Project — คำถามของคุณจะถูกส่งไปยังเซิร์ฟเวอร์เพื่อประมวลผล และเมื่อเข้าสู่ระบบจะถูกเก็บไว้ในประวัติแชทของคุณ
+        </p>
+          </div>
 
-      <p className="ai-note">
-        ผู้ช่วยนี้ตอบจากคู่มือการใช้งานและคลังโปรเจคบนเซิร์ฟเวอร์ของ Lan Project — คำถามของคุณจะถูกส่งไปยังเซิร์ฟเวอร์เพื่อประมวลผล และเมื่อเข้าสู่ระบบจะถูกเก็บไว้ในประวัติแชทของคุณ
-      </p>
+          {me && (
+            <div className="ai-composer">
+              <form className="ai-form" action={askAiAction}>
+                <input
+                  name="q"
+                  placeholder="พิมพ์คำถามของคุณ…"
+                  aria-label="ถามผู้ช่วย"
+                  autoComplete="off"
+                  enterKeyHint="send"
+                />
+                <button className="btn primary ai-send" type="submit">
+                  ส่ง
+                </button>
+              </form>
+
+              <p className="ai-hint">พิมพ์เองได้เลย แล้วกด “ส่ง” หรือกด Enter</p>
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
