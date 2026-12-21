@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
-import { listProjects, searchProjects, searchUsers } from "@/lib/queries";
-import { expandQuery, POPULAR_QUERIES } from "@/lib/search";
+import { listProjects, popularSearchChips, searchProjects, searchUsers } from "@/lib/queries";
+import { expandQuery } from "@/lib/search";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -16,22 +16,19 @@ export default async function SearchPage({
   const me = await getCurrentUser();
   const viewerId = me?.id ?? null;
 
-  const results = q.trim()
-    ? await searchProjects(expandQuery(q), viewerId)
-    : await listProjects({
-        order: sort === "new" ? "new" : "popular",
-        limit: 60,
-        viewerId,
-      });
-
-  // ค้นหาผู้ใช้ด้วยคำเดียวกัน (เฉพาะเมื่อมีคำค้น) — แสดงแยกจากโปรเจค
-  const userHits = q.trim() ? await searchUsers(q) : [];
-
-  // ชิปค้นหา: แสดงเฉพาะคำที่ค้นแล้วเจอผลจริง (สูงสุด 6) — ค้นทุกคำพร้อมกัน
-  const chipHits = await Promise.all(
-    POPULAR_QUERIES.map((c) => searchProjects(expandQuery(c.q), viewerId)),
-  );
-  const chips = POPULAR_QUERIES.filter((_c, i) => chipHits[i].length > 0).slice(0, 6);
+  // ยิงพร้อมกันทั้ง 3 ชุด (ผลค้นหา/ผู้ใช้/ชิป) — เดิมทำเรียงคิว + ยิง searchProjects หลายครั้งทุกโหลด
+  const qTrim = q.trim();
+  const [results, userHits, chips] = await Promise.all([
+    qTrim
+      ? searchProjects(expandQuery(q), viewerId)
+      : listProjects({
+          order: sort === "new" ? "new" : "popular",
+          limit: 60,
+          viewerId,
+        }),
+    qTrim ? searchUsers(q) : Promise.resolve([]),
+    popularSearchChips(),
+  ]);
 
   return (
     <main className="narrow narrow-wide">

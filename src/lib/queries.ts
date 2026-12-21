@@ -813,6 +813,31 @@ const loadCachedPopularChips = unstable_cache(
   { revalidate: 300, tags: ["home-feed", "projects"] },
 );
 
+/** ชิปคำค้นยอดนิยม (แคช 5 นาที) — ใช้ร่วมกับหน้า /search */
+export async function popularSearchChips(): Promise<{ label: string; q: string }[]> {
+  return loadCachedPopularChips();
+}
+
+/**
+ * รายการโปรเจคทั้งหมดสำหรับหน้า /apps — ผู้เยี่ยมชมใช้ snapshot แคช 2 นาที
+ * (ผู้ใช้ที่ล็อกอินยังดึงสดเพื่อให้เห็นโปรเจคของตัวเอง/สถานะ liked-forked)
+ */
+const loadCachedAllProjectsPublic = unstable_cache(
+  async (): Promise<ProjectView[]> => {
+    const rows = await db
+      .prepare(`${PROJECT_SELECT} ORDER BY p.pinned DESC, p.published_at DESC LIMIT 200`)
+      .all<ProjectRow>(null);
+    return toProjects(rows, null);
+  },
+  ["apps-all-projects-public-v1"],
+  { revalidate: 120, tags: ["projects"] },
+);
+
+export async function listAllProjectsForApps(viewerId?: string | null): Promise<ProjectView[]> {
+  if (!viewerId) return loadCachedAllProjectsPublic();
+  return listProjects({ order: "new", limit: 200, viewerId });
+}
+
 export type PublicHomeSnapshot = {
   featured: ProjectView[];
   popular: ProjectView[];
