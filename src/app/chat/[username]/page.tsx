@@ -81,30 +81,6 @@ export default async function ChatThreadPage({
         </div>
       )}
 
-      <section className="chat-panel">
-        {blockedAny ? (
-          <div className="chat-blocked">
-            {iBlocked
-              ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
-              : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
-          </div>
-        ) : !iFollow ? (
-          <div className="chat-blocked">
-            ติดตาม {other.name} ก่อนเพื่อเริ่มแชท
-            <div className="chat-mutual-action">
-              <FollowButton username={other.username} following={iFollow} refreshOnToggle />
-            </div>
-          </div>
-        ) : (
-          <ChatRoom
-            key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
-            to={other.username}
-            initial={messages}
-            other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
-          />
-        )}
-      </section>
-
       <details className="chat-mod">
         <summary>⚙ บล็อก / รายงาน</summary>
 
@@ -130,6 +106,31 @@ export default async function ChatThreadPage({
           </form>
         </div>
       </details>
+
+      <section className="chat-panel">
+        {blockedAny ? (
+          <div className="chat-blocked">
+            {iBlocked
+              ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
+              : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
+          </div>
+        ) : !iFollow ? (
+          <div className="chat-blocked">
+            ติดตาม {other.name} ก่อนเพื่อเริ่มแชท
+            <div className="chat-mutual-action">
+              <FollowButton username={other.username} following={iFollow} refreshOnToggle />
+            </div>
+          </div>
+        ) : (
+          <ChatRoom
+            key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
+            to={other.username}
+            initial={messages}
+            other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
+          />
+        )}
+      </section>
+
       </div>
     </main>
   );

@@ -31,47 +31,78 @@ export default async function SearchPage({
   ]);
 
   return (
-    <main className="narrow narrow-wide">
-      <h1 className="page-title">
-        {q.trim() ? `ผลการค้นหา “${q.trim()}”` : "โปรเจคทั้งหมด"}
-      </h1>
-      <p className="page-sub">
-        {results.length} โปรเจค
-        {userHits.length > 0 ? ` · ${userHits.length} ผู้ใช้` : ""} · ค้นด้วยปัญหาที่คุณมี ไม่ใช่ชื่อโปรเจค
-      </p>
+    <main className="narrow narrow-wide search-page">
+      <section className="search-hero">
+        <h1 className="search-title">
+          {qTrim ? (
+            <>
+              ผลการค้นหา <span className="search-q">“{qTrim}”</span>
+            </>
+          ) : (
+            "ค้นหาโปรเจกต์"
+          )}
+        </h1>
+        <p className="search-sub">
+          {qTrim
+            ? `${results.length} โปรเจค${userHits.length > 0 ? ` · ${userHits.length} ผู้ใช้` : ""}`
+            : "ค้นด้วยปัญหาที่คุณมี — ไม่ต้องรู้ชื่อโปรเจกต์"}
+        </p>
 
-      <form className="hero-search" action="/search" method="get" style={{ marginBottom: 26 }}>
-        <span className="ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M16 16l4 4" />
-          </svg>
+        <form className="hero-search search-box" action="/search" method="get">
+          <span className="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16l4 4" />
+            </svg>
+          </span>
+          <input name="q" defaultValue={q} placeholder="เช่น ติวสอบ, จดบัญชี, จองคิว" autoComplete="off" />
+          <button className="btn primary" type="submit">
+            ค้นหา
+          </button>
+        </form>
+
+        {chips.length > 0 && (
+          <div className="search-chips">
+            <span className="chip-label">ลองค้น:</span>
+            <div className="chip-row">
+              {chips.map((c) => (
+                <Link key={c.q} className="q-chip" href={`/search?q=${encodeURIComponent(c.q)}`}>
+                  {c.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <Link href="/ai" className="search-ai-btn">
+          <span aria-hidden="true">✦</span> หาไม่เจอ? ลองถามแชทบอทดู
+        </Link>
+      </section>
+
+      <div className="search-results-head">
+        <span className="search-count">
+          {qTrim ? `${results.length} โปรเจกต์` : `${results.length} โปรเจกต์ทั้งหมด`}
         </span>
-        <input name="q" defaultValue={q} placeholder="วันนี้มีปัญหาอะไร?" autoComplete="off" />
-        <button className="btn primary" type="submit">
-          ค้นหา
-        </button>
-      </form>
-
-      <p className="page-sub" style={{ marginTop: -14 }}>
-        หาไม่เจอ? <Link href="/ai">ลองถามแชทบอทดู</Link>
-      </p>
-
-      <div className="chip-row">
-        {chips.map((c) => (
-          <Link key={c.q} className="q-chip" href={`/search?q=${encodeURIComponent(c.q)}`}>
-            {c.label}
-          </Link>
-        ))}
-      </div>
-
-      <div className="sort-row">
-        <Link className={sort !== "new" ? "sort-chip on" : "sort-chip"} href={`/search?q=${encodeURIComponent(q)}`}>
-          ยอดนิยม
-        </Link>
-        <Link className={sort === "new" ? "sort-chip on" : "sort-chip"} href={`/search?q=${encodeURIComponent(q)}&sort=new`}>
-          มาใหม่
-        </Link>
+        {!qTrim && (
+          <div className="seg-toggle" role="tablist" aria-label="เรียงลำดับ">
+            <Link
+              className={sort !== "new" ? "on" : ""}
+              role="tab"
+              aria-selected={sort !== "new"}
+              href="/search"
+            >
+              ยอดนิยม
+            </Link>
+            <Link
+              className={sort === "new" ? "on" : ""}
+              role="tab"
+              aria-selected={sort === "new"}
+              href="/search?sort=new"
+            >
+              มาใหม่
+            </Link>
+          </div>
+        )}
       </div>
 
       {userHits.length > 0 && (
