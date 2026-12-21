@@ -14746,3 +14746,20 @@ strong {
   height: 40px;
   font-size: 14px;
 }
+
+/* ปุ่มแจ้งเตือนบนหัวเว็บมือถือ (หน้าแรก) — เห็นง่าย */
+.home-notif-btn {
+  display: none;
+  position: relative;
+}
+
+.home-notif-btn .dot-badge {
+  top: -4px;
+  right: -4px;
+}
+
+@media (max-width: 900px) {
+  .home-notif-btn {
+    display: grid;
+  }
+}

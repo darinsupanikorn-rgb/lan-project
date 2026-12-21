@@ -2,9 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
-import MessageForm from "@/components/MessageForm";
+import ChatRoom from "@/components/ChatRoom";
 import { toggleBlockAction, reportUserAction } from "@/app/actions";
-import { timeAgo } from "@/lib/format";
 import { didIBlock, getUserByUsername, isBlocked, isFollowing, isMutualFollow, messagesWith } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 
@@ -91,19 +90,7 @@ export default async function ChatThreadPage({
             </div>
           </div>
         ) : (
-          <>
-            <div className="chat-thread">
-              {messages.length === 0 && <p className="empty chat-empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
-
-              {messages.map((m) => (
-                <div className={`bubble-row ${m.mine ? "mine" : ""}`} key={m.id}>
-                  <div className="chat-bubble">{m.body}</div>
-                  <div className="bubble-time">{timeAgo(m.at)}</div>
-                </div>
-              ))}
-            </div>
-            <MessageForm to={other.username} />
-          </>
+          <ChatRoom key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`} to={other.username} initial={messages} />
         )}
       </section>
 

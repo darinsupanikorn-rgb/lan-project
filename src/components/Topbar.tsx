@@ -174,6 +174,18 @@ export default function Topbar({
           </svg>
         </Link>
 
+        {user && pathname === "/" && (
+          <Link
+            href="/notifications"
+            className="btn tg home-notif-btn"
+            title="การแจ้งเตือน"
+            aria-label="การแจ้งเตือน"
+          >
+            <BellIcon />
+            {unreadNotif > 0 && <span className="dot-badge">{unreadNotif}</span>}
+          </Link>
+        )}
+
         <button
           className="btn tg"
           onClick={toggleTheme}
