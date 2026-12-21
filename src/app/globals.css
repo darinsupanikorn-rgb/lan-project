@@ -15295,3 +15295,351 @@ body:has(.chat-fs) {
   background: #9fe870;
   color: #0e1b0e;
 }
+
+/* ============================================================
+   หน้า /search ปรับใหม่ (Owner: ยังไม่สวย)
+   ============================================================ */
+.search-page {
+  padding-top: 8px;
+}
+
+.search-hero {
+  margin: 4px 0 16px;
+  padding: 16px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 130% at 0% 0%, var(--blue-soft), transparent 60%),
+    var(--surface);
+}
+
+.search-title {
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.search-q {
+  color: var(--blue);
+}
+
+.search-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.search-hero .search-box {
+  margin: 0;
+}
+
+.search-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.search-chips .chip-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.search-chips .chip-row {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.search-ai-btn:hover {
+  border-color: var(--blue);
+}
+
+.search-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 2px 12px;
+}
+
+.search-count {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.seg-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.seg-toggle a {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.seg-toggle a.on {
+  background: var(--surface);
+  color: var(--blue);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+@media (max-width: 767px) {
+  .search-hero {
+    padding: 14px 12px 12px;
+    border-radius: 18px;
+  }
+
+  .search-title {
+    font-size: 19px;
+  }
+
+  .search-hero .hero-search {
+    height: 46px;
+  }
+}
+
+/* ============================================================
+   หน้าล็อกอินแบบกะทัดรัด (Owner: เล็กลง หน้าตาคล้ายตัวอย่าง)
+   ============================================================ */
+.auth-compact {
+  max-width: 380px;
+  padding: 16px 14px 14px;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--ink) 22%, var(--line));
+}
+
+.auth-compact .auth-title {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.auth-compact .auth-socials {
+  gap: 8px;
+}
+
+.auth-compact .auth-social-main {
+  width: 100%;
+  height: 44px;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.auth-compact .auth-social-main .auth-arrow {
+  position: absolute;
+  right: 14px;
+  opacity: 0.9;
+}
+
+.auth-compact .auth-social-main {
+  position: relative;
+}
+
+.auth-compact .auth-github {
+  margin-top: 0;
+}
+
+.auth-reg-line {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.auth-reg-line a {
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.auth-compact .auth-sep {
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.auth-inner {
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.auth-inner-head {
+  margin-bottom: 10px;
+}
+
+.auth-inner-head b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-inner-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.auth-compact .auth-form {
+  gap: 11px;
+}
+
+.auth-compact .field {
+  gap: 5px;
+}
+
+.auth-compact .field-label {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.auth-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-input > svg {
+  position: absolute;
+  left: 12px;
+  z-index: 1;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.auth-input input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.auth-input input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
+.auth-input-eye .pw-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.auth-input-eye .pw-wrap input {
+  padding-right: 44px;
+}
+
+.auth-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1px;
+}
+
+.auth-forgot-row a {
+  font-size: 12px;
+  color: var(--blue);
+}
+
+.auth-compact .auth-submit {
+  height: 44px;
+  margin-top: 2px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.auth-compact .auth-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.auth-back-home {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.auth-back-home:hover {
+  color: var(--ink);
+}
+
+/* ---------- แชท: ขอบช่องพิมพ์ชัด + ช่องพิมพ์ติดคีย์บอร์ด ---------- */
+.chat-thread-page .chat-form {
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--line));
+  background: var(--surface);
+  margin: 0 8px 6px;
+}
+
+.chat-thread-page .chat-input::placeholder {
+  color: var(--ink-3);
+}
+
+.chat-fs-inner {
+  padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px));
+}
+
+.chat-fs .chat-thread {
+  padding-bottom: 10px;
+}
+
+/* ย้ายแถว บล็อก/รายงาน ขึ้นใต้หัวแชท (ไม่กินที่ด้านล่างที่ต้องติดคีย์บอร์ด) */
+.chat-fs .chat-mod {
+  margin: 0 2px 6px;
+  border-top: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+}
+
+.chat-fs .chat-mod summary {
+  padding: 2px 0 6px;
+}
+
+/* แก้: กฎ sticky เดิมของ .chat-form บนมือถือทำให้ช่องพิมพ์ลอยขึ้น 76px ในหน้าแชทเต็มจอ */
+.chat-fs .chat-form {
+  position: static;
+  bottom: auto;
+}
+
+/* ฟองข้อความฝั่งเขาอ่านชัดขึ้น (เดิมกลืนพื้น尤其是在ธีมสว่าง) */
+.chat-thread-page .bubble-line:not(.mine) .chat-bubble {
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--ink) 10%, var(--line));
+}

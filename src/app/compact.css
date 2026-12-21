@@ -495,18 +495,20 @@
   }
 }
 
-/* มือถือ: เอากรอบนอกของการ์ดออก (เส้นลอยในช่องว่างระหว่างการ์ด) — กรอบอยู่ที่ภาพปกแทน */
+/* มือถือ: ขอบการ์ดชัดเจน (Owner: เส้นกรอบโปรเจคหาย) */
 @media (max-width: 767px) {
   .shell-main .card.project-card,
   article.card.project-card {
-    border: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--line)) !important;
     box-shadow: none !important;
-    background: transparent !important;
+    background: var(--surface) !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
   }
 
   .project-card .cover,
   article.project-card .cover {
-    border: 1px solid var(--line-2) !important;
-    border-radius: 10px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
   }
 }
