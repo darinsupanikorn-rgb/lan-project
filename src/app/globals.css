@@ -14422,3 +14422,109 @@ strong {
     display: none;
   }
 }
+
+/* ---------- เมนูสไลด์มือถือ: แบบกะทัดรัด (Owner: ใหญ่/ยาวเกิน) ---------- */
+.mobile-drawer {
+  top: 10px;
+  left: 10px;
+  bottom: auto;
+  width: min(212px, 64vw);
+  max-height: min(62vh, calc(100dvh - 96px));
+  padding: 7px 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.mobile-drawer .drawer-head {
+  margin-bottom: 2px;
+  padding: 1px 2px 5px;
+  font-size: 11px;
+}
+
+.mobile-drawer .drawer-close {
+  width: 26px;
+  height: 26px;
+}
+
+.mobile-drawer .side-user {
+  gap: 6px;
+  padding: 3px 5px;
+  margin-bottom: 0;
+}
+
+.mobile-drawer .side-user .av {
+  width: 24px;
+  height: 24px;
+  font-size: 10.5px;
+}
+
+.mobile-drawer .side-user-name {
+  font-size: 11.5px;
+}
+
+.mobile-drawer .side-user-handle {
+  font-size: 9.5px;
+}
+
+.mobile-drawer .side-group-title {
+  margin: 6px 0 1px;
+  padding: 0 6px;
+  font-size: 9px;
+}
+
+.mobile-drawer .side-link {
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.mobile-drawer .side-link .si {
+  width: 14px;
+  height: 14px;
+}
+
+.mobile-drawer .side-badge {
+  font-size: 9px;
+  padding: 0 5px;
+}
+
+.mobile-drawer .side-bottom {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+/* เมนูสไลด์มือถือ: ย่ออีกขั้นให้สั้นกว่าเดิม */
+.mobile-drawer {
+  width: min(204px, 62vw);
+  padding: 6px 6px 7px;
+}
+
+.mobile-drawer .side-link {
+  padding: 3px 6px;
+  font-size: 11.5px;
+}
+
+.mobile-drawer .side-group-title {
+  margin: 4px 0 1px;
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+}
+
+.mobile-drawer .side-user {
+  padding: 2px 4px;
+}
+
+.mobile-drawer .side-user .av {
+  width: 22px;
+  height: 22px;
+}
+
+.mobile-drawer .drawer-head {
+  padding-bottom: 4px;
+}
+
+.mobile-drawer {
+  max-height: min(52vh, calc(100dvh - 96px));
+}
