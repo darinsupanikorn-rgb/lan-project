@@ -1620,22 +1620,24 @@ export type MessageView = {
 };
 
 export async function messagesWith(userId: string, otherId: string): Promise<MessageView[]> {
-  const rows = await db
-    .prepare(
-      `SELECT * FROM messages
-       WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)
-       ORDER BY created_at ASC LIMIT 200`,
-    )
-    .all<{ id: string; from_id: string; body: string; created_at: string }>(
-      userId,
-      otherId,
-      otherId,
-      userId,
-    );
-
-  await db
-    .prepare("UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL")
-    .run(new Date().toISOString(), otherId, userId);
+  // อ่านข้อความ + ทำเครื่องหมายว่าอ่านแล้ว พร้อมกัน (คิวรีอิสระต่อกัน)
+  const [rows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM messages
+         WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)
+         ORDER BY created_at ASC LIMIT 200`,
+      )
+      .all<{ id: string; from_id: string; body: string; created_at: string }>(
+        userId,
+        otherId,
+        otherId,
+        userId,
+      ),
+    db
+      .prepare("UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL")
+      .run(new Date().toISOString(), otherId, userId),
+  ]);
 
   return rows.map((r) => ({
     id: r.id,

@@ -5,7 +5,7 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
-import { ensureCurrentGame, getProjectById, isBlocked, isMutualFollow } from "@/lib/queries";
+import { ensureCurrentGame, getProjectById } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
@@ -1354,13 +1354,24 @@ export async function sendMessageAction(formData: FormData) {
   if (!(await allowAttempt("message", user.id, ip, MESSAGE_IP))) return;
 
   // ใช้ id ของผู้รับ (ไม่ใช่ username) เพื่อรองรับการเปลี่ยนชื่อผู้ใช้
+  // รวม 3 เช็ก (มีตัวตน/บล็อก/ติดตามกันทั้งสองฝ่าย) เป็นคิวรีเดียว ลด round-trip ต่อข้อความ
   const target = await db
-    .prepare("SELECT id FROM users WHERE username = ?")
-    .get(to) as { id: string } | undefined;
+    .prepare(
+      `SELECT u.id,
+         EXISTS (SELECT 1 FROM blocks b
+                 WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                    OR (b.blocker_id = u.id AND b.blocked_id = ?)) AS blocked,
+         EXISTS (SELECT 1 FROM follows f1
+                 WHERE f1.follower_id = ? AND f1.following_id = u.id
+                   AND EXISTS (SELECT 1 FROM follows f2
+                               WHERE f2.follower_id = u.id AND f2.following_id = ?)) AS mutual
+       FROM users u WHERE username = ?`,
+    )
+    .get<{ id: string; blocked: boolean; mutual: boolean }>(user.id, user.id, user.id, user.id, to);
   if (!target || target.id === user.id) return;
-  if (await isBlocked(user.id, target.id)) return;
+  if (target.blocked) return;
   // แชทส่วนตัวเฉพาะคู่ที่ติดตามกันทั้งสองฝ่าย (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
-  if (!(await isMutualFollow(user.id, target.id))) return;
+  if (!target.mutual) return;
 
   await db.prepare("INSERT INTO messages (id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(
     uid(),
@@ -1369,9 +1380,6 @@ export async function sendMessageAction(formData: FormData) {
     body,
     now(),
   );
-
-  revalidatePath(`/chat/${to}`);
-  revalidatePath("/chat");
 }
 
 /* ---------------- settings ---------------- */
