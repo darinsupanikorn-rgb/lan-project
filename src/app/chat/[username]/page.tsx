@@ -62,8 +62,11 @@ export default async function ChatThreadPage({
           <div className="chat-head-name">{other.name}</div>
           <div className="chat-head-handle">@{other.username}</div>
         </div>
-        <Link className="btn soft chat-profile" href={`/u/${other.username}`}>
-          ดูโปรไฟล์
+        <Link className="btn soft chat-profile" href={`/u/${other.username}`} aria-label="ดูโปรไฟล์" title="ดูโปรไฟล์">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5" />
+            <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+          </svg>
         </Link>
       </div>
 
@@ -89,7 +92,12 @@ export default async function ChatThreadPage({
             </div>
           </div>
         ) : (
-          <ChatRoom key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`} to={other.username} initial={messages} />
+          <ChatRoom
+            key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
+            to={other.username}
+            initial={messages}
+            other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
+          />
         )}
       </section>
 

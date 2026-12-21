@@ -14823,3 +14823,218 @@ strong {
 @media (prefers-reduced-motion: reduce) {
   .pl-bar, .pl-skel { animation: none; }
 }
+
+/* ============================================================
+   หน้าแชทสไตล์ Messenger (ตามภาพอ้างอิง Owner)
+   ============================================================ */
+.chat-list-page {
+  padding-bottom: 60px;
+}
+
+/* ---------- แผงข้อความ (หน้า /chat) ---------- */
+.chat-dir {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 18px 16px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.chat-dir-title {
+  margin: 2px 4px 14px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.chat-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.chat-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.chat-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.chat-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.chat-tab {
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-tab:hover {
+  color: var(--ink);
+}
+
+.chat-tab.on {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 30%, transparent);
+  font-weight: 600;
+}
+
+.chat-list.chat-dir-list .chat-row.mv-row {
+  padding: 12px 8px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+
+.chat-list.chat-dir-list .chat-row.mv-row:last-child {
+  border-bottom: 0;
+}
+
+.chat-dir-list .mv-row .av {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+
+.chat-dir-list .mv-row:hover {
+  background: var(--surface-2);
+}
+
+.chat-dir-list .chat-row-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chat-dir-list .chat-row-last {
+  font-size: 12.5px;
+  margin-top: 1px;
+}
+
+/* ---------- ห้องแชท: หัว + วันที่ + อวตารในเธรด ---------- */
+.chat-thread-page .chat-head {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  padding: 12px 14px;
+  margin-bottom: 0;
+}
+
+.chat-thread-page .chat-panel {
+  border-radius: 0 0 18px 18px;
+  border-top: 0;
+}
+
+.chat-thread-page .chat-head-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.chat-thread-page .chat-profile {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.chat-day {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 2px;
+}
+
+.chat-day span {
+  padding: 2px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.bubble-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 88%;
+}
+
+.bubble-line.mine {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.chat-av,
+.chat-av-ghost {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.bubble-line .bubble-row {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.bubble-line.mine .bubble-row {
+  align-items: flex-end;
+}
+
+/* ---------- ช่องพิมพ์แบบแคปซูล + ปุ่มส่งวงกลม ---------- */
+.chat-thread-page .chat-form {
+  gap: 8px;
+  padding: 5px 5px 5px 16px;
+}
+
+.chat-send {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.chat-send:hover {
+  filter: brightness(1.08);
+}
+
+.chat-send:active {
+  transform: scale(0.96);
+}
