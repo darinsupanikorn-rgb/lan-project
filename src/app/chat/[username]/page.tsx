@@ -54,13 +54,13 @@ export default async function ChatThreadPage({
   ]);
 
   return (
-    <main className="narrow">
+    <main className="narrow chat-thread-page">
       <div className="chat-head">
-        <Link href="/chat" className="chat-back">
+        <Link href="/chat" className="chat-back" aria-label="กลับไปหน้าแชท">
           ‹
         </Link>
         <Avatar user={other} />
-        <div>
+        <div className="chat-head-meta">
           <div className="chat-head-name">{other.name}</div>
           <div className="chat-head-handle">@{other.username}</div>
         </div>
@@ -75,6 +75,37 @@ export default async function ChatThreadPage({
           ระบบจะระงับการใช้งานบัญชีนั้น
         </div>
       )}
+
+      <section className="chat-panel">
+        {blockedAny ? (
+          <div className="chat-blocked">
+            {iBlocked
+              ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
+              : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
+          </div>
+        ) : !mutual ? (
+          <div className="chat-blocked">
+            แชทจะเปิดได้เมื่อติดตามกันทั้งสองฝ่าย
+            <div className="chat-mutual-action">
+              <FollowButton username={other.username} following={iFollow} />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="chat-thread">
+              {messages.length === 0 && <p className="empty chat-empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
+
+              {messages.map((m) => (
+                <div className={`bubble-row ${m.mine ? "mine" : ""}`} key={m.id}>
+                  <div className="chat-bubble">{m.body}</div>
+                  <div className="bubble-time">{timeAgo(m.at)}</div>
+                </div>
+              ))}
+            </div>
+            <MessageForm to={other.username} />
+          </>
+        )}
+      </section>
 
       <details className="chat-mod">
         <summary>⚙ บล็อก / รายงาน</summary>
@@ -101,36 +132,6 @@ export default async function ChatThreadPage({
           </form>
         </div>
       </details>
-
-      {blockedAny ? (
-        <div className="chat-blocked">
-          {iBlocked
-            ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
-            : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
-        </div>
-      ) : !mutual ? (
-        <div className="chat-blocked">
-          แชทจะเปิดได้เมื่อติดตามกันทั้งสองฝ่าย
-          <div className="chat-mutual-action">
-            <FollowButton username={other.username} following={iFollow} />
-          </div>
-        </div>
-      ) : (
-        <MessageForm to={other.username} />
-      )}
-
-      {mutual && (
-        <div className="chat-thread" style={{ marginTop: 14 }}>
-          {messages.length === 0 && <p className="empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
-
-          {messages.map((m) => (
-            <div className={`bubble-row ${m.mine ? "mine" : ""}`} key={m.id}>
-              <div className="chat-bubble">{m.body}</div>
-              <div className="bubble-time">{timeAgo(m.at)}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </main>
   );
 }
