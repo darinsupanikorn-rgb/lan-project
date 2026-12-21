@@ -84,11 +84,17 @@ async function tokenHash() {
 const active = `FROM users u JOIN sila_private.sessions s ON s.user_id = u.id
   WHERE s.token_hash = ? AND s.expires_at > clock_timestamp() AND coalesce(u.banned, 0) = 0 AND coalesce(u.password_hash, '') <> ''`;
 
-export const getCurrentUser = cache(async () => {
+/** แค่ id ผู้ใช้จาก session (1 คิวรีเบา ๆ) — ใช้ใน action ที่ไม่ต้องโหลด UserView เต็ม */
+export const getCurrentUserLite = cache(async (): Promise<{ id: string } | null> => {
   const hash = await tokenHash();
   if (!hash) return null;
   const row = await db.prepare(`SELECT u.id ${active}`).get<{id: string}>(hash);
-  return row ? getUserById(row.id, true) : null;
+  return row ?? null;
+});
+
+export const getCurrentUser = cache(async () => {
+  const lite = await getCurrentUserLite();
+  return lite ? getUserById(lite.id, true) : null;
 });
 
 export async function proveCurrentPassword(tx: typeof db, id: string, password: string) {

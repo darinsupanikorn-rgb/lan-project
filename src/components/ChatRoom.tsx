@@ -1,9 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { sendMessageAction } from "@/app/actions";
-import { timeAgo } from "@/lib/format";
 
 export type ChatMessage = { id: string; body: string; at: string; mine: boolean };
 type OtherAvatar = { initial: string; avatar: [string, string]; avatarUrl: string };
@@ -26,7 +25,21 @@ function dayLabel(iso: string) {
   });
 }
 
-/** ห้องแชทแบบ optimistic: ข้อความขึ้นทันทีตอนกดส่ง แล้วค่อยบันทึกเบื้องหลัง (ไม่ต้องรอ server) */
+function timeHM(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`;
+}
+
+const sameList = (a: ChatMessage[], b: ChatMessage[]) =>
+  a.length === b.length && a.every((m, i) => m.id === b[i]?.id && m.body === b[i]?.body);
+
+/**
+ * ห้องแชทแบบ optimistic + poll เบา ๆ:
+ * - กดส่ง → ข้อความขึ้นทันที (ไม่รอ server) แล้วบันทึกเบื้องหลัง
+ * - หลังบันทึกสำเร็จ ดึงรายการจริงจาก /api/chat/messages มาแทน (ได้ id จริง + สถานะส่งแล้ว)
+ * - ดึงข้อความใหม่ทุก 4 วิ ขณะเปิดหน้าอยู่ (เห็นข้อความที่อีกฝ่ายส่งมาโดยไม่ต้องรีโหลด)
+ */
 export default function ChatRoom({
   to,
   initial,
@@ -36,15 +49,50 @@ export default function ChatRoom({
   initial: ChatMessage[];
   other: OtherAvatar;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(initial);
+  const [serverMsgs, setServerMsgs] = useState<ChatMessage[]>(initial);
+  const [pending, setPending] = useState<ChatMessage[]>([]);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inFlight = useRef(false);
+
+  const messages = useMemo(() => [...serverMsgs, ...pending], [serverMsgs, pending]);
+
+  const load = useCallback(async (): Promise<ChatMessage[] | null> => {
+    try {
+      const res = await fetch(`/api/chat/messages?username=${encodeURIComponent(to)}`, { cache: "no-store" });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { messages?: ChatMessage[] };
+      return Array.isArray(data.messages) ? data.messages : null;
+    } catch {
+      return null;
+    }
+  }, [to]);
 
   // เลื่อนลงล่างสุดเมื่อมีข้อความใหม่
   useEffect(() => {
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
+
+  // poll ข้อความใหม่ทุก 4 วิ (เฉพาะตอนแท็บมองเห็น)
+  useEffect(() => {
+    const tick = async () => {
+      if (document.visibilityState !== "visible" || inFlight.current) return;
+      inFlight.current = true;
+      const list = await load();
+      inFlight.current = false;
+      if (list) setServerMsgs((prev) => (sameList(prev, list) ? prev : list));
+    };
+    const id = window.setInterval(() => void tick(), 4000);
+    const onVis = () => void tick();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+    };
+  }, [load]);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -59,13 +107,21 @@ export default function ChatRoom({
       at: new Date().toISOString(),
       mine: true,
     };
-    setMessages((m) => [...m, temp]);
+    setPending((p) => [...p, temp]);
 
     const fd = new FormData();
     fd.set("to", to);
     fd.set("body", body);
-    // ไม่ await: ปล่อยให้บันทึกเบื้องหลัง ข้อความแสดงไปแล้ว
-    void sendMessageAction(fd).catch(() => {});
+    // ไม่ await: ข้อความแสดงแล้ว บันทึกเบื้องหลังแล้วค่อยดึงรายการจริงมาแทน
+    void sendMessageAction(fd)
+      .then(async () => {
+        const list = await load();
+        if (list) setServerMsgs(list);
+        setPending((p) => p.filter((x) => x.id !== temp.id));
+      })
+      .catch(() => {
+        setPending((p) => p.filter((x) => x.id !== temp.id));
+      });
   }
 
   return (
@@ -91,9 +147,11 @@ export default function ChatRoom({
                   ) : (
                     <span className="chat-av-ghost" aria-hidden="true" />
                   ))}
-                <div className={`bubble-row ${m.mine ? "mine" : ""}`}>
+                <div className="bubble-wrap">
                   <div className="chat-bubble">{m.body}</div>
-                  <div className="bubble-time">{m.id.startsWith("tmp-") ? "กำลังส่ง…" : timeAgo(m.at)}</div>
+                  <span className="bubble-time">
+                    {m.id.startsWith("tmp-") ? "กำลังส่ง…" : timeHM(m.at)}
+                  </span>
                 </div>
               </div>
             </Fragment>
@@ -109,6 +167,7 @@ export default function ChatRoom({
           maxLength={1000}
           placeholder="ข้อความ"
           autoComplete="off"
+          enterKeyHint="send"
         />
         <button className="chat-send" type="submit" aria-label="ส่งข้อความ">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

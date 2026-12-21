@@ -62,9 +62,19 @@ export async function allowAttempt(
   policy: WindowPolicy,
 ): Promise<boolean> {
   const key = attemptHash(kind, id, ip);
-  if (await isOverLimit(key, kind, policy)) return false;
-  await recordAttempt(key, kind);
-  return true;
+  // เช็ก + บันทึกในคำสั่งเดียว (ลด round-trip จาก 2 → 1 ต่อการกระทำ)
+  const inserted = await db
+    .prepare(
+      `INSERT INTO login_attempts (key_hash, kind)
+       SELECT ?, ?
+       WHERE (
+         SELECT count(*) FROM login_attempts
+         WHERE key_hash = ? AND kind = ? AND ts > now() - make_interval(secs => ?)
+       ) < ?
+       RETURNING id`,
+    )
+    .get<{ id: number }>(key, kind, key, kind, policy.windowSec, policy.max);
+  return Boolean(inserted);
 }
 
 export async function clearAttempts(keyHash: string, kind: string): Promise<void> {
