@@ -174,15 +174,15 @@ export default function Topbar({
           </svg>
         </Link>
 
-        {user && pathname === "/" && (
+        {pathname === "/" && (
           <Link
-            href="/notifications"
+            href={user ? "/notifications" : "/login?next=/notifications"}
             className="btn tg home-notif-btn"
             title="การแจ้งเตือน"
             aria-label="การแจ้งเตือน"
           >
             <BellIcon />
-            {unreadNotif > 0 && <span className="dot-badge">{unreadNotif}</span>}
+            {user && unreadNotif > 0 && <span className="dot-badge">{unreadNotif}</span>}
           </Link>
         )}
 

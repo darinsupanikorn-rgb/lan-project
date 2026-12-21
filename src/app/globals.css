@@ -14763,3 +14763,17 @@ strong {
     display: grid;
   }
 }
+
+/* มือถือจอแคบ: ให้ปุ่มหัวเว็บไม่ถูกบีบ + ซ่อนข้อความโลโก้ (เหลือไอคอน) กันล้น */
+@media (max-width: 900px) {
+  .topbar-in .btn.tg {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 460px) {
+  .topbar .logo {
+    font-size: 0;
+    gap: 0;
+  }
+}
