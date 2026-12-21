@@ -42,10 +42,12 @@ const sameList = (a: ChatMessage[], b: ChatMessage[]) =>
  */
 export default function ChatRoom({
   to,
+  otherId,
   initial,
   other,
 }: {
   to: string;
+  otherId?: string;
   initial: ChatMessage[];
   other: OtherAvatar;
 }) {
@@ -54,19 +56,51 @@ export default function ChatRoom({
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
+  const lastAtRef = useRef<string>(initial[initial.length - 1]?.at ?? "");
+
+  useEffect(() => {
+    lastAtRef.current = serverMsgs[serverMsgs.length - 1]?.at ?? "";
+  }, [serverMsgs]);
 
   const messages = useMemo(() => [...serverMsgs, ...pending], [serverMsgs, pending]);
 
-  const load = useCallback(async (): Promise<ChatMessage[] | null> => {
-    try {
-      const res = await fetch(`/api/chat/messages?username=${encodeURIComponent(to)}`, { cache: "no-store" });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { messages?: ChatMessage[] };
-      return Array.isArray(data.messages) ? data.messages : null;
-    } catch {
-      return null;
-    }
-  }, [to]);
+  const load = useCallback(
+    async (incremental = true): Promise<{ messages: ChatMessage[]; incremental: boolean } | null> => {
+      try {
+        const qs = new URLSearchParams();
+        if (otherId) qs.set("otherId", otherId);
+        else qs.set("username", to);
+        if (incremental && lastAtRef.current) {
+          qs.set("after", lastAtRef.current);
+        }
+        const res = await fetch(`/api/chat/messages?${qs.toString()}`, { cache: "no-store" });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { messages?: ChatMessage[]; incremental?: boolean };
+        if (!Array.isArray(data.messages)) return null;
+        return { messages: data.messages, incremental: Boolean(data.incremental) };
+      } catch {
+        return null;
+      }
+    },
+    [to, otherId],
+  );
+
+  const applyLoaded = useCallback(
+    (payload: { messages: ChatMessage[]; incremental: boolean } | null) => {
+      if (!payload) return;
+      if (!payload.incremental) {
+        setServerMsgs((prev) => (sameList(prev, payload.messages) ? prev : payload.messages));
+        return;
+      }
+      if (payload.messages.length === 0) return;
+      setServerMsgs((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        const added = payload.messages.filter((m) => !seen.has(m.id));
+        return added.length ? [...prev, ...added] : prev;
+      });
+    },
+    [],
+  );
 
   // เลื่อนลงล่างสุดเมื่อมีข้อความใหม่
   useEffect(() => {
@@ -74,14 +108,14 @@ export default function ChatRoom({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
-  // poll ข้อความใหม่ทุก 4 วิ (เฉพาะตอนแท็บมองเห็น)
+  // poll เฉพาะข้อความใหม่ทุก 4 วิ (เฉพาะตอนแท็บมองเห็น)
   useEffect(() => {
     const tick = async () => {
       if (document.visibilityState !== "visible" || inFlight.current) return;
       inFlight.current = true;
-      const list = await load();
+      const payload = await load(true);
       inFlight.current = false;
-      if (list) setServerMsgs((prev) => (sameList(prev, list) ? prev : list));
+      applyLoaded(payload);
     };
     const id = window.setInterval(() => void tick(), 4000);
     const onVis = () => void tick();
@@ -92,7 +126,7 @@ export default function ChatRoom({
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", onVis);
     };
-  }, [load]);
+  }, [load, applyLoaded]);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -112,11 +146,11 @@ export default function ChatRoom({
     const fd = new FormData();
     fd.set("to", to);
     fd.set("body", body);
-    // ไม่ await: ข้อความแสดงแล้ว บันทึกเบื้องหลังแล้วค่อยดึงรายการจริงมาแทน
+    // ไม่ await: ข้อความแสดงแล้ว บันทึกเบื้องหลังแล้วดึงเฉพาะข้อความใหม่มาเติมทันที
     void sendMessageAction(fd)
       .then(async () => {
-        const list = await load();
-        if (list) setServerMsgs(list);
+        const payload = await load(true);
+        applyLoaded(payload);
         setPending((p) => p.filter((x) => x.id !== temp.id));
       })
       .catch(() => {

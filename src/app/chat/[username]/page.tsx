@@ -5,7 +5,7 @@ import FollowButton from "@/components/FollowButton";
 import ChatRoom from "@/components/ChatRoom";
 import { toggleBlockAction, reportUserAction } from "@/app/actions";
 import { didIBlock, getUserByUsername, isBlocked, isFollowing, messagesWith } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export default async function ChatThreadPage({
 }) {
   const { username } = await params;
   const { reported } = await searchParams;
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me) redirect(`/login?next=/chat/${username}`);
   if (me.username === username) redirect("/chat");
 
@@ -125,6 +125,7 @@ export default async function ChatThreadPage({
           <ChatRoom
             key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
             to={other.username}
+            otherId={other.id}
             initial={messages}
             other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
           />

@@ -5,10 +5,21 @@
  *   พร้อม In-memory LRU Cache ต่อ Instance เพื่อไม่ให้ประมวลผลซ้ำในขณะที่ Serverless ยังอุ่นอยู่
  */
 
-const SERVE_OPTIMIZE_THRESHOLD = 160 * 1024; // 160 KB
+const SERVE_OPTIMIZE_THRESHOLD = 120 * 1024; // 120 KB
 const UPLOAD_OPTIMIZE_THRESHOLD = 150 * 1024; // 150 KB
 const SERVE_MAX_DIM = 1280;
 const UPLOAD_MAX_DIM = 1600;
+const ALLOWED_BUCKETS = [96, 480, 960, 1280] as const;
+
+export function normalizeServeWidth(raw: string | null): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  for (const b of ALLOWED_BUCKETS) {
+    if (n <= b) return b;
+  }
+  return SERVE_MAX_DIM;
+}
 
 type CachedMedia = { data: Uint8Array<ArrayBuffer>; contentType: string; bytes: number };
 
@@ -76,23 +87,26 @@ function toArrayBufferBytes(buf: Uint8Array | Buffer): Uint8Array<ArrayBuffer> {
 
 /**
  * ย่อและแปลงรูปตอนเสิร์ฟจาก /api/media:
- * - ข้ามไฟล์วิดีโอ (.mp4/.webm), ไฟล์ .gif (รักษาอนิเมชัน) และไฟล์ที่เล็กอยู่แล้ว (<= 160 KB)
- * - ถ้าเบราว์เซอร์รองรับ image/webp จะแปลงเป็น WebP คุณภาพ 80 ขนาดไม่เกิน 1280px (ลดไฟล์ 3.17 MB เหลือ ~70 KB)
+ * - ข้ามไฟล์วิดีโอ (.mp4/.webm) และไฟล์ .gif (รักษาอนิเมชัน)
+ * - รองรับขนาดเป้าหมายตามจุดแสดงผลจริง (?w=96 สำหรับ Avatar, ?w=480 สำหรับการ์ด, ?w=1280 สำหรับภาพปกใหญ่)
+ * - แปลงเป็น WebP แบบคงที่เพื่อให้ Vercel Edge CDN แคชชุดเดียวร่วมกันทุกเบราว์เซอร์ (ไม่ต้องแตกแคชตาม Vary: Accept)
  */
 export async function optimizeMediaForServe(
   cacheName: string,
   raw: Uint8Array | Buffer,
   mime: string,
-  acceptHeader: string | null,
+  targetWidth: number | null = null,
 ): Promise<{ data: Uint8Array<ArrayBuffer>; contentType: string }> {
   const isResizableImage =
     mime === "image/jpeg" || mime === "image/png" || mime === "image/webp";
-  if (!isResizableImage || raw.byteLength <= SERVE_OPTIMIZE_THRESHOLD) {
+  const maxDim = targetWidth ?? SERVE_MAX_DIM;
+  const minThreshold = targetWidth && targetWidth <= 480 ? 12 * 1024 : SERVE_OPTIMIZE_THRESHOLD;
+
+  if (!isResizableImage || raw.byteLength <= minThreshold) {
     return { data: toArrayBufferBytes(raw), contentType: mime };
   }
 
-  const wantsWebp = Boolean(acceptHeader && acceptHeader.includes("image/webp"));
-  const cacheKey = `${cacheName}:${wantsWebp ? "webp" : "orig"}`;
+  const cacheKey = `${cacheName}:w${maxDim}:webp`;
   const hit = getCached(cacheKey);
   if (hit) return { data: hit.data, contentType: hit.contentType };
 
@@ -102,26 +116,18 @@ export async function optimizeMediaForServe(
   }
 
   try {
-    let pipeline = sharp(raw, { failOn: "none" }).rotate().resize({
-      width: SERVE_MAX_DIM,
-      height: SERVE_MAX_DIM,
-      fit: "inside",
-      withoutEnlargement: true,
-    });
+    const quality = maxDim <= 96 ? 78 : maxDim <= 480 ? 78 : 80;
+    const outBuf = await sharp(raw, { failOn: "none" })
+      .rotate()
+      .resize({
+        width: maxDim,
+        height: maxDim,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality, effort: 3 })
+      .toBuffer();
 
-    let outType = mime;
-    if (wantsWebp) {
-      pipeline = pipeline.webp({ quality: 80, effort: 3 });
-      outType = "image/webp";
-    } else if (mime === "image/jpeg") {
-      pipeline = pipeline.jpeg({ quality: 80, mozjpeg: true });
-    } else if (mime === "image/png") {
-      pipeline = pipeline.png({ compressionLevel: 8 });
-    } else {
-      pipeline = pipeline.webp({ quality: 80, effort: 3 });
-    }
-
-    const outBuf = await pipeline.toBuffer();
     if (outBuf.byteLength >= raw.byteLength) {
       const orig = toArrayBufferBytes(raw);
       setCached(cacheKey, { data: orig, contentType: mime, bytes: orig.byteLength });
@@ -129,8 +135,8 @@ export async function optimizeMediaForServe(
     }
 
     const optimized = toArrayBufferBytes(outBuf);
-    setCached(cacheKey, { data: optimized, contentType: outType, bytes: optimized.byteLength });
-    return { data: optimized, contentType: outType };
+    setCached(cacheKey, { data: optimized, contentType: "image/webp", bytes: optimized.byteLength });
+    return { data: optimized, contentType: "image/webp" };
   } catch {
     return { data: toArrayBufferBytes(raw), contentType: mime };
   }

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { sizedMediaUrl } from "@/lib/media";
 import type { UserView } from "@/lib/queries";
 
 type AvatarUser = Pick<UserView, "initial" | "avatar" | "avatarUrl">;
@@ -25,7 +26,13 @@ export default function Avatar({
     <span className={className} style={vars}>
       {user.avatarUrl ? (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img className="av-img" src={user.avatarUrl} alt="" />
+        <img
+          className="av-img"
+          src={sizedMediaUrl(user.avatarUrl, 96)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         user.initial
       )}

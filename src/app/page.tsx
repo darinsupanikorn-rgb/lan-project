@@ -9,12 +9,12 @@ import ProjectCard from "@/components/ProjectCard";
 import TourGuide, { type TourStep } from "@/components/TourGuide";
 import { getHomeFeed } from "@/lib/queries";
 import { categoriesFor } from "@/lib/interests";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 const CLASSES = ["cs1", "cs2", "cs3", "cs4", "cs5", "cs6", "cs7", "cs8"];
 
 export default async function HomePage() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
 
   // ยังไม่เคยตอบแบบสอบถามตอนเข้าแอป → พาไปก่อน
   if (user && !user.onboarded) redirect("/welcome");

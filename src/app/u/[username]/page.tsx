@@ -16,7 +16,8 @@ import {
 } from "@/lib/queries";
 import { createProfilePostAction, deleteProfilePostAction } from "@/app/actions";
 import { timeAgo } from "@/lib/format";
-import { getCurrentUser } from "@/lib/session";
+import { sizedMediaUrl } from "@/lib/media";
+import { getSessionUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export default async function ProfilePage({
   const { tab, error } = await searchParams;
   const activeTab =
     tab === "forks" ? "forks" : tab === "credit" ? "credit" : tab === "about" ? "about" : "projects";
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const dev = await getUserByUsername(username, me?.id);
   if (!dev) {
     notFound();
@@ -108,14 +109,16 @@ export default async function ProfilePage({
     );
   }
 
-  // ยิงทุกคิวรีของโปรไฟล์พร้อมกัน (และข้ามทั้งหมดถ้าโปรไฟล์ถูกซ่อนด้านบน)
+  // ดึงเฉพาะข้อมูลของแท็บที่เปิดอยู่จริง (ไม่ต้องดึงรายการรีโปรเจคเต็มชุดทุกครั้งที่เปิดหน้าโปรไฟล์)
   const [own, forked, myRating, creditCount, posts] = await Promise.all([
-    listProjectsByAuthor(dev.id, me?.id ?? null),
-    listForkedProjects(dev.id, me?.id ?? null),
-    !isMine && me ? myRatingFor(me.id, dev.id) : Promise.resolve(0),
+    activeTab === "projects" ? listProjectsByAuthor(dev.id, me?.id ?? null) : Promise.resolve([]),
+    activeTab === "forks" ? listForkedProjects(dev.id, me?.id ?? null) : Promise.resolve([]),
+    activeTab === "credit" && !isMine && me ? myRatingFor(me.id, dev.id) : Promise.resolve(0),
     profilePostCount(dev.id),
     activeTab === "credit" ? listProfilePosts(dev.id) : Promise.resolve([]),
   ]);
+  const ownCount = activeTab === "projects" ? own.length : dev.projects;
+  const forkedCount = activeTab === "forks" ? forked.length : dev.forks;
 
   return (
     <main className="profile profile-clean">
@@ -123,7 +126,7 @@ export default async function ProfilePage({
         {dev.coverUrl && (
           <div className="profile-cover-media">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={dev.coverUrl} alt={`หน้าปกของ ${dev.name}`} />
+            <img src={sizedMediaUrl(dev.coverUrl, 1280)} alt={`หน้าปกของ ${dev.name}`} decoding="async" />
             {isMine && <Link className="cover-edit" href="/settings">แก้ไขหน้าปก</Link>}
           </div>
         )}
@@ -177,7 +180,7 @@ export default async function ProfilePage({
           scroll={false}
         >
           <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-          ผลงาน<span className="n">{own.length}</span>
+          ผลงาน<span className="n">{ownCount}</span>
         </Link>
         <Link
           href={`/u/${dev.username}?tab=forks`}
@@ -186,7 +189,7 @@ export default async function ProfilePage({
           scroll={false}
         >
           <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3" /></svg>
-          รีโปรเจค<span className="n">{forked.length}</span>
+          รีโปรเจค<span className="n">{forkedCount}</span>
         </Link>
         <Link
           href={`/u/${dev.username}?tab=credit`}
@@ -407,7 +410,13 @@ export default async function ProfilePage({
                   {p.body && <p>{p.body}</p>}
                   {p.imageUrl && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img className="credit-img" src={p.imageUrl} alt="รูปในโพสต์" />
+                    <img
+                      className="credit-img"
+                      src={sizedMediaUrl(p.imageUrl, 960)}
+                      alt="รูปในโพสต์"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   )}
                 </article>
               ))}

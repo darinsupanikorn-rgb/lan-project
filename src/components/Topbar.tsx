@@ -23,12 +23,14 @@ function readTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+type TopbarUser = Pick<UserView, "username" | "name" | "initial" | "avatar" | "avatarUrl">;
+
 export default function Topbar({
   user,
   unread,
   unreadNotif = 0,
 }: {
-  user: UserView | null;
+  user: TopbarUser | null;
   unread: number;
   unreadNotif?: number;
 }) {

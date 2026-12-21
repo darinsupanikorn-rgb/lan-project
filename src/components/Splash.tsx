@@ -25,8 +25,8 @@ export default function Splash() {
     } catch {
       /* ignore */
     }
-    const t1 = window.setTimeout(() => setDone(true), 1800);
-    const t2 = window.setTimeout(() => setGone(true), 2330);
+    const t1 = window.setTimeout(() => setDone(true), 700);
+    const t2 = window.setTimeout(() => setGone(true), 1150);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -36,7 +36,15 @@ export default function Splash() {
   if (gone) return null;
 
   return (
-    <div className={`splash ${done ? "done" : ""}`} aria-hidden="true">
+    <div
+      className={`splash ${done ? "done" : ""}`}
+      style={done ? { pointerEvents: "none" } : undefined}
+      onClick={() => {
+        setDone(true);
+        window.setTimeout(() => setGone(true), 350);
+      }}
+      aria-hidden="true"
+    >
       <div className="splash-in">
         <svg className="splash-art" viewBox="0 0 230 180" fill="none">
           {/* เส้นทางจรวด — บินเฉียงจากล่างซ้ายขึ้นขวา */}
@@ -72,7 +80,7 @@ export default function Splash() {
 
         <div className="splash-brand">Lan Project</div>
         <div className="splash-sub">space ของ นักพัฒนา และคนทั่วไป</div>
-        <div className="splash-bar"><span /></div>
+        <div className="splash-bar"><span style={{ animationDuration: "0.65s" }} /></div>
       </div>
     </div>
   );

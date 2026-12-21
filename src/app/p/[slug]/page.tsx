@@ -16,10 +16,10 @@ import LikeButton from "@/components/LikeButton";
 import { timeAgo } from "@/lib/format";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { effectiveStatusBadge } from "@/lib/links";
-import { parseVideo } from "@/lib/media";
+import { parseVideo, sizedMediaUrl } from "@/lib/media";
 import { getProject, isFollowing, listComments } from "@/lib/queries";
 import { isPlayable } from "@/lib/playables";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 import { statusMeta } from "@/lib/status";
 
@@ -31,7 +31,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = await getProject(slug, (await getCurrentUser())?.id);
+  const project = await getProject(slug, (await getSessionUser())?.id);
   if (!project) return { title: `ไม่พบโปรเจค — ${SITE_NAME}`, robots: { index: false } };
 
   const isPublicIndexable =
@@ -76,7 +76,7 @@ export default async function ProjectPage({
 }) {
   const { slug } = await params;
   const { error } = await searchParams;
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const project = await getProject(slug, user?.id);
   if (!project) {
     notFound();
@@ -120,7 +120,13 @@ export default async function ProjectPage({
               <span className={`badge ${badge.className}`}>{badge.label}</span>
               {project.coverUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <img className="cover-img" src={project.coverUrl} alt={project.title} />
+                <img
+                  className="cover-img"
+                  src={sizedMediaUrl(project.coverUrl, 1280)}
+                  alt={project.title}
+                  fetchPriority="high"
+                  decoding="async"
+                />
               ) : (
                 <CoverArt seed={project.slug} />
               )}

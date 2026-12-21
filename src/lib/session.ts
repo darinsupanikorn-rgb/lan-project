@@ -84,16 +84,94 @@ async function tokenHash() {
 const active = `FROM users u JOIN sila_private.sessions s ON s.user_id = u.id
   WHERE s.token_hash = ? AND s.expires_at > clock_timestamp() AND coalesce(u.banned, 0) = 0 AND coalesce(u.password_hash, '') <> ''`;
 
-/** แค่ id ผู้ใช้จาก session (1 คิวรีเบา ๆ) — ใช้ใน action ที่ไม่ต้องโหลด UserView เต็ม */
-export const getCurrentUserLite = cache(async (): Promise<{ id: string } | null> => {
+export type SessionUser = {
+  id: string;
+  username: string;
+  name: string;
+  initial: string;
+  avatar: [string, string];
+  avatarUrl: string;
+  role: string;
+  email: string;
+  lang: string;
+  themePref: "light" | "dark" | "system";
+  onboarded: boolean;
+  interests: string[];
+  banned: boolean;
+};
+
+function parseStringArray(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * โหลดข้อมูลผู้ใช้สำหรับ Layout, Navigation, หน้าฟีด และ Server Actions ด้วย 1 PK-JOIN Query เบา ๆ
+ * (ไม่มี Correlated Subqueries 12 ตัว และไม่ดึงตารางอันดับนักพัฒนาทั้งระบบทุกคลิก)
+ */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const hash = await tokenHash();
   if (!hash) return null;
-  const row = await db.prepare(`SELECT u.id ${active}`).get<{id: string}>(hash);
-  return row ?? null;
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.username, u.name, u.initial, u.avatar_a, u.avatar_b, u.avatar_url,
+              u.role, u.email, u.lang, u.theme, u.banned,
+              ob.done AS onboarded, ob.interests
+       FROM sila_private.sessions s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN onboarding ob ON ob.user_id = u.id
+       WHERE s.token_hash = ?
+         AND s.expires_at > clock_timestamp()
+         AND coalesce(u.banned, 0) = 0
+         AND coalesce(u.password_hash, '') <> ''`,
+    )
+    .get<{
+      id: string;
+      username: string;
+      name: string;
+      initial: string;
+      avatar_a: string | null;
+      avatar_b: string | null;
+      avatar_url: string | null;
+      role: string | null;
+      email: string | null;
+      lang: string | null;
+      theme: string | null;
+      banned: number | null;
+      onboarded: number | null;
+      interests: string | null;
+    }>(hash);
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    name: row.name,
+    initial: row.initial,
+    avatar: [row.avatar_a ?? "#1a6ef5", row.avatar_b ?? "#0f9d58"],
+    avatarUrl: row.avatar_url ?? "",
+    role: row.role ?? "both",
+    email: row.email ?? "",
+    lang: row.lang ?? "th",
+    themePref:
+      row.theme === "dark" || row.theme === "light" ? row.theme : "system",
+    onboarded: row.onboarded === 1,
+    interests: parseStringArray(row.interests),
+    banned: row.banned === 1,
+  };
+});
+
+/** แค่ข้อมูล session เบา ๆ (แชร์ผลลัพธ์เดียวกับ getSessionUser ภายใน Request เดียวกัน) */
+export const getCurrentUserLite = cache(async (): Promise<SessionUser | null> => {
+  return getSessionUser();
 });
 
 export const getCurrentUser = cache(async () => {
-  const lite = await getCurrentUserLite();
+  const lite = await getSessionUser();
   return lite ? getUserById(lite.id, true) : null;
 });
 

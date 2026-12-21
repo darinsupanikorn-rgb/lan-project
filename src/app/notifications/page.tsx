@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { notificationsFor } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 import { timeAgo } from "@/lib/format";
 import Avatar from "@/components/Avatar";
 import MarkNotifSeen from "@/components/MarkNotifSeen";
@@ -9,7 +9,7 @@ import MarkNotifSeen from "@/components/MarkNotifSeen";
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me) redirect("/login?next=/notifications");
 
   const items = await notificationsFor(me.id);

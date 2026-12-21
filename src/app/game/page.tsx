@@ -3,7 +3,7 @@ import Avatar from "@/components/Avatar";
 import { submitGameResultAction } from "@/app/actions";
 import { currentGame, issueGameSession } from "@/lib/queries";
 import { SITE_NAME } from "@/lib/site";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function GamePage({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const game = await currentGame(me?.id ?? null);
   const { saved, error } = await searchParams;
 

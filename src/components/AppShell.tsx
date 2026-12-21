@@ -96,6 +96,8 @@ function readCollapsed(): boolean {
   }
 }
 
+type ShellUser = Pick<UserView, "username" | "name" | "initial" | "avatar" | "avatarUrl">;
+
 export default function AppShell({
   children,
   user,
@@ -104,7 +106,7 @@ export default function AppShell({
   isAdmin = false,
 }: {
   children: React.ReactNode;
-  user: UserView | null;
+  user: ShellUser | null;
   unreadChat: number;
   unreadNotif: number;
   isAdmin?: boolean;

@@ -28,3 +28,19 @@ export function parseVideo(url: string): VideoEmbed {
 
   return { kind: "link", src: safe };
 }
+
+/**
+ * แนบขนาดเป้าหมาย (?w=96|480|960|1280) ให้ไฟล์รูปที่อัปโหลดในระบบ (/uploads/*)
+ * เพื่อให้ /api/media ย่อเป็น WebP ขนาดพอดีกับจุดแสดงผลจริง (ข้ามไฟล์ static ของระบบและ URL ภายนอก)
+ */
+export function sizedMediaUrl(url: string, width: 96 | 480 | 960 | 1280): string {
+  if (!url) return "";
+  if (
+    /^\/uploads\/(?!category-[a-z0-9-]+\.webp$|meta-(?:creative|edu|game|health|money|music|tools|travel)\.webp$)[a-z0-9-]+\.(png|jpe?g|webp)$/i.test(
+      url,
+    )
+  ) {
+    return `${url}?w=${width}`;
+  }
+  return url;
+}

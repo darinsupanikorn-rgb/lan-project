@@ -1,0 +1,18 @@
+/* ============================================================
+   Rendering & Scroll Smoothness Optimizations (Zero Visual Change)
+   ============================================================ */
+
+/* ข้ามการคำนวณ Layout/Paint ของการ์ดที่ยังเลื่อนไปไม่ถึง (ช่วยหน้า /apps 200 การ์ด และ /search ลื่นขึ้นมาก) */
+.grid > .project-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+/* มือถือ: ลด GPU Compositing Overdraw จาก backdrop-filter บนป้ายซ้ำ ๆ หลายสิบใบขณะเลื่อนนิ้ว */
+@media (max-width: 767px) {
+  .project-card .badge,
+  .project-card .verif-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

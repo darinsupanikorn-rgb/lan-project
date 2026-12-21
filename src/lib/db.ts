@@ -28,9 +28,11 @@ const pool =
     // (ต่างจาก session-mode :5432 ที่โควตา client รวมมีแค่ pool_size เดียว)
     max: 5,
     idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 8_000,
+    keepAlive: true,
   });
 
-if (process.env.NODE_ENV !== "production") globalThis.__silaPool = pool;
+globalThis.__silaPool = pool;
 
 type Row = Record<string, unknown>;
 

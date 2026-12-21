@@ -3,15 +3,16 @@ import { Mitr, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
+import "./perf.css";
 import AppShell from "@/components/AppShell";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
 import PwaRegister from "@/components/PwaRegister";
 import ScrollReveal from "@/components/ScrollReveal";
 import Splash from "@/components/Splash";
 import Topbar from "@/components/Topbar";
-import { getCurrentUser } from "@/lib/session";
-import { isAdminSessionUser } from "@/lib/admin";
-import { unreadMessages, unreadNotifications } from "@/lib/queries";
+import { getSessionUser } from "@/lib/session";
+import { isAdminUser } from "@/lib/admin";
+import { getCachedUnreadBadges } from "@/lib/queries";
 import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /* Mitr — ใช้ทั้งหัวข้อและตัวเนื้อหา (ฟอนต์เดียวทั้งเว็บ) */
@@ -78,14 +79,10 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getCurrentUser();
-  const [unreadChat, unreadNotif, isAdmin] = user
-    ? await Promise.all([
-        unreadMessages(user.id),
-        unreadNotifications(user.id),
-        isAdminSessionUser(user),
-      ])
-    : [0, 0, false];
+  const user = await getSessionUser();
+  const [{ chat: unreadChat, notif: unreadNotif }, isAdmin] = user
+    ? [await getCachedUnreadBadges(user.id), isAdminUser(user)]
+    : [{ chat: 0, notif: 0 }, false];
 
   return (
     <html

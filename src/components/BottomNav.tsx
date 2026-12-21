@@ -50,7 +50,7 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-export default function BottomNav({ user }: { user: UserView | null }) {
+export default function BottomNav({ user }: { user: Pick<UserView, "username"> | null }) {
   const pathname = usePathname();
   const profileHref = user ? `/u/${user.username}` : "/login";
 

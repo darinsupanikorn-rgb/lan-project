@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ProjectView } from "@/lib/queries";
+import { sizedMediaUrl } from "@/lib/media";
 import Avatar from "@/components/Avatar";
 
 const AUTOPLAY_MS = 4500;
@@ -50,7 +51,14 @@ export default function HeroCarousel({ items }: { items: ProjectView[] }) {
       <div className={`hero${project.coverUrl ? " hero-with-cover" : ""}`}>
         {project.coverUrl && (
           /* eslint-disable-next-line @next/next/no-img-element */
-          <img className="hero-cover-img" src={project.coverUrl} alt="" aria-hidden="true" />
+          <img
+            className="hero-cover-img"
+            src={sizedMediaUrl(project.coverUrl, 1280)}
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            decoding="async"
+          />
         )}
         <div className="hero-in featured-copy" aria-live="polite" aria-atomic="true">
           <div className="hero-text">

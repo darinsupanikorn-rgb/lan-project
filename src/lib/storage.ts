@@ -67,6 +67,28 @@ export async function downloadObject(name: string): Promise<Uint8Array<ArrayBuff
 }
 
 /**
+ * สตรีมไฟล์จาก Storage แบบส่งต่อ Range header (สำหรับวิดีโอ .mp4/.webm ไม่ต้องดูดไฟล์ 12 MB ทั้งก้อนเข้า RAM)
+ */
+export async function streamStorageObject(
+  name: string,
+  rangeHeader: string | null,
+): Promise<Response | null> {
+  if (!storageConfigured()) return null;
+  try {
+    const reqHeaders: Record<string, string> = { ...headers() };
+    if (rangeHeader) reqHeaders.Range = rangeHeader;
+    const res = await fetch(
+      `${storageBaseUrl()}/storage/v1/object/${BUCKET}/${encodeURIComponent(name)}`,
+      { headers: reqHeaders },
+    );
+    if (!res.ok && res.status !== 206) return null;
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * สร้าง signed upload URL ให้เบราว์เซอร์อัปไฟล์ตรงขึ้น Storage ได้เอง
  * (ไฟล์ใหญ่ไม่ต้องผ่าน Vercel Function ซึ่งรับ request ได้ไม่เกิน 4.5 MB)
  * คืน URL เต็มสำหรับ PUT — null ถ้าไม่ได้ตั้งค่า storage หรือสร้างไม่สำเร็จ

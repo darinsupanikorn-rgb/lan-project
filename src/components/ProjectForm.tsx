@@ -24,18 +24,62 @@ const ERRORS: Record<string, string> = {
   slow: "ขออัปโหลดถี่เกินไป — รอสักครู่แล้วลองใหม่",
 };
 
+const CLIENT_COMPRESS_MAX_DIM = 1600;
+const CLIENT_COMPRESS_THRESHOLD = 160 * 1024; // 160 KB
+
+/**
+ * ย่อและบีบอัดรูปบนเบราว์เซอร์เป็น WebP ก่อนอัปโหลดตรงขึ้น Storage
+ * ลดไฟล์ภาพ 3–4 MB เหลือ ~80–150 KB อัปโหลดไวขึ้นมากและไม่ทิ้งไฟล์ดิบขนาดใหญ่ค้างใน Storage
+ */
+async function compressImageBeforeUpload(file: File): Promise<File> {
+  if (
+    file.type === "image/gif" ||
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size <= CLIENT_COMPRESS_THRESHOLD ||
+    typeof window === "undefined" ||
+    typeof createImageBitmap !== "function"
+  ) {
+    return file;
+  }
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, CLIENT_COMPRESS_MAX_DIM / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bmp.close();
+      return file;
+    }
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.84),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "cover";
+    return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 /**
  * อัปไฟล์ตรงจากเบราว์เซอร์ขึ้น Storage (ไม่ผ่าน Vercel Function ที่จำกัด 4.5 MB)
  * คืนชื่อไฟล์ที่เซิร์ฟเวอร์ออกให้ · "fallback" = ไม่มี Storage ให้ส่งไฟล์ไปกับฟอร์มแบบเดิม · หรือรหัส error
  */
 async function uploadDirect(file: File, kind: "image" | "video"): Promise<{ name?: string; fallback?: boolean; error?: string }> {
-  const ticket = await createMediaUploadAction(kind, file.type, file.size);
+  const prepared = kind === "image" ? await compressImageBeforeUpload(file) : file;
+  const ticket = await createMediaUploadAction(kind, prepared.type, prepared.size);
   if (!ticket.ok) return ticket.error === "unconfigured" ? { fallback: true } : { error: ticket.error };
   try {
     const res = await fetch(ticket.uploadUrl, {
       method: "PUT",
-      headers: { "Content-Type": file.type, "x-upsert": "false" },
-      body: file,
+      headers: { "Content-Type": prepared.type, "x-upsert": "false" },
+      body: prepared,
     });
     if (!res.ok) return { error: "upload" };
     return { name: ticket.name };

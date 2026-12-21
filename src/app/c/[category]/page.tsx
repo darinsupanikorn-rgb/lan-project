@@ -2,7 +2,7 @@ import Link from "next/link";
 import ProjectCard from "@/components/ProjectCard";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { listProjectsByCategory } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,7 @@ export default async function CategoryPage({
 }) {
   const { category } = await params;
   const name = decodeURIComponent(category);
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const projects = await listProjectsByCategory(name, me?.id ?? null);
 
   return (

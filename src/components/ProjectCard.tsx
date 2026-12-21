@@ -3,6 +3,7 @@ import Avatar from "@/components/Avatar";
 import CoverArt from "@/components/CoverArt";
 import { formatCount } from "@/lib/format";
 import { effectiveStatusBadge } from "@/lib/links";
+import { sizedMediaUrl } from "@/lib/media";
 import type { ProjectView } from "@/lib/queries";
 import { HeartIcon } from "@/components/icons";
 
@@ -27,7 +28,13 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
           {project.verifiedAt && <span className="verif-badge">✓ ตรวจแล้ว</span>}
           {project.coverUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img className="cover-img" src={project.coverUrl} alt={project.title} loading="lazy" />
+            <img
+              className="cover-img"
+              src={sizedMediaUrl(project.coverUrl, 480)}
+              alt={project.title}
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <CoverArt seed={project.slug} />
           )}

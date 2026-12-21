@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +39,11 @@ const STATUS: Record<string, string> = {
 const nf = new Intl.NumberFormat("th-TH");
 
 export default async function DashboardPage() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login?next=/dashboard");
 
-  const [projects, recentComments] = await Promise.all([
+  const [followerRow, projects, recentComments] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS n FROM follows WHERE following_id = ?").get<{ n: number }>(user.id),
     db
       .prepare(
         `SELECT p.id, p.slug, p.title, p.views, coalesce(p.plays, 0) AS plays,
@@ -83,7 +84,7 @@ export default async function DashboardPage() {
     { label: "ถูกใจรวม", value: total.likes },
     { label: "คอมเมนต์", value: total.comments },
     { label: "เล่น/ใช้งาน", value: total.plays },
-    { label: "ผู้ติดตาม", value: user.followers },
+    { label: "ผู้ติดตาม", value: followerRow?.n ?? 0 },
   ];
   const statValue = (label: string) => stats.find((s) => s.label === label)?.value ?? 0;
 

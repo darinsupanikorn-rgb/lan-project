@@ -5,13 +5,13 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
-import { ensureCurrentGame, getProjectById } from "@/lib/queries";
+import { canViewProjectFast, ensureCurrentGame } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
-import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
+import { clearSession, getCurrentUser, getCurrentUserLite, getSessionUser, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
   AI_ASK_IP,
   COMMENT_IP,
@@ -342,12 +342,13 @@ export async function logoutAction() {
 /* ---------------- likes ---------------- */
 
 export async function toggleLikeAction(projectId: string, slug: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
 
   if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
-  if (!(await getProjectById(projectId, user.id))) return;
+  const proj = await canViewProjectFast(projectId, user.id);
+  if (!proj) return;
 
   await transaction(async (tx) => {
     const del = await tx
@@ -362,21 +363,23 @@ export async function toggleLikeAction(projectId: string, slug: string) {
     }
   });
 
+  // ใช้ background stale-while-revalidate ("max") แทนการสั่งล้างและเรนเดอร์หน้าแรกใหม่ทุกครั้งที่กดหัวใจ
   revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  revalidateTag("projects", "max");
+  if (proj.authorId !== user.id) revalidateTag(`badges:${proj.authorId}`, "max");
   revalidatePath(`/p/${slug}`);
-  revalidatePath("/");
   revalidatePath("/saved");
 }
 
 /* ---------------- forks ---------------- */
 
 export async function toggleForkAction(projectId: string, slug: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
   if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
-  if (!(await getProjectById(projectId, user.id))) return;
+  const proj = await canViewProjectFast(projectId, user.id);
+  if (!proj) return;
 
   await transaction(async (tx) => {
     const del = await tx
@@ -392,16 +395,15 @@ export async function toggleForkAction(projectId: string, slug: string) {
   });
 
   revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  revalidateTag("projects", "max");
   revalidatePath(`/p/${slug}`);
   revalidatePath(`/u/${user.username}`);
-  revalidatePath("/");
 }
 
 /* ---------------- ผู้ช่วย AI (แชทเก็บประวัติ) ---------------- */
 
 export async function askAiAction(formData: FormData) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login?next=/ai");
   if (user.banned) redirect("/login?banned=1");
 
@@ -463,7 +465,7 @@ export async function askAiPreviewAction(question: string) {
 }
 
 export async function clearAiAction() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) return;
   await db.prepare("DELETE FROM ai_messages WHERE user_id = ?").run(user.id);
   revalidatePath("/ai");
@@ -643,11 +645,12 @@ export async function addCommentAction(formData: FormData) {
   const body = cleanUgcText(formData.get("body"), 2000);
   const parentId = String(formData.get("parentId") ?? "") || null;
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
   if (!body || !projectId) return;
-  if (!await getProjectById(projectId,user.id)) return;
+  const proj = await canViewProjectFast(projectId, user.id);
+  if (!proj) return;
 
   const ip = await requestIp();
   if (!(await allowAttempt("comment", user.id, ip, COMMENT_IP))) return;
@@ -665,14 +668,15 @@ export async function addCommentAction(formData: FormData) {
   ).run(uid(), projectId, user.id, parentId, body, now());
 
   revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  revalidateTag("projects", "max");
+  if (proj.authorId !== user.id) revalidateTag(`badges:${proj.authorId}`, "max");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/notifications");
 }
 
 /** แก้ความคิดเห็นของตัวเอง */
 export async function editCommentAction(formData: FormData) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
   const id = String(formData.get("id") ?? "");
   const slug = String(formData.get("slug") ?? "");
@@ -688,7 +692,7 @@ export async function editCommentAction(formData: FormData) {
 
 /** ลบความคิดเห็นของตัวเอง — ถ้ามีการตอบกลับอยู่ให้เหลือข้อความแทน (ไม่ให้ลูกกำพร้า) */
 export async function deleteCommentAction(formData: FormData) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
   const id = String(formData.get("id") ?? "");
   const slug = String(formData.get("slug") ?? "");
@@ -714,7 +718,7 @@ export async function deleteCommentAction(formData: FormData) {
 
 /** กดหัวใจให้ความคิดเห็น (ต้องล็อกอิน) */
 export async function toggleCommentLikeAction(commentId: string, slug: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
 
@@ -748,7 +752,7 @@ export async function toggleCommentLikeAction(commentId: string, slug: string) {
 /* ---------------- follows ---------------- */
 
 export async function toggleFollowAction(username: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/u/${username}`);
   if (user.banned) redirect("/login?banned=1");
   if (!(await allowAttempt("like", user.id, await requestIp(), LIKE_IP))) return;
@@ -772,6 +776,7 @@ export async function toggleFollowAction(username: string) {
     }
   });
 
+  revalidateTag(`badges:${target.id}`, "max");
   revalidatePath(`/u/${username}`);
   revalidatePath("/notifications");
 }
@@ -811,7 +816,7 @@ export async function updateProfileAction(formData: FormData) {
 /* ---------------- ให้ดาวโปรไฟล์ ---------------- */
 
 export async function rateProfileAction(targetUsername: string, stars: number) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect(`/login?next=/u/${targetUsername}`);
   if (user.banned) redirect("/login?banned=1");
   if (user.username === targetUsername) return;
@@ -905,7 +910,7 @@ export async function createMediaUploadAction(
   contentType: string,
   size: number,
 ): Promise<MediaUploadTicket> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user || user.banned) return { ok: false, error: "auth" };
   if (!storageConfigured()) return { ok: false, error: "unconfigured" };
   const map = kind === "image" ? IMAGE_TYPES : kind === "video" ? VIDEO_TYPES : null;
@@ -1005,7 +1010,7 @@ export async function createProjectAction(
   _prevState: ProjectFormState,
   formData: FormData,
 ): Promise<ProjectFormState> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login?next=/new");
   if (user.banned) redirect("/login?banned=1");
 
@@ -1112,7 +1117,7 @@ export async function updateProjectAction(
   _prevState: ProjectFormState,
   formData: FormData,
 ): Promise<ProjectFormState> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const slug = String(formData.get("slug") ?? "");
   if (!user) redirect(`/login?next=/p/${slug}/edit`);
   if (user.banned) redirect("/login?banned=1");
@@ -1227,7 +1232,7 @@ export async function updateProjectAction(
 }
 
 export async function deleteProjectAction(formData: FormData) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
   if (user.banned) redirect("/login?banned=1");
   const slug = String(formData.get("slug") ?? "");
@@ -1275,7 +1280,7 @@ export async function deleteProjectAction(formData: FormData) {
 /* ---------------- moderation (แอดมิน) ---------------- */
 
 export async function adminSetModerationAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me || !isAdminUser(me)) redirect("/");
   const projectId = String(formData.get("projectId") ?? "");
   const status = String(formData.get("status") ?? "");
@@ -1306,7 +1311,7 @@ export async function adminSetModerationAction(formData: FormData) {
  * บัญชีแอดมินถูกระงับผ่านทางนี้ไม่ได้
  */
 export async function adminResolveUserReportAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me || !isAdminUser(me)) redirect("/");
   const targetId = String(formData.get("targetId") ?? "");
   const decision = String(formData.get("decision") ?? "");
@@ -1371,9 +1376,9 @@ export async function sendMessageAction(formData: FormData) {
            SELECT 1 FROM follows f
            WHERE f.follower_id = ? AND f.following_id = u.id
          )
-       RETURNING id`,
+       RETURNING id, to_id`,
     )
-    .get<{ id: string }>(
+    .get<{ id: string; to_id: string }>(
       uid(),
       user.id,
       body,
@@ -1385,6 +1390,7 @@ export async function sendMessageAction(formData: FormData) {
       user.id,
     );
   if (!inserted) return;
+  revalidateTag(`badges:${inserted.to_id}`, "max");
 }
 
 /* ---------------- settings ---------------- */
@@ -1732,7 +1738,7 @@ async function deleteAccountData(db: typeof import("@/lib/db").db, del: string) 
 }
 
 export async function setThemePreferenceAction(theme: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) return;
   await db.prepare("UPDATE users SET theme = ? WHERE id = ?").run(
     theme === "dark" ? "dark" : "light",
@@ -1744,11 +1750,11 @@ export async function setThemePreferenceAction(theme: string) {
 /* ---------------- notifications / views / reports ---------------- */
 
 export async function markNotificationsSeenAction() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) return;
   await db.prepare("UPDATE users SET notif_seen_at = ? WHERE id = ?").run(new Date().toISOString(), user.id);
+  updateTag(`badges:${user.id}`);
   revalidatePath("/notifications");
-  revalidatePath("/");
 }
 
 /** คีย์ผู้ชมสำหรับกันนับซ้ำ: ผู้ใช้ที่ล็อกอินใช้ id, ผู้เยี่ยมชมใช้คุกกี้ถาวร */
@@ -1778,7 +1784,7 @@ async function pingOnce(slug: string, kind: "view" | "play") {
     .get<{ id: string; author_id: string }>(slug);
   if (!proj) return;
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (user && user.id === proj.author_id) return;
 
   const key = user ? `u:${user.id}` : `a:${await viewerKey()}`;
@@ -1807,7 +1813,7 @@ export async function pingProjectPlayAction(slug: string) {
 }
 
 export async function createReportAction(formData: FormData) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const targetType = String(formData.get("targetType") ?? "project");
   const targetId = String(formData.get("targetId") ?? "");
   const reason = cleanUgcText(formData.get("reason"), 80, { singleLine: true });
@@ -1850,7 +1856,7 @@ export async function createReportAction(formData: FormData) {
 /* ---------------- รายงาน / บล็อกผู้ใช้ ---------------- */
 
 export async function reportUserAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const username = String(formData.get("username") ?? "");
   if (!me) redirect(`/login?next=/chat/${username}`);
 
@@ -1886,7 +1892,7 @@ export async function reportUserAction(formData: FormData) {
 }
 
 export async function toggleBlockAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const username = String(formData.get("username") ?? "");
   if (!me) redirect(`/login?next=/chat/${username}`);
 
@@ -1916,7 +1922,7 @@ export async function toggleBlockAction(formData: FormData) {
 /* ---------------- เครดิตโปรไฟล์ (โพสต์) ---------------- */
 
 export async function createProfilePostAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const username = String(formData.get("username") ?? "");
   if (!me) redirect(`/login?next=/u/${username}`);
   if (me.banned) redirect("/login?banned=1");
@@ -1951,7 +1957,7 @@ export async function createProfilePostAction(formData: FormData) {
 }
 
 export async function deleteProfilePostAction(formData: FormData) {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me) redirect("/login");
 
   const id = String(formData.get("id") ?? "");

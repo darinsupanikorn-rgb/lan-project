@@ -317,7 +317,99 @@ export const getUserById = cache(async (id: string, ownSettings = false): Promis
   return toUser(row, ranks[row.id] ?? 0, ownSettings);
 });
 
-/** ดึงข้อมูลผู้ใช้หลายคนพร้อมกันใน 1 Query (ตัดปัญหา N+1 บนหน้าแรก โปรไฟล์ คอมเมนต์ แชท และตารางคะแนน) */
+/** ดึงข้อมูลผู้ใช้แบบเบา (ไม่มี 12 Correlated Subqueries และไม่ดึงตารางอันดับ) สำหรับการ์ด คอมเมนต์ แจ้งเตือน และรายการแชท */
+type LiteUserRow = {
+  id: string;
+  username: string;
+  name: string;
+  initial: string;
+  avatar_a: string;
+  avatar_b: string;
+  avatar_url: string | null;
+  cover_url: string | null;
+  verified: number;
+  role: string | null;
+  lang: string | null;
+  timezone: string | null;
+  theme: string | null;
+  visibility: string | null;
+  cookies_ok: number | null;
+  banned: number | null;
+  conduct: number | null;
+  projects_count?: number;
+};
+
+const USER_LITE_SELECT = `
+  SELECT u.id, u.username, u.name, u.initial, u.avatar_a, u.avatar_b,
+         u.avatar_url, u.cover_url, u.verified, u.role, u.lang, u.timezone,
+         u.theme, u.visibility, u.cookies_ok, u.banned, u.conduct
+  FROM users u
+`;
+
+function toLiteUser(row: LiteUserRow): UserView {
+  const show = row.visibility === "public";
+  const role = (["viewer", "developer", "both"] as const).includes(row.role as UserRole)
+    ? (row.role as UserRole)
+    : "both";
+  return {
+    id: row.id,
+    username: row.username,
+    name: row.name,
+    initial: row.initial,
+    bio: "",
+    skills: [],
+    links: [],
+    avatar: [row.avatar_a, row.avatar_b],
+    avatarUrl: show ? row.avatar_url ?? "" : "",
+    coverUrl: show ? row.cover_url ?? "" : "",
+    usernameChangedAt: "",
+    verified: row.verified === 1,
+    followers: 0,
+    following: 0,
+    projects: row.projects_count ?? 0,
+    role,
+    track: "",
+    age: 0,
+    memberNo: 0,
+    devRank: 0,
+    forks: 0,
+    forkedBy: 0,
+    trust: 2.4,
+    ratingAvg: 0,
+    ratingCount: 0,
+    viewsTotal: 0,
+    playsTotal: 0,
+    onboarded: true,
+    interests: [],
+    conduct: row.conduct ?? 100,
+    banned: row.banned === 1,
+    email: "",
+    phone: "",
+    hasPassword: false,
+    twofa: false,
+    socialGoogle: false,
+    socialLine: false,
+    notifyEmail: false,
+    notifySystem: false,
+    notifyApp: false,
+    lang: row.lang ?? "th",
+    timezone: row.timezone ?? "Asia/Bangkok",
+    themePref: (row.theme as UserView["themePref"]) ?? "system",
+    visibility: (row.visibility as UserView["visibility"]) ?? "public",
+    cookiesOk: row.cookies_ok !== 0,
+  };
+}
+
+export async function getUsersLiteByIds(ids: string[]): Promise<Map<string, UserView>> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (!unique.length) return new Map();
+  const rows = await db
+    .prepare(`${USER_LITE_SELECT} WHERE u.id = ANY(?)`)
+    .all<LiteUserRow>(unique);
+  return new Map(rows.map((r) => [r.id, toLiteUser(r)] as const));
+}
+
+/** ดึงข้อมูลผู้ใช้หลายคนพร้อมกันใน 1 Query (สำหรับหน้าที่ต้องใช้สถิติเต็ม เช่น ผลค้นหาผู้ใช้ / ห้องแข่งเกม) */
 export async function getUsersByIds(ids: string[]): Promise<Map<string, UserView>> {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   if (!unique.length) return new Map();
@@ -328,15 +420,46 @@ export async function getUsersByIds(ids: string[]): Promise<Map<string, UserView
   return new Map(rows.map((r) => [r.id, toUser(r, ranks[r.id] ?? 0)] as const));
 }
 
+const loadUserRowByUsername = cache(async (username: string): Promise<UserRow | undefined> => {
+  return db.prepare(`${USER_SELECT} WHERE u.username = ?`).get<UserRow>(username);
+});
+
 export const getUserByUsername = cache(async (username: string, viewerId?: string): Promise<UserView | null> => {
-  const row = await db.prepare(`${USER_SELECT} WHERE u.username = ?`).get<UserRow>(username);
+  const [row, ranks] = await Promise.all([loadUserRowByUsername(username), rankTable()]);
   if (!row) return null;
-  const ranks = await rankTable();
   const visible =
     viewerId === row.id ||
     (!!viewerId && row.visibility === "followers" && (await isFollowing(viewerId, row.id)));
   return toUser(row, ranks[row.id] ?? 0, false, visible);
 });
+
+const loadCachedChatDirectoryUsers = unstable_cache(
+  async (limit: number): Promise<UserView[]> => {
+    const hidden = hiddenUsernames();
+    const where = hidden.length
+      ? `WHERE coalesce(u.banned, 0) = 0 AND lower(u.username) NOT IN (${hidden.map(() => "?").join(",")})`
+      : "WHERE coalesce(u.banned, 0) = 0";
+    const rows = await db
+      .prepare(
+        `SELECT u.id, u.username, u.name, u.initial, u.avatar_a, u.avatar_b,
+                u.avatar_url, u.cover_url, u.verified, u.role, u.lang, u.timezone,
+                u.theme, u.visibility, u.cookies_ok, u.banned, u.conduct,
+                (SELECT COUNT(*) FROM projects p WHERE p.author_id = u.id AND coalesce(p.moderation_status, 'approved') = 'approved') AS projects_count
+         FROM users u
+         ${where}
+         ORDER BY u.created_at
+         LIMIT ?`,
+      )
+      .all<LiteUserRow>(...hidden, limit);
+    return rows.map(toLiteUser);
+  },
+  ["chat-directory-users-v1"],
+  { revalidate: 60, tags: ["projects", "users"] },
+);
+
+export async function listUsersForChatDirectory(limit = 20): Promise<UserView[]> {
+  return loadCachedChatDirectoryUsers(limit);
+}
 
 export async function listUsers(limit = 20): Promise<UserView[]> {
   const hidden = hiddenUsernames();
@@ -527,7 +650,7 @@ async function toProjects(
   const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
 
   const [authors, linkRows, likedRows, forkedRows] = await Promise.all([
-    getUsersByIds(authorIds),
+    getUsersLiteByIds(authorIds),
     db
       .prepare(
         "SELECT project_id, kind, label, href FROM project_links WHERE project_id = ANY(?) ORDER BY id",
@@ -666,14 +789,32 @@ export function selectWithTieredAuthorCap(
   return picked;
 }
 
+const loadProjectBySlugCached = cache(
+  async (slug: string, viewerKey: string): Promise<ProjectView | null> => {
+    const vid = viewerKey || null;
+    const row = await db.prepare(`${PROJECT_SELECT} WHERE p.slug = ?`).get<ProjectRow>(vid, slug);
+    return row ? toProject(row, vid) : null;
+  },
+);
+
 export async function getProject(slug: string, viewerId?: string | null): Promise<ProjectView | null> {
-  const row = await db.prepare(`${PROJECT_SELECT} WHERE p.slug = ?`).get<ProjectRow>(viewerId ?? null, slug);
-  return row ? toProject(row, viewerId) : null;
+  return loadProjectBySlugCached(slug, viewerId ?? "");
 }
 
 export async function getProjectById(id: string, viewerId?: string | null): Promise<ProjectView | null> {
   const row = await db.prepare(`${PROJECT_SELECT} WHERE p.id = ?`).get<ProjectRow>(viewerId ?? null, id);
   return row ? toProject(row, viewerId) : null;
+}
+
+/** ตรวจสิทธิ์มองเห็นโปรเจคแบบเร็ว 1 คิวรี (ใช้ใน Like/Fork/Comment แทน getProjectById เต็มชุด) */
+export async function canViewProjectFast(
+  projectId: string,
+  viewerId: string | null,
+): Promise<{ authorId: string } | null> {
+  const row = await db
+    .prepare(`SELECT p.author_id FROM ${visibleProjects} p WHERE p.id = ?`)
+    .get<{ author_id: string }>(viewerId, projectId);
+  return row ? { authorId: row.author_id } : null;
 }
 
 export async function listProjects(
@@ -833,9 +974,73 @@ const loadCachedAllProjectsPublic = unstable_cache(
   { revalidate: 120, tags: ["projects"] },
 );
 
+/**
+ * ทับสถานะ liked/forked ของผู้ชม + รวมโปรเจคเฉพาะตัว (เช่น pending ของตัวเอง / โปรไฟล์ followers)
+ * ลงบน Public Snapshot ที่แคชไว้แล้ว ไม่ต้องดึงและ Hydrate 200 โปรเจคสาธารณะซ้ำทุกคลิก
+ */
+async function overlayViewerOnPublicList(
+  publicList: ProjectView[],
+  viewerId: string,
+  category?: string,
+): Promise<ProjectView[]> {
+  const extraSql = category
+    ? `${PROJECT_SELECT}
+       WHERE p.category = ?
+         AND (p.author_id = ? OR coalesce(p.moderation_status, 'approved') <> 'approved'
+              OR EXISTS (SELECT 1 FROM users u2 WHERE u2.id = p.author_id AND u2.visibility <> 'public'))
+       ORDER BY p.pinned DESC, p.published_at DESC LIMIT 60`
+    : `${PROJECT_SELECT}
+       WHERE (p.author_id = ? OR coalesce(p.moderation_status, 'approved') <> 'approved'
+              OR EXISTS (SELECT 1 FROM users u2 WHERE u2.id = p.author_id AND u2.visibility <> 'public'))
+       ORDER BY p.pinned DESC, p.published_at DESC LIMIT 60`;
+
+  const extraRows = category
+    ? await db.prepare(extraSql).all<ProjectRow>(viewerId, category, viewerId)
+    : await db.prepare(extraSql).all<ProjectRow>(viewerId, viewerId);
+
+  const extraProjects = extraRows.length ? await toProjects(extraRows, viewerId) : [];
+  const mergedById = new Map<string, ProjectView>();
+  for (const p of extraProjects) mergedById.set(p.id, p);
+  for (const p of publicList) {
+    if (!mergedById.has(p.id)) mergedById.set(p.id, p);
+  }
+
+  const allIds = publicList.map((p) => p.id);
+  if (!allIds.length) return Array.from(mergedById.values());
+
+  const [likedRows, forkedRows] = await Promise.all([
+    db
+      .prepare("SELECT project_id FROM likes WHERE user_id = ? AND project_id = ANY(?)")
+      .all<{ project_id: string }>(viewerId, allIds),
+    db
+      .prepare("SELECT project_id FROM forks WHERE user_id = ? AND project_id = ANY(?)")
+      .all<{ project_id: string }>(viewerId, allIds),
+  ]);
+  const liked = new Set(likedRows.map((r) => r.project_id));
+  const forked = new Set(forkedRows.map((r) => r.project_id));
+  const extraIds = new Set(extraProjects.map((p) => p.id));
+
+  const merged = Array.from(mergedById.values()).map((p) =>
+    extraIds.has(p.id)
+      ? p
+      : {
+          ...p,
+          liked: liked.has(p.id),
+          forked: forked.has(p.id),
+        },
+  );
+
+  merged.sort((a, b) => {
+    if (!category && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return a.published < b.published ? 1 : a.published > b.published ? -1 : 0;
+  });
+  return merged.slice(0, 200);
+}
+
 export async function listAllProjectsForApps(viewerId?: string | null): Promise<ProjectView[]> {
-  if (!viewerId) return loadCachedAllProjectsPublic();
-  return listProjects({ order: "new", limit: 200, viewerId });
+  const pub = await loadCachedAllProjectsPublic();
+  if (!viewerId) return pub;
+  return overlayViewerOnPublicList(pub, viewerId);
 }
 
 export type PublicHomeSnapshot = {
@@ -970,10 +1175,12 @@ export async function listProjectsByCategory(
   category: string,
   viewerId?: string | null,
 ): Promise<ProjectView[]> {
-  const rows = await db
-    .prepare(`${PROJECT_SELECT} WHERE p.category = ? ORDER BY p.published_at DESC`)
-    .all<ProjectRow>(viewerId ?? null, category);
-  return toProjects(rows, viewerId);
+  const pubAll = await loadCachedAllProjectsPublic();
+  const pubCat = pubAll
+    .filter((p) => p.category === category)
+    .sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0));
+  if (!viewerId) return pubCat;
+  return overlayViewerOnPublicList(pubCat, viewerId, category);
 }
 
 export async function listForkedProjects(
@@ -1087,7 +1294,7 @@ export async function listProfilePosts(targetId: string): Promise<ProfilePost[]>
     }>(targetId);
 
   if (!rows.length) return [];
-  const authors = await getUsersByIds(rows.map((r) => r.author_id));
+  const authors = await getUsersLiteByIds(rows.map((r) => r.author_id));
 
   return rows
     .map((r) => {
@@ -1195,7 +1402,7 @@ export async function listComments(
     .all<CommentRow & { likes: number; liked_by_me: boolean }>(viewerId ?? null, projectId);
 
   if (!rows.length) return [];
-  const authors = await getUsersByIds(rows.map((r) => r.user_id));
+  const authors = await getUsersLiteByIds(rows.map((r) => r.user_id));
 
   const byId = new Map<string, CommentView>();
   const ordered: { row: (typeof rows)[number]; node: CommentView }[] = [];
@@ -1272,7 +1479,7 @@ export async function notificationsFor(userId: string): Promise<Notif[]> {
     ...cmts.map((r) => r.user_id),
     ...fols.map((r) => r.follower_id),
   ];
-  const actors = await getUsersByIds(actorIds);
+  const actors = await getUsersLiteByIds(actorIds);
 
   const out: Notif[] = [];
   for (const r of likes) {
@@ -1551,7 +1758,7 @@ export async function currentGame(viewerId?: string | null): Promise<GameView> {
     getProjectById(g.project_id, viewerId),
   ]);
 
-  const usersById = await getUsersByIds(rows.map((r) => r.user_id));
+  const usersById = await getUsersLiteByIds(rows.map((r) => r.user_id));
   const players: GamePlayer[] = [];
   for (const r of rows) {
     const user = usersById.get(r.user_id);
@@ -1622,7 +1829,7 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
     });
   }
 
-  const usersById = await getUsersByIds(Array.from(summaryMap.keys()));
+  const usersById = await getUsersLiteByIds(Array.from(summaryMap.keys()));
   const out: Conversation[] = [];
   for (const [otherId, info] of summaryMap.entries()) {
     const other = usersById.get(otherId);
@@ -1644,12 +1851,44 @@ export type MessageView = {
   mine: boolean;
 };
 
-export async function messagesWith(userId: string, otherId: string): Promise<MessageView[]> {
-  // อ่านข้อความ + ทำเครื่องหมายว่าอ่านแล้ว พร้อมกัน (คิวรีอิสระต่อกัน)
+export async function messagesWith(
+  userId: string,
+  otherId: string,
+  after?: string,
+): Promise<MessageView[]> {
+  if (after) {
+    const rows = await db
+      .prepare(
+        `SELECT id, from_id, body, created_at FROM messages
+         WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))
+           AND created_at > ?
+         ORDER BY created_at ASC LIMIT 200`,
+      )
+      .all<{ id: string; from_id: string; body: string; created_at: string }>(
+        userId,
+        otherId,
+        otherId,
+        userId,
+        after,
+      );
+    if (rows.some((r) => r.from_id === otherId)) {
+      await db
+        .prepare("UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL")
+        .run(new Date().toISOString(), otherId, userId);
+    }
+    return rows.map((r) => ({
+      id: r.id,
+      body: r.body,
+      at: r.created_at,
+      mine: r.from_id === userId,
+    }));
+  }
+
+  // โหลดครั้งแรก: อ่านข้อความ + ทำเครื่องหมายว่าอ่านแล้ว พร้อมกัน
   const [rows] = await Promise.all([
     db
       .prepare(
-        `SELECT * FROM messages
+        `SELECT id, from_id, body, created_at FROM messages
          WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)
          ORDER BY created_at ASC LIMIT 200`,
       )
@@ -1670,6 +1909,50 @@ export async function messagesWith(userId: string, otherId: string): Promise<Mes
     at: r.created_at,
     mine: r.from_id === userId,
   }));
+}
+
+/** รวมการนับแชทและกระดิ่งแจ้งเตือนที่ยังไม่ได้อ่านไว้ใน 1 SQL Query เดียว + แคชสั้น ๆ 15 วินาทีต่อผู้ใช้ */
+async function loadUnreadBadgesRaw(userId: string): Promise<{ chat: number; notif: number }> {
+  const row = await db
+    .prepare(
+      `WITH me AS (
+         SELECT COALESCE(notif_seen_at, '') AS seen FROM users WHERE id = ?
+       )
+       SELECT
+         (SELECT COUNT(*)::int FROM messages WHERE to_id = ? AND read_at IS NULL) AS chat,
+         LEAST(
+           40,
+           (SELECT COUNT(*) FROM likes l JOIN projects p ON p.id = l.project_id, me
+            WHERE p.author_id = ? AND l.user_id <> ? AND (me.seen = '' OR l.created_at > me.seen))
+           +
+           (SELECT COUNT(*) FROM comments c JOIN projects p ON p.id = c.project_id, me
+            WHERE p.author_id = ? AND c.user_id <> ? AND (me.seen = '' OR c.created_at > me.seen))
+           +
+           (SELECT COUNT(*) FROM follows f, me
+            WHERE f.following_id = ? AND f.follower_id <> ? AND (me.seen = '' OR f.created_at > me.seen))
+         )::int AS notif`,
+    )
+    .get<{ chat: number; notif: number }>(
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+    );
+  return { chat: row?.chat ?? 0, notif: row?.notif ?? 0 };
+}
+
+export async function getCachedUnreadBadges(
+  userId: string,
+): Promise<{ chat: number; notif: number }> {
+  return unstable_cache(
+    async () => loadUnreadBadgesRaw(userId),
+    ["unread-badges-v1", userId],
+    { revalidate: 15, tags: [`badges:${userId}`] },
+  )();
 }
 
 export async function unreadMessages(userId: string): Promise<number> {

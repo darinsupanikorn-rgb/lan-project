@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import ProjectCard from "@/components/ProjectCard";
 import { savedProjects } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function SavedPage() {
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   if (!me) redirect("/login?next=/saved");
 
   const projects = await savedProjects(me.id);

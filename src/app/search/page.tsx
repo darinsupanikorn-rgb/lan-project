@@ -3,7 +3,7 @@ import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
 import { listProjects, popularSearchChips, searchProjects, searchUsers } from "@/lib/queries";
 import { expandQuery } from "@/lib/search";
-import { getCurrentUser } from "@/lib/session";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export default async function SearchPage({
   searchParams: Promise<{ q?: string; sort?: string }>;
 }) {
   const { q = "", sort = "" } = await searchParams;
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
   const viewerId = me?.id ?? null;
 
   // ยิงพร้อมกันทั้ง 3 ชุด (ผลค้นหา/ผู้ใช้/ชิป) — เดิมทำเรียงคิว + ยิง searchProjects หลายครั้งทุกโหลด
