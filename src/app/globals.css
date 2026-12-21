@@ -15643,3 +15643,8 @@ body:has(.chat-fs) {
   background: color-mix(in srgb, var(--ink) 8%, var(--surface));
   border-color: color-mix(in srgb, var(--ink) 10%, var(--line));
 }
+
+/* เอาแถบเฟดขอบขวาของแถวเลื่อนแนวนอนออก (Owner: เห็นเป็นเส้นทับการ์ด) */
+.h-fade {
+  display: none;
+}
