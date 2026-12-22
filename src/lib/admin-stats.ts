@@ -30,7 +30,7 @@ export type AdminStats = {
     activeUsers: number;
   };
   recent: { username: string; name: string; email: string; createdAt: string; google: boolean }[];
-  signups: { daily: number[]; growthPct: number | null };
+  signups: { daily: number[]; growthPct: number | null; dayLabels: string[] };
 };
 
 const AGE_BUCKETS: { label: string; min: number; max: number }[] = [
@@ -156,7 +156,7 @@ export async function getAdminStats(): Promise<AdminStats> {
         `SELECT to_char((created_at::timestamptz AT TIME ZONE 'Asia/Bangkok')::date, 'YYYY-MM-DD') AS d,
                 count(*) AS n
          FROM users
-         WHERE created_at::timestamptz >= now() - interval '15 days'
+         WHERE created_at::timestamptz >= now() - interval '34 days'
          GROUP BY 1`,
       )
       .all<{ d: string; n: number }>(),
@@ -164,7 +164,7 @@ export async function getAdminStats(): Promise<AdminStats> {
 
   const { buckets, averageAge } = bucketAges(ageRows);
 
-  // 14 วันล่าสุด (เวลาไทย) + เปอร์เซ็นต์เทียบ 7 วันก่อนหน้า
+  // 30 วันล่าสุด (เวลาไทย) + เปอร์เซ็นต์เทียบ 7 วันก่อนหน้า
   const dayKey = (date: Date) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Bangkok",
@@ -173,11 +173,13 @@ export async function getAdminStats(): Promise<AdminStats> {
       day: "2-digit",
     }).format(date);
   const countsByDay = new Map(signupRows.map((r) => [r.d, Number(r.n)]));
-  const daily = Array.from({ length: 14 }, (_, i) =>
-    countsByDay.get(dayKey(new Date(Date.now() - (13 - i) * 86_400_000))) ?? 0,
+  const dayDates = Array.from({ length: 30 }, (_, i) => new Date(Date.now() - (29 - i) * 86_400_000));
+  const daily = dayDates.map((d) => countsByDay.get(dayKey(d)) ?? 0);
+  const dayLabels = dayDates.map((d) =>
+    new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric" }).format(d),
   );
-  const last7 = daily.slice(7).reduce((a, b) => a + b, 0);
-  const prev7 = daily.slice(0, 7).reduce((a, b) => a + b, 0);
+  const last7 = daily.slice(-7).reduce((a, b) => a + b, 0);
+  const prev7 = daily.slice(-14, -7).reduce((a, b) => a + b, 0);
   const growthPct = prev7 > 0 ? Math.round(((last7 - prev7) / prev7) * 100) : null;
 
   return {
@@ -213,6 +215,6 @@ export async function getAdminStats(): Promise<AdminStats> {
       createdAt: r.created_at,
       google: Number(r.social_google) === 1,
     })),
-    signups: { daily, growthPct },
+    signups: { daily, growthPct, dayLabels },
   };
 }
