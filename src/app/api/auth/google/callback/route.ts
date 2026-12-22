@@ -6,6 +6,7 @@ import { db, now, transaction, uid } from "@/lib/db";
 import { createSessionForUser, hashPassword } from "@/lib/session";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
 import { isOverLimit, recordAttempt, sweepAttempts } from "@/lib/rate-limit-store";
+import { clientIp } from "@/lib/request-ip";
 import {
   GOOGLE_NEXT_COOKIE,
   GOOGLE_STATE_COOKIE,
@@ -90,7 +91,7 @@ async function resolveUser(email: string, payload: JWTPayload): Promise<Resoluti
 export async function GET(req: NextRequest) {
   if (!googleConfigured()) return fail(req);
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+  const ip = await clientIp();
   const ipKey = attemptHash("google-cb", "", ip);
   if (await isOverLimit(ipKey, "google-cb", CALLBACK_IP)) return fail(req);
   await recordAttempt(ipKey, "google-cb");

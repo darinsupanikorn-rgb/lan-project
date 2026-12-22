@@ -5,6 +5,7 @@ import { db, now, transaction, uid } from "@/lib/db";
 import { createSessionForUser, hashPassword } from "@/lib/session";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
 import { isOverLimit, recordAttempt, sweepAttempts } from "@/lib/rate-limit-store";
+import { clientIp } from "@/lib/request-ip";
 import { sanitizeNext } from "@/lib/google-oauth";
 import {
   GITHUB_NEXT_COOKIE,
@@ -93,7 +94,7 @@ const GH_HEADERS = {
 export async function GET(req: NextRequest) {
   if (!githubConfigured()) return fail(req);
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+  const ip = await clientIp();
   const ipKey = attemptHash("github-cb", "", ip);
   if (await isOverLimit(ipKey, "github-cb", CALLBACK_IP)) return fail(req);
   await recordAttempt(ipKey, "github-cb");
