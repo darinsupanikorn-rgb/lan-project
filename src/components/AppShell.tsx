@@ -176,6 +176,7 @@ export default function AppShell({
         ...(isAdmin
           ? [
               { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
+              { href: "/admin/users", icon: "user", label: "ผู้ใช้ทั้งหมด" },
               { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ (แอดมิน)" },
             ]
           : []),
