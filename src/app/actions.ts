@@ -1,8 +1,8 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { revalidatePath, updateTag } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById } from "@/lib/queries";
@@ -38,6 +38,7 @@ import {
   sweepAttempts,
 } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
+import { SITE_URL } from "@/lib/site";
 
 /* ---------------- auth ---------------- */
 
@@ -262,10 +263,9 @@ export async function forgotPasswordAction(formData: FormData) {
 
         const resendKey = (process.env.RESEND_API_KEY ?? "").trim();
         if (resendKey) {
-          const h = await headers();
-          const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-          const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
-          const link = `${proto}://${host}/reset?token=${token}`;
+          // ใช้ origin คงที่ (NEXT_PUBLIC_SITE_URL) — ห้ามสร้างลิงก์จาก Host / X-Forwarded-Host
+          // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกกำหนดได้
+          const link = `${SITE_URL}/reset?token=${token}`;
           let sent = false;
           try {
             const res = await fetch("https://api.resend.com/emails", {
@@ -366,8 +366,8 @@ export async function toggleLikeAction(projectId: string, slug: string) {
     }
   });
 
-  revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  updateTag("home-feed");
+  updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
   revalidatePath("/saved");
@@ -395,8 +395,8 @@ export async function toggleForkAction(projectId: string, slug: string) {
     }
   });
 
-  revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  updateTag("home-feed");
+  updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath(`/u/${user.username}`);
   revalidatePath("/");
@@ -668,8 +668,8 @@ export async function addCommentAction(formData: FormData) {
     "INSERT INTO comments (id, project_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
   ).run(uid(), projectId, user.id, parentId, body, now());
 
-  revalidateTag("home-feed", "max");
-  revalidateTag("ranks", "max");
+  updateTag("home-feed");
+  updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/notifications");
 }
