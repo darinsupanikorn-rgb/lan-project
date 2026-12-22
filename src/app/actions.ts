@@ -16,6 +16,7 @@ import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, 
 import {
   AI_ASK_IP,
   COMMENT_IP,
+  FEEDBACK_IP,
   FORGOT_EMAIL,
   FORGOT_IP,
   GAME_DAILY_SAVE_MAX,
@@ -1839,6 +1840,31 @@ export async function createReportAction(formData: FormData) {
   });
 
   redirect(`/report/${slug}?sent=1`);
+}
+
+export async function createFeedbackAction(formData: FormData) {
+  const user = await getCurrentUser();
+  const rawKind = String(formData.get("kind") ?? "other");
+  const kind = ["bug", "idea", "other"].includes(rawKind) ? rawKind : "other";
+  const body = cleanUgcText(formData.get("body"), 1000);
+  const contact = cleanUgcText(formData.get("contact"), 120, { singleLine: true });
+  // เก็บหน้าเว็บที่ผู้ใช้ส่งมาจากได้เฉพาะ path ภายในเว็บ (กัน open redirect / ลิงก์ภายนอก)
+  const rawPage = cleanUgcText(formData.get("pagePath"), 200, { singleLine: true });
+  const pagePath = /^\/(?!\/)/.test(rawPage) ? rawPage : "";
+
+  if (body.length < 2) redirect("/feedback?error=missing");
+
+  const ip = await requestIp();
+  if (!(await allowAttempt("feedback", "", ip, FEEDBACK_IP))) redirect("/feedback?error=limit");
+
+  await db
+    .prepare(
+      `INSERT INTO feedback (id, user_id, kind, body, contact, page_path, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(uid(), user?.id ?? null, kind, body, contact, pagePath, now());
+
+  redirect("/feedback?sent=1");
 }
 
 /* ---------------- รายงาน / บล็อกผู้ใช้ ---------------- */

@@ -30,6 +30,20 @@ export type AdminStats = {
     activeUsers: number;
   };
   recent: { username: string; name: string; email: string; createdAt: string; google: boolean }[];
+  feedback: {
+    total: number;
+    last7d: number;
+    recent: {
+      id: string;
+      kind: string;
+      body: string;
+      contact: string;
+      pagePath: string;
+      createdAt: string;
+      username: string | null;
+      name: string | null;
+    }[];
+  };
   signups: { daily: number[]; growthPct: number | null; dayLabels: string[] };
 };
 
@@ -97,7 +111,17 @@ export function topInterests(rows: { interests: string | null }[], limit = 8) {
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
-  const [totalsRow, ageRows, audienceRows, contentRow, recentRows, interestRows, signupRows] = await Promise.all([
+  const [
+    totalsRow,
+    ageRows,
+    audienceRows,
+    contentRow,
+    recentRows,
+    interestRows,
+    signupRows,
+    feedbackCountRow,
+    feedbackRows,
+  ] = await Promise.all([
     db
       .prepare(
         `SELECT count(*) AS users,
@@ -160,6 +184,28 @@ export async function getAdminStats(): Promise<AdminStats> {
          GROUP BY 1`,
       )
       .all<{ d: string; n: number }>(),
+    db
+      .prepare(
+        `SELECT (SELECT count(*) FROM feedback) AS total,
+                (SELECT count(*) FROM feedback WHERE created_at::timestamptz >= now() - interval '7 days') AS last_7d`,
+      )
+      .get<{ total: number; last_7d: number }>(),
+    db
+      .prepare(
+        `SELECT f.id, f.kind, f.body, f.contact, f.page_path, f.created_at, u.username, u.name
+         FROM feedback f LEFT JOIN users u ON u.id = f.user_id
+         ORDER BY f.created_at DESC LIMIT 20`,
+      )
+      .all<{
+        id: string;
+        kind: string;
+        body: string;
+        contact: string;
+        page_path: string;
+        created_at: string;
+        username: string | null;
+        name: string | null;
+      }>(),
   ]);
 
   const { buckets, averageAge } = bucketAges(ageRows);
@@ -215,6 +261,20 @@ export async function getAdminStats(): Promise<AdminStats> {
       createdAt: r.created_at,
       google: Number(r.social_google) === 1,
     })),
+    feedback: {
+      total: feedbackCountRow?.total ?? 0,
+      last7d: feedbackCountRow?.last_7d ?? 0,
+      recent: feedbackRows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        body: r.body,
+        contact: r.contact,
+        pagePath: r.page_path,
+        createdAt: r.created_at,
+        username: r.username,
+        name: r.name,
+      })),
+    },
     signups: { daily, growthPct, dayLabels },
   };
 }

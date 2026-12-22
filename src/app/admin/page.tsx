@@ -9,6 +9,12 @@ export const dynamic = "force-dynamic";
 export const metadata: { title: string } = { title: "ภาพรวมระบบ — Lan Project" };
 
 const nf = new Intl.NumberFormat("th-TH");
+
+const FEEDBACK_KINDS: Record<string, string> = {
+  bug: "ปัญหาการใช้งาน",
+  idea: "ข้อเสนอแนะ",
+  other: "อื่น ๆ",
+};
 const dateFmt = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
   day: "numeric",
@@ -186,6 +192,13 @@ export default async function AdminPage() {
       value: nf.format(s.totals.banned),
       label: "บัญชีถูกระงับ",
     },
+    {
+      icon: <KpiIcon><path d="M4 5h16v10H10l-5 4v-4H4z" /><path d="M8 9h8M8 12h5" /></KpiIcon>,
+      tone: "cyan",
+      value: nf.format(s.feedback.total),
+      label: "ความคิดเห็น",
+      sub: s.feedback.last7d > 0 ? `7 วันล่าสุด ${nf.format(s.feedback.last7d)}` : undefined,
+    },
   ];
 
   return (
@@ -296,6 +309,43 @@ export default async function AdminPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <h3>ความคิดเห็นล่าสุด</h3>
+            <span>
+              ทั้งหมด {nf.format(s.feedback.total)} · 7 วันล่าสุด {nf.format(s.feedback.last7d)}
+            </span>
+          </div>
+          {s.feedback.recent.length === 0 ? (
+            <p className="admin-muted">ยังไม่มีความคิดเห็น</p>
+          ) : (
+            <ul className="dash-list">
+              {s.feedback.recent.map((f) => (
+                <li className="dash-row" key={f.id}>
+                  <div
+                    className="dash-row-main"
+                    style={{ flexDirection: "column", alignItems: "flex-start", gap: 4 }}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span className="admin-tag">{FEEDBACK_KINDS[f.kind] ?? "อื่น ๆ"}</span>
+                      <b>{f.username ? `@${f.username}` : "ผู้เยี่ยมชม"}</b>
+                      {f.username && f.name && <span className="admin-muted">{f.name}</span>}
+                    </span>
+                    <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "100%" }}>
+                      {f.body}
+                    </span>
+                  </div>
+                  <div className="dash-row-stats">
+                    <span>{dateFmt.format(new Date(f.createdAt))}</span>
+                    {f.contact && <span>{f.contact}</span>}
+                    {f.pagePath && <span>{f.pagePath}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </main>
