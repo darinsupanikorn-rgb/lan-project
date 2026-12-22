@@ -94,25 +94,25 @@ export async function registerAction(
   if (Buffer.byteLength(password) > 4096) return { error: "long", values };
 
   if (formData.get("terms") !== "on") return { error: "terms", values };
-  if (!email) return { error: "emailRequired", values };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
+  // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับบัญชีอื่น
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
 
   // กันสแปมสมัคร: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
   // (นับเฉพาะครั้งที่ข้อมูลผ่านครบแล้ว) ข้อความ error เป็นแบบรวม ไม่บอกว่าอะไรซ้ำ
   const ip = await requestIp();
   const ipKey = attemptHash("register", "any", ip);
   const userKey = attemptHash("register-user", username, "");
-  const emailKey = attemptHash("register-email", email, "");
+  const emailKey = email ? attemptHash("register-email", email, "") : "";
   const [ipBlocked, userBlocked, emailBlocked] = await Promise.all([
     isOverLimit(ipKey, "register", REGISTER_IP),
     isOverLimit(userKey, "register-user", REGISTER_IDENTITY),
-    isOverLimit(emailKey, "register-email", REGISTER_IDENTITY),
+    emailKey ? isOverLimit(emailKey, "register-email", REGISTER_IDENTITY) : Promise.resolve(false),
   ]);
   if (ipBlocked || userBlocked || emailBlocked) return { error: "slow", values };
   await Promise.all([
     recordAttempt(ipKey, "register"),
     recordAttempt(userKey, "register-user"),
-    recordAttempt(emailKey, "register-email"),
+    ...(emailKey ? [recordAttempt(emailKey, "register-email")] : []),
   ]);
 
   // ตรวจชื่อ/อีเมลซ้ำก่อนคำนวณ scrypt (1 request = 1 scrypt แพง) แล้วยังเช็คซ้ำใน transaction กัน race
@@ -120,10 +120,12 @@ export async function registerAction(
     .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
     .get(username);
   if (clash) return { error: "taken", values };
-  const emailClash = await db
-    .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
-    .get(email);
-  if (emailClash) return { error: "emailTaken", values };
+  if (email) {
+    const emailClash = await db
+      .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+      .get(email);
+    if (emailClash) return { error: "emailTaken", values };
+  }
 
   const passwordHash = await hashPassword(password);
 
@@ -132,7 +134,7 @@ export async function registerAction(
     await transaction(async tx => {
       // ล็อกระดับ transaction ต่อชื่อผู้ใช้และอีเมล กัน race condition แม้ยังไม่ได้รัน SQL Unique Index
       await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
-      await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${email.toLowerCase()}`);
+      if (email) await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${email.toLowerCase()}`);
       const clash = await tx
         .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
         .get(username);
@@ -141,12 +143,14 @@ export async function registerAction(
         return;
       }
       // อีเมลคือกุญแจของ forgot/reset และ Google Sign-In → ต้องไม่ซ้ำ (กันเดาบัญชีผิด)
-      const emailClash = await tx
-        .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
-        .get(email);
-      if (emailClash) {
-        taken = "emailTaken";
-        return;
+      if (email) {
+        const emailClash = await tx
+          .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+          .get(email);
+        if (emailClash) {
+          taken = "emailTaken";
+          return;
+        }
       }
       // คอลัมน์ NOT NULL ที่ไม่มี default: name / initial / created_at (ตรวจจาก schema จริง)
       await tx.prepare(

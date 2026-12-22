@@ -16,7 +16,6 @@ const ERRORS: Record<string, string> = {
   long: "รหัสผ่านยาวเกินไป",
   terms: "กรุณายอมรับเงื่อนไขการใช้งานก่อนสมัครสมาชิก",
   email: "รูปแบบอีเมลไม่ถูกต้อง",
-  emailRequired: "กรุณากรอกอีเมล",
   emailTaken: "อีเมลนี้ถูกใช้กับบัญชีอื่นแล้ว",
   slow: "สมัครถี่เกินไป (ชื่อผู้ใช้ อีเมล หรือเครือข่ายนี้) — กรุณารอสักครู่แล้วลองใหม่",
 };
@@ -81,8 +80,8 @@ export default function RegisterForm({ githubHref }: { githubHref?: string | nul
           {confirmLive && <span className="field-error">รหัสผ่านสองช่องยังไม่ตรงกัน</span>}
           {clientErrors.confirm && <span className="field-error">{clientErrors.confirm}</span>}
         </label>
-        <label className="field">อีเมล
-          <input name="email" type="email" autoComplete="email" placeholder="you@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="field">อีเมล (ไม่บังคับ)
+          <input name="email" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <span className="field-note">ใช้สำหรับรับลิงก์ตั้งรหัสผ่านใหม่ และเข้าสู่ระบบด้วย Google</span>
         </label>
         <label className="check-line">
