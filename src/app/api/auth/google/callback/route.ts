@@ -41,40 +41,92 @@ function fail(req: NextRequest): NextResponse {
   return res;
 }
 
-/** หา/สร้างบัญชีจากอีเมล Google ที่ยืนยันแล้ว — ต้องอยู่ใน transaction เดียวเพื่อกัน race */
+/** หา/สร้างบัญชีจากอีเมล Google ที่ยืนยันแล้ว — ห้ามผูกกับบัญชีที่ยังไม่ยืนยันอีเมลเด็ดขาด (กัน Pre-Account Takeover) */
 async function resolveUser(email: string, payload: JWTPayload): Promise<Resolution> {
-  return transaction(async tx => {
+  // คำนวณ scrypt นอก transaction เพื่อไม่ถือ row/advisory lock นานเกินจำเป็นหากต้องสร้างบัญชีใหม่
+  const randomPasswordHash = await hashPassword(randomBytes(32).toString("hex"));
+
+  return transaction(async (tx) => {
+    await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${email.toLowerCase()}`);
+
+    // ล้าง pending_email ที่ยังไม่ยืนยันของบัญชีอื่นซึ่งพยายามขอใช้อีเมลนี้ค้างไว้
+    await tx
+      .prepare(
+        `UPDATE users
+         SET pending_email = '',
+             email_verify_token_hash = NULL,
+             email_verify_expires_at = NULL
+         WHERE pending_email <> '' AND lower(pending_email) = lower(?)`,
+      )
+      .run(email);
+
     const rows = await tx
-      .prepare("SELECT id, banned FROM users WHERE lower(email) = lower(?) ORDER BY created_at")
-      .all<{ id: string; banned: number | boolean | null }>(email);
-    // อีเมลซ้ำหลายบัญชี = แยกไม่ได้ → ปฏิเสธ ไม่เดา
-    if (rows.length > 1) return { ok: false as const };
-    if (rows.length === 1) {
-      if (rows[0].banned) return { ok: false as const };
-      await tx.prepare("UPDATE users SET social_google = 1 WHERE id = ?").run(rows[0].id);
-      return { ok: true as const, id: rows[0].id };
+      .prepare(
+        `SELECT id, banned, coalesce(email_verified, false) AS email_verified
+         FROM users
+         WHERE email <> '' AND lower(email) = lower(?)
+         ORDER BY created_at
+         FOR UPDATE`,
+      )
+      .all<{ id: string; banned: number | boolean | null; email_verified: boolean | number | null }>(email);
+
+    const isVerified = (v: boolean | number | null) => v === true || v === 1;
+    const verifiedRows = rows.filter((r) => isVerified(r.email_verified));
+    const unverifiedRows = rows.filter((r) => !isVerified(r.email_verified));
+
+    // อีเมลที่ยืนยันแล้วซ้ำหลายบัญชี = แยกไม่ได้ → ปฏิเสธแบบ fail-closed
+    if (verifiedRows.length > 1) return { ok: false as const };
+
+    // หากมีบัญชีที่สมัครดักจองอีเมลนี้ไว้แต่ยังไม่ยืนยัน (email_verified = false):
+    // ห้าม auto-link เด็ดขาด และปลดอีเมลที่ยังไม่ยืนยันออกจากบัญชีนั้นเพื่อไม่ให้รหัสผ่าน/session ของผู้ดักจองเข้าถึงบัญชี OAuth ได้
+    if (unverifiedRows.length > 0) {
+      await tx
+        .prepare(
+          `UPDATE users
+           SET email = '',
+               email_verified = false,
+               email_verified_at = NULL,
+               email_verify_token_hash = CASE WHEN coalesce(pending_email, '') = '' THEN NULL ELSE email_verify_token_hash END,
+               email_verify_expires_at = CASE WHEN coalesce(pending_email, '') = '' THEN NULL ELSE email_verify_expires_at END
+           WHERE email <> '' AND coalesce(email_verified, false) = false AND lower(email) = lower(?)`,
+        )
+        .run(email);
     }
 
-    const name = (typeof payload.name === "string" ? payload.name : "").trim().slice(0, 60)
-      || email.split("@")[0];
+    if (verifiedRows.length === 1) {
+      if (verifiedRows[0].banned) return { ok: false as const };
+      await tx.prepare("UPDATE users SET social_google = 1 WHERE id = ?").run(verifiedRows[0].id);
+      return { ok: true as const, id: verifiedRows[0].id };
+    }
+
+    const name =
+      (typeof payload.name === "string" ? payload.name : "").trim().slice(0, 60) || email.split("@")[0];
     const initial = (Array.from(name)[0] ?? "U").toUpperCase();
-    // รหัสผ่านสุ่มที่ไม่รู้ค่า: เข้าสู่ระบบด้วยรหัสผ่านไม่ได้ แต่คงเงื่อนไข session เดิม (ต้องมี password_hash)
-    const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
 
     let base = email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20);
     if (!/^[a-z0-9_]{3,24}$/.test(base)) base = `user_${randomBytes(3).toString("hex")}`;
 
-    for (let i = 1; i <= 5; i++) {
-      const suffix = i === 1 ? "" : `_${i}`;
-      const candidate = `${base.slice(0, 24 - suffix.length)}${suffix}`;
+    const candidates = [
+      base,
+      ...[2, 3, 4, 5].map((i) => `${base.slice(0, 24 - `_${i}`.length)}_${i}`),
+      `${base.slice(0, 17)}_${randomBytes(3).toString("hex")}`,
+    ];
+
+    for (const candidate of candidates) {
       const clash = await tx.prepare("SELECT id FROM users WHERE lower(username) = lower(?)").get(candidate);
       if (clash) continue;
       const id = uid();
       try {
-        await tx.prepare(
-          `INSERT INTO users (id, username, name, initial, password_hash, email, social_google, banned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)`,
-        ).run(id, candidate, name, initial, passwordHash, email, now());
+        await tx
+          .prepare(
+            `INSERT INTO users (
+               id, username, name, initial, password_hash, email,
+               email_verified, email_verified_at, pending_email,
+               social_google, banned, created_at
+             )
+             VALUES (?, ?, ?, ?, ?, ?, true, now(), '', 1, 0, ?)`,
+          )
+          .run(id, candidate, name, initial, randomPasswordHash, email, now());
         return { ok: true as const, id };
       } catch (err) {
         const e = err as { code?: string; message?: string };

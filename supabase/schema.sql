@@ -35,7 +35,13 @@ create table if not exists public.users (
   username_changed_at text default '',
   created_at text not null,
   reset_token_hash text,
-  reset_expires_at timestamptz
+  reset_expires_at timestamptz,
+  is_admin boolean not null default false,
+  email_verified boolean not null default false,
+  email_verified_at timestamptz,
+  pending_email text not null default '',
+  email_verify_token_hash text,
+  email_verify_expires_at timestamptz
 );
 
 create table if not exists public.projects (
@@ -431,8 +437,10 @@ END $$;
 -- ---- 2026-12-20: Unique Indexes & Performance Indexes (Backend Hardening) ----
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_lower_username
   ON public.users (lower(username));
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_lower_email
-  ON public.users (lower(email)) WHERE email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_lower_verified_email
+  ON public.users (lower(email)) WHERE email <> '' AND email_verified = true;
+CREATE INDEX IF NOT EXISTS idx_users_email_verify_token
+  ON public.users (email_verify_token_hash) WHERE email_verify_token_hash IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_project_links_project_kind
   ON public.project_links (project_id, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_reports_unique_user_reporter

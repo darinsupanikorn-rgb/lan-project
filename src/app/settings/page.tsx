@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import PasswordInput from "@/components/PasswordInput";
 import UploadField from "@/components/UploadField";
 import {
+  cancelPendingEmailAction,
   deleteAccountAction,
+  resendEmailVerificationAction,
   updateAppearanceAction,
   updateNotificationsAction,
   updatePasswordAction,
@@ -47,6 +49,10 @@ const TZ = [
 
 const MESSAGES: Record<string, string> = {
   profile: "บันทึกโปรไฟล์แล้ว",
+  email_pending:
+    "บันทึกโปรไฟล์แล้ว — ส่งลิงก์ยืนยันไปยังอีเมลใหม่แล้ว อีเมลหลักจะเปลี่ยนเมื่อคลิกลิงก์ยืนยัน",
+  email_resent: "ส่งลิงก์ยืนยันอีเมลอีกครั้งแล้ว กรุณาตรวจสอบกล่องจดหมายของคุณ",
+  email_cancelled: "ยกเลิกคำขอเปลี่ยนอีเมลที่รอยืนยันแล้ว",
   password: "ตั้งรหัสผ่านใหม่แล้ว",
   security: "บันทึกการตั้งค่าความปลอดภัยแล้ว",
   notifications: "บันทึกการแจ้งเตือนแล้ว",
@@ -64,6 +70,9 @@ const ERRORS: Record<string, string> = {
   username_format: "ชื่อผู้ใช้ต้องเป็น a–z, 0–9 หรือ _ ยาว 3–24 ตัว",
   username_taken: "ชื่อผู้ใช้นี้มีคนใช้แล้ว",
   username_cooldown: "เปลี่ยนชื่อผู้ใช้ได้เดือนละครั้ง",
+  email_format: "รูปแบบอีเมลไม่ถูกต้อง",
+  email_taken: "อีเมลนี้ได้รับการยืนยันกับบัญชีอื่นไปแล้ว",
+  email_slow: "ส่งลิงก์ยืนยันอีเมลถี่เกินไป กรุณารอสักครู่แล้วลองใหม่",
 };
 
 export default async function SettingsPage({
@@ -90,6 +99,16 @@ export default async function SettingsPage({
           year: "2-digit",
         })}`
       : "a–z, 0–9 หรือ _ · ยาว 3–24 ตัว";
+
+  const emailStatusNote = user.socialGoogle
+    ? "เชื่อมต่อกับบัญชี Google (ยืนยันแล้ว)"
+    : user.pendingEmail
+      ? `อีเมลหลักปัจจุบัน: ${user.email || "ยังไม่ได้ตั้ง"} · รอยืนยัน: ${user.pendingEmail}`
+      : user.email
+        ? user.emailVerified
+          ? "สถานะ: ยืนยันอีเมลแล้ว"
+          : "สถานะ: ยังไม่ยืนยันอีเมล (กรุณาคลิกลิงก์ยืนยันในอีเมล)"
+        : "เมื่อกรอกอีเมลใหม่ ระบบจะส่งลิงก์ยืนยันไปให้ก่อนเริ่มใช้งาน";
 
   return (
     <main className="narrow narrow-wide">
@@ -126,9 +145,54 @@ export default async function SettingsPage({
           <h2>โปรไฟล์</h2>
           <p>รูปโปรไฟล์ ชื่อที่แสดง ข้อมูลติดต่อ และประวัติย่อ</p>
         </div>
-        {saved === "profile" && <div className="alert ok">{MESSAGES.profile}</div>}
-        {error && ["avatar", "username_format", "username_taken", "username_cooldown"].includes(error) && ERRORS[error] && (
-          <div className="alert bad">{ERRORS[error]}</div>
+        {saved &&
+          ["profile", "email_pending", "email_resent", "email_cancelled"].includes(saved) &&
+          MESSAGES[saved] && <div className="alert ok">{MESSAGES[saved]}</div>}
+        {error &&
+          [
+            "avatar",
+            "username_format",
+            "username_taken",
+            "username_cooldown",
+            "email_format",
+            "email_taken",
+            "email_slow",
+          ].includes(error) &&
+          ERRORS[error] && <div className="alert bad">{ERRORS[error]}</div>}
+
+        {!user.socialGoogle && user.pendingEmail && (
+          <div className="alert">
+            <p style={{ margin: "0 0 8px" }}>
+              รอยืนยันการเปลี่ยนอีเมลเป็น <strong>{user.pendingEmail}</strong> — อีเมลหลักจะยังไม่เปลี่ยนจนกว่าจะคลิกลิงก์ในอีเมลนั้น
+            </p>
+            <div className="form-actions">
+              <form action={resendEmailVerificationAction}>
+                <button className="btn soft" type="submit">
+                  ส่งลิงก์ยืนยันอีกครั้ง
+                </button>
+              </form>
+              <form action={cancelPendingEmailAction}>
+                <button className="btn ghost" type="submit">
+                  ยกเลิกการเปลี่ยนอีเมล
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {!user.socialGoogle && !user.pendingEmail && user.email && !user.emailVerified && (
+          <div className="alert">
+            <p style={{ margin: "0 0 8px" }}>
+              อีเมล <strong>{user.email}</strong> ยังไม่ได้รับการยืนยัน — กรุณาคลิกลิงก์ในอีเมลเพื่อยืนยันตัวตน
+            </p>
+            <div className="form-actions">
+              <form action={resendEmailVerificationAction}>
+                <button className="btn soft" type="submit">
+                  ส่งลิงก์ยืนยันอีเมล
+                </button>
+              </form>
+            </div>
+          </div>
         )}
 
         <form className="form" action={updateProfileSettingsAction}>
@@ -307,7 +371,14 @@ export default async function SettingsPage({
           <div className="field-row">
             <label className="field">
               <span className="field-label">อีเมล</span>
-              <input name="email" type="email" defaultValue={user.email} placeholder="you@email.com" />
+              <input
+                name="email"
+                type="email"
+                defaultValue={user.email}
+                placeholder="you@email.com"
+                readOnly={user.socialGoogle}
+              />
+              <span className="field-note">{emailStatusNote}</span>
             </label>
             <label className="field">
               <span className="field-label">เบอร์โทร</span>

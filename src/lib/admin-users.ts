@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { adminEmails, adminUsernames } from "./admin";
+import { adminEmails, isAdminUser } from "./admin";
 
 /**
  * รายชื่อผู้ใช้ทั้งหมดสำหรับหน้า /admin/users (เฉพาะแอดมิน)
@@ -54,15 +54,15 @@ export async function listUsersForAdmin(
   }
 
   if (filter === "admin") {
-    const names = adminUsernames();
     const emails = adminEmails();
-    const parts: string[] = ["coalesce(u.role, '') = 'admin'"];
-    if (names.length) {
-      parts.push(`lower(u.username) IN (${names.map(() => "?").join(",")})`);
-      args.push(...names);
-    }
+    const parts: string[] = [
+      "coalesce(u.is_admin, false) = true",
+      "coalesce(u.role, '') = 'admin'",
+    ];
     if (emails.length) {
-      parts.push(`lower(coalesce(u.email, '')) IN (${emails.map(() => "?").join(",")})`);
+      parts.push(
+        `(coalesce(u.email_verified, false) = true AND lower(coalesce(u.email, '')) IN (${emails.map(() => "?").join(",")}))`,
+      );
       args.push(...emails);
     }
     where.push(`(${parts.join(" OR ")})`);
@@ -79,8 +79,10 @@ export async function listUsersForAdmin(
                 coalesce(u.avatar_b, '#0f9d58') AS avatar_b,
                 coalesce(u.avatar_url, '') AS avatar_url,
                 coalesce(u.email, '') AS email,
+                coalesce(u.email_verified, false) AS email_verified,
                 coalesce(u.banned, 0) AS banned,
                 coalesce(u.role, '') AS role,
+                coalesce(u.is_admin, false) AS is_admin,
                 coalesce(u.social_google, 0) AS social_google,
                 u.created_at,
                 (SELECT count(*) FROM projects p WHERE p.author_id = u.id) AS projects,
@@ -92,13 +94,13 @@ export async function listUsersForAdmin(
       .all<{
         id: string; username: string; name: string; initial: string;
         avatar_a: string; avatar_b: string; avatar_url: string;
-        email: string; banned: number | boolean; role: string; social_google: number;
+        email: string; email_verified: boolean | number;
+        banned: number | boolean; role: string; is_admin: boolean | number;
+        social_google: number;
         created_at: string; projects: number; followers: number;
       }>(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE),
   ]);
 
-  const adminNames = new Set(adminUsernames());
-  const adminEmailSet = new Set(adminEmails());
   const total = Number(countRow?.n ?? 0);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -115,10 +117,7 @@ export async function listUsersForAdmin(
       avatarUrl: r.avatar_url,
       email: r.email,
       banned: Boolean(r.banned),
-      isAdmin:
-        r.role === "admin" ||
-        adminNames.has(r.username.toLowerCase()) ||
-        (r.email !== "" && adminEmailSet.has(r.email.toLowerCase())),
+      isAdmin: isAdminUser(r),
       google: Number(r.social_google) === 1,
       projects: Number(r.projects),
       followers: Number(r.followers),

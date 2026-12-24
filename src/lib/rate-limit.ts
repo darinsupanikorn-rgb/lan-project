@@ -35,6 +35,12 @@ export const FORGOT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
 /** reset-password: 10 ความพยายาม/IP/15 นาที (token เป็น 256-bit อยู่แล้ว — กันเพิ่มอีกชั้น) */
 export const RESET_IP: WindowPolicy = { max: 10, windowSec: 15 * 60 };
 
+/** verify-email (ส่งลิงก์): 3 ครั้ง/อีเมลเป้าหมาย/15 นาที และ 10 ครั้ง/IP/ชั่วโมง */
+export const VERIFY_EMAIL_TARGET: WindowPolicy = { max: 3, windowSec: 15 * 60 };
+export const VERIFY_EMAIL_IP: WindowPolicy = { max: 10, windowSec: 60 * 60 };
+/** verify-email (กดลิงก์ยืนยัน): 20 ความพยายาม/IP/15 นาที */
+export const VERIFY_CONFIRM_IP: WindowPolicy = { max: 20, windowSec: 15 * 60 };
+
 /* ── นโยบายของ action ที่เขียนข้อมูล (ไม่ใช่ auth) ───────────────── */
 
 /** AI ask: 30 ครั้ง/ชั่วโมง ต่อ IP (ทั้งสมาชิกและผู้เยี่ยมชม) */

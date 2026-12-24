@@ -2,13 +2,19 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById } from "@/lib/queries";
-import { isAdminUser } from "@/lib/admin";
+import { isAdminSessionUser, isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
+import {
+  createEmailVerifyToken,
+  getRequestOrigin,
+  sendAppEmail,
+  sendVerificationEmail,
+} from "@/lib/mailer";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
@@ -26,6 +32,8 @@ import {
   REGISTER_IP,
   REPORT_IP,
   RESET_IP,
+  VERIFY_EMAIL_IP,
+  VERIFY_EMAIL_TARGET,
   attemptHash,
 } from "@/lib/rate-limit";
 import {
@@ -94,7 +102,7 @@ export async function registerAction(
   if (Buffer.byteLength(password) > 4096) return { error: "long", values };
 
   if (formData.get("terms") !== "on") return { error: "terms", values };
-  // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับบัญชีอื่น
+  // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับอีเมลที่ยืนยันแล้วของบัญชีอื่น
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
 
   // กันสแปมสมัคร: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
@@ -103,36 +111,44 @@ export async function registerAction(
   const ipKey = attemptHash("register", "any", ip);
   const userKey = attemptHash("register-user", username, "");
   const emailKey = email ? attemptHash("register-email", email, "") : "";
-  const [ipBlocked, userBlocked, emailBlocked] = await Promise.all([
+  const verifyTargetKey = email ? attemptHash("verify-email-target", email, "") : "";
+  const [ipBlocked, userBlocked, emailBlocked, verifyBlocked] = await Promise.all([
     isOverLimit(ipKey, "register", REGISTER_IP),
     isOverLimit(userKey, "register-user", REGISTER_IDENTITY),
     emailKey ? isOverLimit(emailKey, "register-email", REGISTER_IDENTITY) : Promise.resolve(false),
+    verifyTargetKey
+      ? isOverLimit(verifyTargetKey, "verify-email-target", VERIFY_EMAIL_TARGET)
+      : Promise.resolve(false),
   ]);
-  if (ipBlocked || userBlocked || emailBlocked) return { error: "slow", values };
+  if (ipBlocked || userBlocked || emailBlocked || verifyBlocked) return { error: "slow", values };
   await Promise.all([
     recordAttempt(ipKey, "register"),
     recordAttempt(userKey, "register-user"),
     ...(emailKey ? [recordAttempt(emailKey, "register-email")] : []),
+    ...(verifyTargetKey ? [recordAttempt(verifyTargetKey, "verify-email-target")] : []),
   ]);
 
-  // ตรวจชื่อ/อีเมลซ้ำก่อนคำนวณ scrypt (1 request = 1 scrypt แพง) แล้วยังเช็คซ้ำใน transaction กัน race
+  // ตรวจชื่อซ้ำและอีเมลที่ยืนยันแล้วซ้ำก่อนคำนวณ scrypt (แล้วยังเช็คซ้ำใน transaction กัน race)
   const clash = await db
     .prepare("SELECT id FROM users WHERE lower(username) = lower(?)")
     .get(username);
   if (clash) return { error: "taken", values };
   if (email) {
     const emailClash = await db
-      .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+      .prepare(
+        "SELECT id FROM users WHERE email <> '' AND coalesce(email_verified, false) = true AND lower(email) = lower(?)",
+      )
       .get(email);
     if (emailClash) return { error: "emailTaken", values };
   }
 
   const passwordHash = await hashPassword(password);
+  const verifyToken = email ? createEmailVerifyToken() : null;
 
   let taken = "";
   try {
-    await transaction(async tx => {
-      // ล็อกระดับ transaction ต่อชื่อผู้ใช้และอีเมล กัน race condition แม้ยังไม่ได้รัน SQL Unique Index
+    await transaction(async (tx) => {
+      // ล็อกระดับ transaction ต่อชื่อผู้ใช้และอีเมล กัน race condition
       await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
       if (email) await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${email.toLowerCase()}`);
       const clash = await tx
@@ -142,30 +158,53 @@ export async function registerAction(
         taken = "taken";
         return;
       }
-      // อีเมลคือกุญแจของ forgot/reset และ Google Sign-In → ต้องไม่ซ้ำ (กันเดาบัญชีผิด)
       if (email) {
         const emailClash = await tx
-          .prepare("SELECT id FROM users WHERE email <> '' AND lower(email) = lower(?)")
+          .prepare(
+            "SELECT id FROM users WHERE email <> '' AND coalesce(email_verified, false) = true AND lower(email) = lower(?)",
+          )
           .get(email);
         if (emailClash) {
           taken = "emailTaken";
           return;
         }
       }
-      // คอลัมน์ NOT NULL ที่ไม่มี default: name / initial / created_at (ตรวจจาก schema จริง)
-      await tx.prepare(
-        `INSERT INTO users (id, username, name, initial, password_hash, email, banned, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-      ).run(uid(), username, username, username.charAt(0).toUpperCase(), passwordHash, email, now());
+      // บัญชีสมัครผ่านฟอร์มเริ่มด้วย email_verified = false / email_verified_at = NULL เสมอ
+      await tx
+        .prepare(
+          `INSERT INTO users (
+             id, username, name, initial, password_hash, email,
+             email_verified, email_verified_at, pending_email,
+             email_verify_token_hash, email_verify_expires_at,
+             banned, created_at
+           )
+           VALUES (?, ?, ?, ?, ?, ?, false, NULL, '', ?, ?, 0, ?)`,
+        )
+        .run(
+          uid(),
+          username,
+          username,
+          username.charAt(0).toUpperCase(),
+          passwordHash,
+          email,
+          verifyToken?.hash ?? null,
+          verifyToken?.expiresAt ?? null,
+          now(),
+        );
     });
   } catch (err) {
     const e = err as { code?: string; message?: string };
     if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) {
-      return { error: "taken", values };
+      const isEmailConstraint = /email/i.test(e?.message ?? "");
+      return { error: isEmailConstraint ? "emailTaken" : "taken", values };
     }
     throw err;
   }
   if (taken) return { error: taken, values };
+
+  if (email && verifyToken) {
+    await sendVerificationEmail(email, verifyToken.token, "signup");
+  }
 
   const userId = await login(username, password);
   redirect(userId ? "/welcome" : "/login");
@@ -245,9 +284,14 @@ export async function forgotPasswordAction(formData: FormData) {
       ]);
       await sweepAttempts();
 
+      // รีเซ็ตรหัสผ่านอนุญาตเฉพาะอีเมลที่ได้รับการยืนยันแล้วเท่านั้น (email_verified = true)
       const user = await db
         .prepare(
-          "SELECT id, username, (reset_expires_at > now()) AS still_valid FROM users WHERE email <> '' AND lower(email) = lower(?)",
+          `SELECT id, username, (reset_expires_at > now()) AS still_valid
+           FROM users
+           WHERE email <> ''
+             AND coalesce(email_verified, false) = true
+             AND lower(email) = lower(?)`,
         )
         .get<{ id: string; username: string; still_valid: boolean }>(email);
       // ถ้ามีลิงก์ที่ยังไม่หมดอายุ: ไม่สร้างใหม่และไม่ส่งซ้ำ (เก็บเฉพาะ hash จึงส่งลิงก์เดิมซ้ำไม่ได้)
@@ -262,30 +306,14 @@ export async function forgotPasswordAction(formData: FormData) {
 
         const resendKey = (process.env.RESEND_API_KEY ?? "").trim();
         if (resendKey) {
-          const h = await headers();
-          const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-          const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
-          const link = `${proto}://${host}/reset?token=${token}`;
-          let sent = false;
-          try {
-            const res = await fetch("https://api.resend.com/emails", {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${resendKey}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                from: process.env.RESET_FROM_EMAIL ?? "onboarding@resend.dev",
-                to: [email],
-                subject: "รีเซ็ตรหัสผ่าน Lan Project",
-                text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
-              }),
-            });
-            sent = res.ok;
-            if (!res.ok) console.warn(`password reset email failed: status ${res.status}`);
-          } catch {
-            console.warn("password reset email failed: network error");
-          }
+          const origin = await getRequestOrigin();
+          const link = `${origin}/reset?token=${token}`;
+          const sent = await sendAppEmail({
+            to: email,
+            tag: "password-reset",
+            subject: "รีเซ็ตรหัสผ่าน Lan Project",
+            text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
+          });
           // ส่งไม่สำเร็จ → ล้าง token เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown (ไม่ทิ้งลิงก์ที่ไม่มีใครได้รับ)
           if (!sent) {
             await db
@@ -1280,7 +1308,7 @@ export async function deleteProjectAction(formData: FormData) {
 
 export async function adminSetModerationAction(formData: FormData) {
   const me = await getCurrentUser();
-  if (!me || !isAdminUser(me)) redirect("/");
+  if (!me || !(await isAdminSessionUser(me))) redirect("/");
   const projectId = String(formData.get("projectId") ?? "");
   const status = String(formData.get("status") ?? "");
   if (!projectId || !["approved", "rejected", "flagged"].includes(status)) {
@@ -1311,14 +1339,30 @@ export async function adminSetModerationAction(formData: FormData) {
  */
 export async function adminResolveUserReportAction(formData: FormData) {
   const me = await getCurrentUser();
-  if (!me || !isAdminUser(me)) redirect("/");
+  if (!me || !(await isAdminSessionUser(me))) redirect("/");
   const targetId = String(formData.get("targetId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (!targetId || !["confirm", "dismiss", "unban"].includes(decision)) redirect("/admin/moderation");
 
   const target = await db
-    .prepare("SELECT id, username, role, conduct FROM users WHERE id = ?")
-    .get<{ id: string; username: string; role: string | null; conduct: number | null }>(targetId);
+    .prepare(
+      `SELECT id, username, role,
+              coalesce(is_admin, false) AS is_admin,
+              email,
+              coalesce(email_verified, false) AS email_verified,
+              conduct
+       FROM users
+       WHERE id = ?`,
+    )
+    .get<{
+      id: string;
+      username: string;
+      role: string | null;
+      is_admin: boolean | number | null;
+      email: string | null;
+      email_verified: boolean | number | null;
+      conduct: number | null;
+    }>(targetId);
   if (!target) redirect("/admin/moderation");
 
   await transaction(async (tx) => {
@@ -1475,56 +1519,162 @@ export async function updateProfileSettingsAction(formData: FormData) {
     usernameChangedAt = now();
   }
 
-  // ป้องกันบัญชี Google Sign-In ล็อกเอาต์ตัวเอง (เพราะ OAuth ผูกบัญชีด้วยอีเมล) และห้ามตั้งอีเมลซ้ำกับบัญชีอื่น
-  let safeEmail = user.email;
+  // การจัดการอีเมล:
+  // - บัญชี Google คงอีเมลเดิมเสมอ (OAuth ผูกกับอีเมล Google ที่ยืนยันแล้ว)
+  // - หากลบอีเมลออก (ค่าว่าง) → ล้างทั้ง email, pending_email และสถานะยืนยัน
+  // - หากกรอกอีเมลใหม่ที่ต่างจากอีเมลหลักปัจจุบัน → ห้ามเขียนทับ users.email ทันที!
+  //   เก็บไว้ใน pending_email + สร้างโทเคนยืนยันแบบ SHA-256 (หมดอายุใน 24 ชม., single-use) แล้วส่งลิงก์ไปที่อีเมลใหม่
+  const emailInput = emailRaw.trim();
+  const currentEmail = (user.email ?? "").trim();
+  type EmailActionMode = "unchanged" | "clear" | "pending";
+  let emailMode: EmailActionMode = "unchanged";
+  let verifyToken: ReturnType<typeof createEmailVerifyToken> | null = null;
+  let verifyTargetKey = "";
+  let verifyIpKey = "";
+
   if (!user.socialGoogle) {
-    if (emailRaw === "") {
-      safeEmail = "";
-    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
-      safeEmail = emailRaw;
+    if (emailInput === "") {
+      if (currentEmail !== "" || user.pendingEmail !== "") {
+        emailMode = "clear";
+      }
+    } else if (emailInput.toLowerCase() !== currentEmail.toLowerCase()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)) {
+        redirect("/settings?error=email_format#profile");
+      }
+      const ip = await requestIp();
+      verifyTargetKey = attemptHash("verify-email-target", emailInput, "");
+      verifyIpKey = attemptHash("verify-email-ip", "", ip);
+      const [targetBlocked, ipBlocked] = await Promise.all([
+        isOverLimit(verifyTargetKey, "verify-email-target", VERIFY_EMAIL_TARGET),
+        isOverLimit(verifyIpKey, "verify-email-ip", VERIFY_EMAIL_IP),
+      ]);
+      if (targetBlocked || ipBlocked) {
+        redirect("/settings?error=email_slow#profile");
+      }
+      emailMode = "pending";
+      verifyToken = createEmailVerifyToken();
     }
   }
 
+  let txError = "";
   try {
     await transaction(async (tx) => {
       await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
-      if (safeEmail) {
-        await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${safeEmail.toLowerCase()}`);
-        const emailClash = await tx
-          .prepare("SELECT 1 AS x FROM users WHERE email <> '' AND lower(email) = lower(?) AND id <> ?")
-          .get(safeEmail, user.id);
-        if (emailClash) {
-          safeEmail = user.email;
-        }
-      }
       const userClash = await tx
         .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
         .get(username, user.id);
-      if (userClash) redirect("/settings?error=username_taken#profile");
+      if (userClash) {
+        txError = "username_taken";
+        return;
+      }
 
-      await tx.prepare(
-        `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
-           avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
-           username = ?, username_changed_at = ?
-         WHERE id = ?`,
-      ).run(
-        name || user.name,
-        bio,
-        safeEmail,
-        phone,
-        JSON.stringify(skills),
-        JSON.stringify(website ? [{ label: website, href: website }] : []),
-        pair[0],
-        pair[1],
-        role,
-        track,
-        age,
-        avatarUrl,
-        coverUrl,
-        username,
-        usernameChangedAt,
-        user.id,
-      );
+      if (emailMode === "pending" && verifyToken) {
+        await tx
+          .prepare("SELECT pg_advisory_xact_lock(hashtext(?))")
+          .get(`email:${emailInput.toLowerCase()}`);
+        const emailClash = await tx
+          .prepare(
+            `SELECT 1 AS x
+             FROM users
+             WHERE email <> ''
+               AND coalesce(email_verified, false) = true
+               AND lower(email) = lower(?)
+               AND id <> ?`,
+          )
+          .get(emailInput, user.id);
+        if (emailClash) {
+          txError = "email_taken";
+          return;
+        }
+        // ไม่เขียนทับคอลัมน์ email หลักจนกว่าผู้ใช้จะคลิกลิงก์ยืนยันจากกล่องจดหมายของอีเมลใหม่
+        await tx
+          .prepare(
+            `UPDATE users
+             SET name = ?, bio = ?, phone = ?, skills = ?, links = ?,
+                 avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
+                 username = ?, username_changed_at = ?,
+                 pending_email = ?, email_verify_token_hash = ?, email_verify_expires_at = ?
+             WHERE id = ?`,
+          )
+          .run(
+            name || user.name,
+            bio,
+            phone,
+            JSON.stringify(skills),
+            JSON.stringify(website ? [{ label: website, href: website }] : []),
+            pair[0],
+            pair[1],
+            role,
+            track,
+            age,
+            avatarUrl,
+            coverUrl,
+            username,
+            usernameChangedAt,
+            emailInput,
+            verifyToken.hash,
+            verifyToken.expiresAt,
+            user.id,
+          );
+        return;
+      }
+
+      if (emailMode === "clear") {
+        await tx
+          .prepare(
+            `UPDATE users
+             SET name = ?, bio = ?, email = '', email_verified = false, email_verified_at = NULL,
+                 pending_email = '', email_verify_token_hash = NULL, email_verify_expires_at = NULL,
+                 phone = ?, skills = ?, links = ?,
+                 avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
+                 username = ?, username_changed_at = ?
+             WHERE id = ?`,
+          )
+          .run(
+            name || user.name,
+            bio,
+            phone,
+            JSON.stringify(skills),
+            JSON.stringify(website ? [{ label: website, href: website }] : []),
+            pair[0],
+            pair[1],
+            role,
+            track,
+            age,
+            avatarUrl,
+            coverUrl,
+            username,
+            usernameChangedAt,
+            user.id,
+          );
+        return;
+      }
+
+      await tx
+        .prepare(
+          `UPDATE users
+           SET name = ?, bio = ?, phone = ?, skills = ?, links = ?,
+               avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
+               username = ?, username_changed_at = ?
+           WHERE id = ?`,
+        )
+        .run(
+          name || user.name,
+          bio,
+          phone,
+          JSON.stringify(skills),
+          JSON.stringify(website ? [{ label: website, href: website }] : []),
+          pair[0],
+          pair[1],
+          role,
+          track,
+          age,
+          avatarUrl,
+          coverUrl,
+          username,
+          usernameChangedAt,
+          user.id,
+        );
     });
   } catch (err) {
     const e = err as { code?: string; message?: string };
@@ -1534,10 +1684,101 @@ export async function updateProfileSettingsAction(formData: FormData) {
     throw err;
   }
 
+  if (txError) {
+    redirect(`/settings?error=${txError}#profile`);
+  }
+
+  if (emailMode === "pending" && verifyToken) {
+    await Promise.all([
+      recordAttempt(verifyTargetKey, "verify-email-target"),
+      recordAttempt(verifyIpKey, "verify-email-ip"),
+    ]);
+    await sweepAttempts();
+    await sendVerificationEmail(emailInput, verifyToken.token, "change");
+  }
+
   updateTag("home-feed");
   revalidatePath("/settings");
   revalidatePath(`/u/${username}`);
-  redirect("/settings?saved=profile#profile");
+  redirect(
+    emailMode === "pending" ? "/settings?saved=email_pending#profile" : "/settings?saved=profile#profile",
+  );
+}
+
+/** ส่งลิงก์ยืนยันอีเมลซ้ำ (สำหรับ pending_email ที่รอยืนยัน หรืออีเมลสมัครสมาชิกที่ยังไม่ยืนยัน) */
+export async function resendEmailVerificationAction() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+  if (user.socialGoogle) redirect("/settings#profile");
+
+  const isChange = user.pendingEmail.trim() !== "";
+  const targetEmail = (isChange ? user.pendingEmail : !user.emailVerified ? user.email : "").trim();
+  if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+    redirect("/settings#profile");
+  }
+
+  const ip = await requestIp();
+  const targetKey = attemptHash("verify-email-target", targetEmail, "");
+  const ipKey = attemptHash("verify-email-ip", "", ip);
+  const [targetBlocked, ipBlocked] = await Promise.all([
+    isOverLimit(targetKey, "verify-email-target", VERIFY_EMAIL_TARGET),
+    isOverLimit(ipKey, "verify-email-ip", VERIFY_EMAIL_IP),
+  ]);
+  if (targetBlocked || ipBlocked) {
+    redirect("/settings?error=email_slow#profile");
+  }
+
+  const emailClash = await db
+    .prepare(
+      `SELECT 1 AS x
+       FROM users
+       WHERE email <> ''
+         AND coalesce(email_verified, false) = true
+         AND lower(email) = lower(?)
+         AND id <> ?`,
+    )
+    .get(targetEmail, user.id);
+  if (emailClash) {
+    redirect("/settings?error=email_taken#profile");
+  }
+
+  const verifyToken = createEmailVerifyToken();
+  await db
+    .prepare(
+      "UPDATE users SET email_verify_token_hash = ?, email_verify_expires_at = ? WHERE id = ?",
+    )
+    .run(verifyToken.hash, verifyToken.expiresAt, user.id);
+
+  await Promise.all([
+    recordAttempt(targetKey, "verify-email-target"),
+    recordAttempt(ipKey, "verify-email-ip"),
+  ]);
+  await sweepAttempts();
+  await sendVerificationEmail(targetEmail, verifyToken.token, isChange ? "change" : "signup");
+
+  revalidatePath("/settings");
+  redirect("/settings?saved=email_resent#profile");
+}
+
+/** ยกเลิกคำขอเปลี่ยนอีเมลที่รอยืนยันอยู่ โดยคงอีเมลหลักเดิมไว้ตามปกติ */
+export async function cancelPendingEmailAction() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?next=/settings");
+  if (user.banned) redirect("/login?banned=1");
+
+  await db
+    .prepare(
+      `UPDATE users
+       SET pending_email = '',
+           email_verify_token_hash = NULL,
+           email_verify_expires_at = NULL
+       WHERE id = ?`,
+    )
+    .run(user.id);
+
+  revalidatePath("/settings");
+  redirect("/settings?saved=email_cancelled#profile");
 }
 
 export async function updatePasswordAction(formData: FormData) {

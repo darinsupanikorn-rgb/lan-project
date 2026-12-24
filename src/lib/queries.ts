@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
-import { adminSqlList } from "./admin";
+import { adminSqlCondition } from "./admin";
 import { db, uid } from "./db";
 import { hiddenUsernames } from "./hidden-users";
 import { hasValidLiveLink, sanitizeExternalHref } from "./links";
@@ -47,7 +47,10 @@ export type UserView = {
   interests: string[];
   conduct: number;
   banned: boolean;
+  isAdmin: boolean;
   email: string;
+  emailVerified: boolean;
+  pendingEmail: string;
   phone: string;
   hasPassword: boolean;
   twofa: boolean;
@@ -132,6 +135,9 @@ type UserRow = {
   avatar_b: string;
   verified: number;
   email: string | null;
+  email_verified?: boolean | number | null;
+  pending_email?: string | null;
+  is_admin?: boolean | number | null;
   phone: string | null;
   password_hash: string | null;
   twofa: number | null;
@@ -289,7 +295,10 @@ function toUser(row: UserRow, devRank: number, ownSettings = false, profileVisib
     playsTotal: row.plays_total ?? 0,
     conduct: row.conduct ?? 100,
     banned: row.banned === 1,
+    isAdmin: ownSettings && (row.is_admin === true || row.is_admin === 1 || row.role === "admin"),
     email: ownSettings ? row.email ?? "" : "",
+    emailVerified: ownSettings && (row.email_verified === true || row.email_verified === 1),
+    pendingEmail: ownSettings ? row.pending_email ?? "" : "",
     phone: ownSettings ? row.phone ?? "" : "",
     hasPassword: ownSettings && Boolean(row.password_hash),
     twofa: ownSettings && row.twofa === 1,
@@ -414,7 +423,7 @@ export const visibleOwner = `(u.visibility = 'public' OR u.id = viewer.id OR
 const visibleProjects = `(SELECT pr.* FROM projects pr JOIN users u ON u.id=pr.author_id
   CROSS JOIN (SELECT ?::text AS id) viewer WHERE ${visibleOwner}
   AND (coalesce(pr.moderation_status, 'approved') = 'approved' OR pr.author_id = viewer.id
-    OR EXISTS (SELECT 1 FROM users au WHERE au.id = viewer.id AND (au.role = 'admin' OR au.username IN (${adminSqlList()})))))`;
+    OR EXISTS (SELECT 1 FROM users au WHERE au.id = viewer.id AND ${adminSqlCondition("au")})))`;
 const PROJECT_SELECT = `
   SELECT p.*,
     (SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) AS likes,
