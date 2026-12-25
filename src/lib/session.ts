@@ -8,6 +8,7 @@ import { getUserById } from "./queries";
 const derive = promisify(scrypt);
 const COOKIE = "sila_session";
 export const SESSION_COOKIE = COOKIE;
+export const AUTH_MARKER_COOKIE = "sila_auth";
 const lifetime = 30 * 24 * 60 * 60;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -15,6 +16,20 @@ const digest = (token: string) => createHash("sha256").update(token).digest("hex
 export function sessionCookieOptions(maxAge = lifetime) {
   return {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
+}
+
+/**
+ * marker ระบุตัวตนแบบอ่านได้จาก JS (ไม่มี sensitive data — แค่ uid หรือ "guest")
+ * ใช้ให้แท็บอื่นรู้ว่า session เปลี่ยน (login/logout) แล้วสั่ง refresh layout
+ */
+export function authMarkerCookieOptions(maxAge = lifetime) {
+  return {
+    httpOnly: false,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
@@ -55,6 +70,7 @@ export async function login(username: string, password: string) {
   if (id) {
     store.delete("sila_uid");
     store.set(COOKIE, token, sessionCookieOptions());
+    store.set(AUTH_MARKER_COOKIE, id, authMarkerCookieOptions());
   }
   return id;
 }
@@ -74,6 +90,7 @@ export async function createSessionForUser(userId: string): Promise<void> {
   const token = await issueSession(userId, store.get(COOKIE)?.value ?? "");
   store.delete("sila_uid");
   store.set(COOKIE, token, sessionCookieOptions());
+  store.set(AUTH_MARKER_COOKIE, userId, authMarkerCookieOptions());
 }
 
 async function tokenHash() {
@@ -109,4 +126,5 @@ export async function clearSession() {
   if (hash) await db.prepare("DELETE FROM sila_private.sessions WHERE token_hash = ?").run(hash);
   store.delete(COOKIE);
   store.delete("sila_uid");
+  store.set(AUTH_MARKER_COOKIE, "guest", authMarkerCookieOptions());
 }
