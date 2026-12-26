@@ -7,8 +7,10 @@ export type DigestUser = {
   id: string;
   username: string;
   email: string;
-  /** เวลาที่ส่งสรุปล่าสุด (ISO) — null = ยังไม่เคยส่ง */
+  /** cursor ของ event ที่ส่งล่าสุด = เวลาเริ่มรอบ (ISO) — null = ยังไม่เคยส่ง */
   cursor: string | null;
+  /** เวลาที่รอบ digest ล่าสุดสแกนผู้ใช้นี้ (ISO) — ใช้หมุนเวียนคิว */
+  checkedAt?: string | null;
 };
 
 export type DigestEvent = {
@@ -31,9 +33,14 @@ export type DigestEmail = {
 export type DigestDeps = {
   baseUrl: string;
   limit?: number;
+  /** เวลาเริ่มรอบ (ISO) — ใช้เป็น cursor กันอีเวนต์ที่มาช้า/ชน ms หลุด; ไม่ระบุ = ใช้เวลา event ล่าสุด (พฤติกรรมเดิม) */
+  cursorAt?: string;
+  /** คืนผู้ใช้ที่เข้าเงื่อนไขทั้งหมด (runDigest จะเรียงคิว/ตัด limit เองจาก checkedAt) */
   listUsers(limit: number): Promise<DigestUser[]>;
   listEvents(user: DigestUser): Promise<DigestEvent[]>;
   markSent(userId: string, at: string): Promise<void>;
+  /** เรียกหลังประมวลผลผู้ใช้ทุกคนในรอบ (รวมไม่มีอีเวนต์/ส่งไม่สำเร็จ) — อัปเดตเวลาที่สแกนล่าสุด */
+  markChecked?(userId: string, at: string): Promise<void>;
   send(email: DigestEmail): Promise<boolean>;
   log?(message: string): void;
 };
@@ -139,13 +146,29 @@ export function buildDigest(
 }
 
 /**
+ * เรียงคิวผู้ใช้สำหรับรอบ digest: คนที่ยังไม่เคยถูกสแกน (checkedAt ว่าง) มาก่อน
+ * แล้วเรียงตามเวลาที่สแกนล่าสุดเก่าสุด → ใหม่สุด, เสมอกันตัดด้วย id
+ * ทำให้คนที่ไม่มี event ไม่ค้างหัวคิวถาวร (สแกนแล้วได้ checkedAt ใหม่ → ไปท้ายคิว)
+ */
+export function orderDigestUsers(users: DigestUser[]): DigestUser[] {
+  return [...users].sort((a, b) => {
+    const ca = a.checkedAt ?? "";
+    const cb = b.checkedAt ?? "";
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+/**
  * วนผู้ใช้ → รวมอีเวนต์ที่ยังไม่ส่ง → ส่ง 1 ฉบับ → บันทึก cursor
- * - ส่งไม่สำเร็จ = ไม่บันทึก (รอบหน้าลองใหม่)
- * - ไม่มีอีเวนต์ = ข้าม ไม่ส่ง
+ * - ส่งไม่สำเร็จ = ไม่บันทึก digest_sent_at (รอบหน้าลองใหม่) แต่บันทึก checkedAt เพื่อหมุนคิว
+ * - ไม่มีอีเวนต์ = ข้าม ไม่ส่ง (ยังบันทึก checkedAt เพื่อหมุนคิว)
  * - ไม่มีอีเมล = ข้าม
  */
 export async function runDigest(deps: DigestDeps): Promise<DigestResult> {
-  const users = await deps.listUsers(deps.limit ?? 200);
+  const limit = deps.limit ?? 200;
+  const users = orderDigestUsers(await deps.listUsers(limit)).slice(0, limit);
+  const checkedAt = deps.cursorAt ?? new Date().toISOString();
   const result: DigestResult = {
     users: users.length,
     sent: 0,
@@ -156,28 +179,33 @@ export async function runDigest(deps: DigestDeps): Promise<DigestResult> {
   };
 
   for (const user of users) {
-    if (!user.email.trim()) {
-      result.skippedNoEmail += 1;
-      continue;
-    }
+    try {
+      if (!user.email.trim()) {
+        result.skippedNoEmail += 1;
+        continue;
+      }
 
-    const events = dedupeEvents(await deps.listEvents(user));
-    if (events.length === 0) {
-      result.empty += 1;
-      continue;
-    }
+      const events = dedupeEvents(await deps.listEvents(user));
+      if (events.length === 0) {
+        result.empty += 1;
+        continue;
+      }
 
-    const message = buildDigest(user, events, deps.baseUrl);
-    const ok = await deps.send(message);
-    if (!ok) {
-      result.failed += 1;
-      deps.log?.(`digest failed: @${user.username}`);
-      continue;
-    }
+      const message = buildDigest(user, events, deps.baseUrl);
+      const ok = await deps.send(message);
+      if (!ok) {
+        result.failed += 1;
+        deps.log?.(`digest failed: @${user.username}`);
+        continue;
+      }
 
-    await deps.markSent(user.id, message.latestAt ?? events[0].at);
-    result.sent += 1;
-    result.events += events.length;
+      // cursor = เวลาเริ่มรอบ (runAt) กันอีเวนต์ที่มาช้า/ชน ms หลุดไปตลอด
+      await deps.markSent(user.id, deps.cursorAt ?? message.latestAt ?? events[0].at);
+      result.sent += 1;
+      result.events += events.length;
+    } finally {
+      await deps.markChecked?.(user.id, checkedAt);
+    }
   }
 
   return result;

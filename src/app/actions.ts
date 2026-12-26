@@ -10,6 +10,7 @@ import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
+import { safeLocalPath } from "@/lib/safe-path";
 import { resendConfigured, sendEmail } from "@/lib/email";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
@@ -45,7 +46,7 @@ import { clientIp as requestIp } from "@/lib/request-ip";
 
 export async function loginAction(formData: FormData) {
   const target = String(formData.get("next") ?? "");
-  const next = /^\/(?!\/)/.test(target) && !/[\\\s]/.test(target) ? target : "";
+  const next = safeLocalPath(target);
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
 
   // กันเดารหัสผ่าน: 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
@@ -1550,6 +1551,7 @@ export async function updatePasswordAction(formData: FormData) {
     await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
   });
   await clearSession();
+  revalidatePath("/", "layout");
   redirect("/login?changed=1&next=/settings");
 }
 
@@ -1850,7 +1852,7 @@ export async function createFeedbackAction(formData: FormData) {
   const contact = cleanUgcText(formData.get("contact"), 120, { singleLine: true });
   // เก็บหน้าเว็บที่ผู้ใช้ส่งมาจากได้เฉพาะ path ภายในเว็บ (กัน open redirect / ลิงก์ภายนอก)
   const rawPage = cleanUgcText(formData.get("pagePath"), 200, { singleLine: true });
-  const pagePath = /^\/(?!\/)/.test(rawPage) ? rawPage : "";
+  const pagePath = safeLocalPath(rawPage);
 
   if (body.length < 2) redirect("/feedback?error=missing");
 

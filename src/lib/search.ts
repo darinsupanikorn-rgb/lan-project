@@ -17,23 +17,6 @@ const GROUPS: string[][] = [
   ["工作总结", "งาน", "โปรเจค", "จัดการ", "ทีม"],
 ];
 
-/**
- * คำจากกลุ่มคำพ้องที่คำถาม "ตั้งใจ" trigger จริง — กลุ่มจะนับก็ต่อเมื่อ
- * มีคำในกลุ่มที่ยาวตั้งแต่ 3 ตัวอักษรปรากฏในคำถาม
- * (กันเคส substring สั้น ๆ อย่าง "ยา" ในคำว่า "อยาก" ไปดึงทั้งกลุ่มสุขภาพมา)
- */
-export function queryGroupTerms(q: string): string[] {
-  const raw = q.trim().toLowerCase();
-  if (!raw) return [];
-  const segs = new Set(thaiSegments(raw));
-  const found = new Set<string>();
-  for (const group of GROUPS) {
-    const hit = group.some((w) => w.length >= 3 && termMatchesText(w, raw, segs));
-    if (hit) group.forEach((w) => found.add(w.toLowerCase()));
-  }
-  return Array.from(found);
-}
-
 export function expandQuery(q: string): string[] {
   const raw = q.trim().toLowerCase();
   if (!raw) return [];
@@ -163,7 +146,7 @@ export function queryConcepts(q: string): QueryConcept[] {
   }
 
   for (const [term, weight] of Object.entries(TERM_WEIGHT)) {
-    if (seen.has(term) || !raw.includes(term)) continue;
+    if (seen.has(term) || !termMatchesText(term, raw, segs)) continue;
     seen.add(term);
     concepts.push({ label: `term:${term}`, terms: [{ term, weight }], weight });
   }
