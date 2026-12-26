@@ -66,7 +66,10 @@ export default function Topbar({
     if (user) void setThemePreferenceAction(next);
   }
 
-  const isChat = pathname.startsWith("/chat");
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+
+  // หน้า auth เป็นหน้าจอเดี่ยวตาม reference — ไม่ต้องมี topbar
+  if (isAuthPage) return null;
 
   return (
     <header className="topbar">
@@ -97,10 +100,6 @@ export default function Topbar({
           <Link href="/apps" className={pathname.startsWith("/apps") ? "on" : ""}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
             แอปทั้งหมด
-          </Link>
-          <Link href="/chat" className={isChat ? "on" : ""}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z" /><path d="M7 10h10M7 14h6" /></svg>
-            แชท
           </Link>
         </nav>
 

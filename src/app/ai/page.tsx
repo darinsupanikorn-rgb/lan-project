@@ -58,7 +58,7 @@ export default async function AiPage() {
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            <span>ออก</span>
+            <span>กลับ</span>
           </Link>
           <span className="ai-orb" aria-hidden="true">✦</span>
           <div className="chat-head-meta">
@@ -67,7 +67,7 @@ export default async function AiPage() {
           </div>
           {me && history.length > 0 && (
             <form action={clearAiAction} className="ai-clear-form">
-              <button className="btn soft ai-clear" type="submit">
+              <button className="ai-clear" type="submit">
                 ล้างแชท
               </button>
             </form>
@@ -149,9 +149,6 @@ export default async function AiPage() {
 
         {me ? null : <AiGuestChat suggestions={suggestions} notes={CARD_NOTES} />}
 
-        <p className="ai-note">
-          ผู้ช่วยนี้ตอบจากคู่มือการใช้งานและคลังโปรเจคบนเซิร์ฟเวอร์ของ Lan Project — คำถามของคุณจะถูกส่งไปยังเซิร์ฟเวอร์เพื่อประมวลผล และเมื่อเข้าสู่ระบบจะถูกเก็บไว้ในประวัติแชทของคุณ
-        </p>
           </div>
 
           {me && (
@@ -172,6 +169,10 @@ export default async function AiPage() {
               <p className="ai-hint">พิมพ์เองได้เลย แล้วกด “ส่ง” หรือกด Enter</p>
             </div>
           )}
+
+          <p className="ai-note">
+            ผู้ช่วยนี้ตอบจากคู่มือการใช้งานและคลังโปรเจคบนเซิร์ฟเวอร์ของ Lan Project — คำถามของคุณจะถูกส่งไปยังเซิร์ฟเวอร์เพื่อประมวลผล และเมื่อเข้าสู่ระบบจะถูกเก็บไว้ในประวัติแชทของคุณ
+          </p>
         </section>
       </div>
     </main>

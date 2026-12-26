@@ -10,6 +10,7 @@ import { isAdminUser } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
+import { resendConfigured, sendEmail } from "@/lib/email";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
 import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
@@ -263,32 +264,16 @@ export async function forgotPasswordAction(formData: FormData) {
           .prepare("UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?")
           .run(hash, expires, user.id);
 
-        const resendKey = (process.env.RESEND_API_KEY ?? "").trim();
-        if (resendKey) {
+        if (resendConfigured()) {
           const h = await headers();
           const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
           const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
           const link = `${proto}://${host}/reset?token=${token}`;
-          let sent = false;
-          try {
-            const res = await fetch("https://api.resend.com/emails", {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${resendKey}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                from: process.env.RESET_FROM_EMAIL ?? "onboarding@resend.dev",
-                to: [email],
-                subject: "รีเซ็ตรหัสผ่าน Lan Project",
-                text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
-              }),
-            });
-            sent = res.ok;
-            if (!res.ok) console.warn(`password reset email failed: status ${res.status}`);
-          } catch {
-            console.warn("password reset email failed: network error");
-          }
+          const sent = await sendEmail({
+            to: email,
+            subject: "รีเซ็ตรหัสผ่าน Lan Project",
+            text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
+          });
           // ส่งไม่สำเร็จ → ล้าง token เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown (ไม่ทิ้งลิงก์ที่ไม่มีใครได้รับ)
           if (!sent) {
             await db

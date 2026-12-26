@@ -54,6 +54,9 @@ export default function BottomNav({ user }: { user: UserView | null }) {
   const pathname = usePathname();
   const profileHref = user ? `/u/${user.username}` : "/login";
 
+  // หน้า auth แสดงการ์ดเดี่ยว ๆ ไม่มีแถบนำทางล่างมาทับ
+  if (pathname === "/login" || pathname === "/register") return null;
+
   // 5 ช่องสมดุล: 2 ซ้าย · ปุ่มลงโปรเจคกลาง · 2 ขวา (แชทบอทอยู่บนหัวเว็บข้างปุ่มธีม)
   const items = [
     { href: "/", icon: "home", label: "หน้าแรก" },
