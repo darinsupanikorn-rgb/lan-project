@@ -2,8 +2,8 @@ import { db } from "./db";
 
 /**
  * ภาพรวมการใช้งานสำหรับแดชบอร์ดแอดมิน (อ่านอย่างเดียว ไม่มีข้อมูลลับในล็อก)
- * หมายเหตุ: created_at เป็นข้อความ ISO (UTC) → แปลงเป็น timestamptz เฉพาะแถวที่รูปแบบถูกต้อง
- * และคิด "วันนี้" ตามเวลาไทย
+ * หมายเหตุ: created_at เป็นข้อความ ISO (UTC) → parse ฝั่ง JS เฉพาะแถวที่รูปแบบถูกต้อง
+ * (แถวเสียถูกข้าม ไม่ทำให้ query/cast พัง) และคิด "วันนี้" ตามเวลาไทย
  */
 
 export type AdminStats = {
@@ -65,6 +65,24 @@ const AUDIENCE_LABELS: Record<string, string> = {
   unknown: "ยังไม่ตอบ",
 };
 
+const DAY_MS = 86_400_000;
+
+/**
+ * แปลง created_at (text) เป็น Date แบบทนข้อมูลเสีย:
+ * ตรวจรูปแบบ ISO ก่อน แล้วค่อย parse — รูปแบบไม่ถูกต้อง/parse ไม่ได้ = null (ไม่ throw)
+ * (กัน cast ::timestamptz ใน SQL พังทั้งหน้า /admin เมื่อมีแถว created_at เสีย)
+ */
+export function parseIsoTimestamp(value: string | null | undefined): Date | null {
+  const s = (value ?? "").trim();
+  if (
+    !/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(s)
+  ) {
+    return null;
+  }
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? null : new Date(ms);
+}
+
 /** แยกช่วงอายุ (ไม่ระบุ = 0) + ค่าเฉลี่ยของคนที่ระบุอายุ */
 export function bucketAges(rows: { age: number; n: number }[]) {
   const byAge = new Map(rows.map((r) => [Number(r.age) || 0, Number(r.n)]));
@@ -118,8 +136,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     contentRow,
     recentRows,
     interestRows,
-    signupRows,
-    feedbackCountRow,
+    userCreatedRows,
+    feedbackCreatedRows,
     feedbackRows,
   ] = await Promise.all([
     db
@@ -127,15 +145,11 @@ export async function getAdminStats(): Promise<AdminStats> {
         `SELECT count(*) AS users,
            count(*) FILTER (WHERE coalesce(banned, 0) <> 0) AS banned,
            count(*) FILTER (WHERE email <> '') AS with_email,
-           count(*) FILTER (WHERE coalesce(social_google, 0) = 1) AS google,
-           count(*) FILTER (WHERE created_at::timestamptz >= date_trunc('day', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok') AS new_today,
-           count(*) FILTER (WHERE created_at::timestamptz >= now() - interval '7 days') AS new_7d,
-           count(*) FILTER (WHERE created_at::timestamptz >= now() - interval '30 days') AS new_30d
+           count(*) FILTER (WHERE coalesce(social_google, 0) = 1) AS google
          FROM users`,
       )
       .get<{
         users: number; banned: number; with_email: number; google: number;
-        new_today: number; new_7d: number; new_30d: number;
       }>(),
     db
       .prepare(
@@ -176,20 +190,11 @@ export async function getAdminStats(): Promise<AdminStats> {
       .prepare(`SELECT interests FROM onboarding WHERE done = 1`)
       .all<{ interests: string | null }>(),
     db
-      .prepare(
-        `SELECT to_char((created_at::timestamptz AT TIME ZONE 'Asia/Bangkok')::date, 'YYYY-MM-DD') AS d,
-                count(*) AS n
-         FROM users
-         WHERE created_at::timestamptz >= now() - interval '34 days'
-         GROUP BY 1`,
-      )
-      .all<{ d: string; n: number }>(),
+      .prepare(`SELECT created_at FROM users`)
+      .all<{ created_at: string | null }>(),
     db
-      .prepare(
-        `SELECT (SELECT count(*) FROM feedback) AS total,
-                (SELECT count(*) FROM feedback WHERE created_at::timestamptz >= now() - interval '7 days') AS last_7d`,
-      )
-      .get<{ total: number; last_7d: number }>(),
+      .prepare(`SELECT created_at FROM feedback`)
+      .all<{ created_at: string | null }>(),
     db
       .prepare(
         `SELECT f.id, f.kind, f.body, f.contact, f.page_path, f.created_at, u.username, u.name
@@ -218,8 +223,30 @@ export async function getAdminStats(): Promise<AdminStats> {
       month: "2-digit",
       day: "2-digit",
     }).format(date);
-  const countsByDay = new Map(signupRows.map((r) => [r.d, Number(r.n)]));
-  const dayDates = Array.from({ length: 30 }, (_, i) => new Date(Date.now() - (29 - i) * 86_400_000));
+  const now = new Date();
+  const nowMs = now.getTime();
+  const todayKey = dayKey(now);
+  const countsByDay = new Map<string, number>();
+  let newToday = 0;
+  let new7d = 0;
+  let new30d = 0;
+  for (const row of userCreatedRows) {
+    const at = parseIsoTimestamp(row.created_at);
+    if (!at) continue;
+    const key = dayKey(at);
+    if (key === todayKey) newToday += 1;
+    if (at.getTime() >= nowMs - 7 * DAY_MS) new7d += 1;
+    if (at.getTime() >= nowMs - 30 * DAY_MS) new30d += 1;
+    countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
+  }
+  const feedbackTotal = feedbackCreatedRows.length;
+  let feedbackLast7d = 0;
+  for (const row of feedbackCreatedRows) {
+    const at = parseIsoTimestamp(row.created_at);
+    if (!at) continue;
+    if (at.getTime() >= nowMs - 7 * DAY_MS) feedbackLast7d += 1;
+  }
+  const dayDates = Array.from({ length: 30 }, (_, i) => new Date(nowMs - (29 - i) * DAY_MS));
   const daily = dayDates.map((d) => countsByDay.get(dayKey(d)) ?? 0);
   const dayLabels = dayDates.map((d) =>
     new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric" }).format(d),
@@ -234,9 +261,9 @@ export async function getAdminStats(): Promise<AdminStats> {
       banned: totalsRow?.banned ?? 0,
       withEmail: totalsRow?.with_email ?? 0,
       google: totalsRow?.google ?? 0,
-      newToday: totalsRow?.new_today ?? 0,
-      new7d: totalsRow?.new_7d ?? 0,
-      new30d: totalsRow?.new_30d ?? 0,
+      newToday,
+      new7d,
+      new30d,
     },
     ageBuckets: buckets,
     averageAge,
@@ -262,8 +289,8 @@ export async function getAdminStats(): Promise<AdminStats> {
       google: Number(r.social_google) === 1,
     })),
     feedback: {
-      total: feedbackCountRow?.total ?? 0,
-      last7d: feedbackCountRow?.last_7d ?? 0,
+      total: feedbackTotal,
+      last7d: feedbackLast7d,
       recent: feedbackRows.map((r) => ({
         id: r.id,
         kind: r.kind,

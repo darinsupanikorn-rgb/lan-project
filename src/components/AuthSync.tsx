@@ -7,6 +7,8 @@ const AUTH_MARKER_COOKIE = "sila_auth";
 const AUTH_CHANNEL = "sila-auth";
 const REFRESH_COOLDOWN_MS = 3000;
 
+const AUTH_MARKER_MAX_AGE = 30 * 24 * 60 * 60;
+
 /** อ่าน marker จาก document.cookie (uid หรือ "guest") — ไม่มี cookie = guest */
 function readAuthMarker(): string {
   try {
@@ -17,6 +19,16 @@ function readAuthMarker(): string {
     return value || "guest";
   } catch {
     return "guest";
+  }
+}
+
+/** เขียน marker ฝั่ง client (ไม่ httpOnly) — ใช้ล้างเป็น guest เมื่อ session ถูกเพิกถอนจากที่อื่น */
+function writeAuthMarker(value: string) {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${AUTH_MARKER_COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=${AUTH_MARKER_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch {
+    /* ignore */
   }
 }
 
@@ -44,9 +56,13 @@ export default function AuthSync({ uid }: { uid: string }) {
     }
     const key = `${current}<-${marker}`;
     const now = Date.now();
-    if (lastRefresh.current.key === key && now - lastRefresh.current.at < REFRESH_COOLDOWN_MS) {
-      return;
-    }
+    const due = !(
+      lastRefresh.current.key === key && now - lastRefresh.current.at < REFRESH_COOLDOWN_MS
+    );
+    // layout ฝั่ง server เป็น guest แล้วแต่ marker ยังเป็น uid เดิม (session ถูกเพิกถอน/หมดอายุจากอุปกรณ์อื่น)
+    // → ล้าง marker เป็น "guest" หลัง refresh หนึ่งครั้ง กัน mismatch วนซ้ำทุก focus/visibilitychange
+    if (current === "guest") writeAuthMarker("guest");
+    if (!due) return;
     lastRefresh.current = { key, at: now };
     router.refresh();
   }, [router]);

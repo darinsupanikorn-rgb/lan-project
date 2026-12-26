@@ -22,7 +22,8 @@ function digestFromEmail(): string {
 /**
  * สรุปการแจ้งเตือนรายวันจาก likes/comments/follows
  * - ผู้ใช้ที่ไม่มีอีเมลหรือปิดรับอีเมลถูกกรองออกตั้งแต่ query
- * - ส่งแล้วบันทึก digest_sent_at = เวลาของอีเวนต์ล่าสุดที่ส่ง (กันส่งซ้ำ)
+ * - ส่งแล้วบันทึก digest_sent_at = เวลาเริ่มรอบ runAt (cursor กันส่งซ้ำ/กันอีเวนต์ชน ms หลุด)
+ * - ทุกครั้งที่สแกนผู้ใช้ บันทึก digest_checked_at = runAt เพื่อหมุนเวียนคิวไม่ให้คนไม่มีอีเวนต์แย่งคิว
  * - dry=true (สำหรับทดสอบผ่าน cron ที่มี secret): ไม่ส่งจริงและไม่เขียน DB
  */
 export async function runNotificationDigest(opts: { dry?: boolean } = {}): Promise<DigestRunResult> {
@@ -39,19 +40,19 @@ export async function runNotificationDigest(opts: { dry?: boolean } = {}): Promi
   const deps: DigestDeps = {
     baseUrl: SITE_URL,
     limit: 200,
+    cursorAt: runAt,
 
-    listUsers: (limit) =>
+    listUsers: () =>
       db
         .prepare(
-          `SELECT id, username, email, digest_sent_at AS cursor
+          `SELECT id, username, email, digest_sent_at AS cursor,
+                  digest_checked_at AS "checkedAt"
            FROM users
            WHERE email <> ''
              AND coalesce(notify_email, 1) = 1
-             AND coalesce(banned, 0) = 0
-           ORDER BY digest_sent_at ASC NULLS FIRST
-           LIMIT ?`,
+             AND coalesce(banned, 0) = 0`,
         )
-        .all<DigestUser>(limit),
+        .all<DigestUser>(),
 
     listEvents: async (user) => {
       const since = user.cursor && user.cursor > floor ? user.cursor : floor;
@@ -137,6 +138,11 @@ export async function runNotificationDigest(opts: { dry?: boolean } = {}): Promi
            WHERE id = ? AND (digest_sent_at IS NULL OR digest_sent_at < ?)`,
         )
         .run(at, userId, at);
+    },
+
+    markChecked: async (userId, at) => {
+      if (dry) return;
+      await db.prepare(`UPDATE users SET digest_checked_at = ? WHERE id = ?`).run(at, userId);
     },
 
     send: async (message) => {

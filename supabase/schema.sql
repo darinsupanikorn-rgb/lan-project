@@ -37,7 +37,9 @@ create table if not exists public.users (
   reset_token_hash text,
   reset_expires_at timestamptz,
   -- cursor ของอีเมลสรุปการแจ้งเตือนรายวัน (ISO time) — ส่งแล้วอัปเดตเพื่อกันส่งซ้ำ
-  digest_sent_at text
+  digest_sent_at text,
+  -- เวลาที่รอบ digest ล่าสุดสแกนผู้ใช้นี้ (ISO time) — ใช้หมุนเวียนคิวไม่ให้คนไม่มี event แย่งคิว
+  digest_checked_at text
 );
 
 create table if not exists public.projects (
@@ -403,6 +405,19 @@ CREATE TABLE IF NOT EXISTS public.mt_tx (
   created_at text DEFAULT ''
 );
 
+-- ---- 2026-12-22: กล่องความคิดเห็น (site feedback) — sync กับ 2026-12-22-feedback.sql ----
+create table if not exists public.feedback (
+  id text primary key,
+  user_id text references public.users (id) on delete set null,
+  kind text not null default 'other',
+  body text not null,
+  contact text not null default '',
+  page_path text not null default '',
+  status text not null default 'open',
+  created_at text not null
+);
+create index if not exists idx_feedback_created_at on public.feedback (created_at desc);
+
 -- plays ถูกใช้ใน actions.ts (ping play) และ queries.ts (SUM(plays))
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS plays integer DEFAULT 0;
 
@@ -410,7 +425,7 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS plays integer DEFAULT 0;
 DO $$ DECLARE name text; BEGIN
   FOREACH name IN ARRAY ARRAY['onboarding','blocks','profile_reviews','market_items',
     'gc_posts','gc_comments','gc_likes','mb_rooms','mb_scores','study_tasks','period_logs',
-    'rr_rooms','rr_bookings','mt_goal','mt_tx',
+    'rr_rooms','rr_bookings','mt_goal','mt_tx','feedback',
     'project_ping_dedupes','login_attempts','comment_likes','game_sessions'] LOOP
     IF to_regclass(format('public.%I',name)) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated',name);
@@ -456,3 +471,10 @@ CREATE INDEX IF NOT EXISTS idx_follows_following_created
   ON public.follows (following_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_comment_likes_comment
   ON public.comment_likes (comment_id);
+
+-- ---- 2026-12-22/26: notification digest indexes ----
+CREATE INDEX IF NOT EXISTS idx_users_digest_sent_at
+  ON public.users (digest_sent_at)
+  WHERE digest_sent_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_digest_checked_at
+  ON public.users (digest_checked_at ASC NULLS FIRST, id ASC);

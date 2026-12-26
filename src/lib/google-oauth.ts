@@ -23,11 +23,8 @@ export function googleCookieOptions() {
   };
 }
 
-/** กติกาเดียวกับ loginAction: รับเฉพาะ path ภายในเว็บ */
-export function sanitizeNext(target: string | null | undefined): string {
-  const t = target ?? "";
-  return /^\/(?!\/)/.test(t) && !/[\\\s]/.test(t) ? t : "";
-}
+/** กติกาเดียวกับ loginAction: รับเฉพาะ path ภายในเว็บ (helper กลางอยู่ที่ ./safe-path) */
+export { sanitizeNext } from "./safe-path";
 
 /**
  * redirect URI ต้องตรงกับที่ลงทะเบียนใน Google Cloud Console เป๊ะ

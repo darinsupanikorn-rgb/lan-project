@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createFeedbackAction } from "@/app/actions";
+import { safeLocalPath } from "@/lib/safe-path";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata = { title: "ส่งความคิดเห็น — Lan Project" };
@@ -17,7 +18,7 @@ export default async function FeedbackPage({
   searchParams: Promise<{ sent?: string; error?: string; from?: string }>;
 }) {
   const { sent, error, from } = await searchParams;
-  const safeFrom = from && /^\/(?!\/)/.test(from) ? from : "";
+  const safeFrom = safeLocalPath(from);
 
   if (sent) {
     return (
