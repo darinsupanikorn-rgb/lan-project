@@ -60,9 +60,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pg", "sharp"],
   experimental: {
     serverActions: { bodySizeLimit: "16mb" },
-    // เก็บหน้าเพจที่เพิ่งเปิดไว้ 30 วิใน client cache → เปลี่ยนหน้าไปกลับไม่ต้องโหลดใหม่ทุกครั้ง
-    // (การกระทำที่แก้ข้อมูลเรียก revalidatePath อยู่แล้ว จึงเห็นของใหม่ทันที)
-    staleTimes: { dynamic: 30, static: 300 },
+    // dynamic: 0 — ห้าม replay หน้า dynamic จาก client cache ข้ามแท็บ
+    // (เดิม dynamic: 30 ทำให้แท็บที่ค้างอยู่แสดงหน้า/ประวัติของผู้ใช้คนเดิมหลัง logout ในแท็บอื่นได้)
+    // static: 300 — ไฟล์ static ยัง cache ได้ตามเดิม
+    staleTimes: { dynamic: 0, static: 300 },
   },
   turbopack: {
     rules: {

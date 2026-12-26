@@ -4,6 +4,7 @@ import "./globals.css";
 import "./community.css";
 import "./compact.css";
 import AppShell from "@/components/AppShell";
+import AuthSync from "@/components/AuthSync";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
 import PwaRegister from "@/components/PwaRegister";
 import ScrollReveal from "@/components/ScrollReveal";
@@ -100,6 +101,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
+        <AuthSync uid={user?.id ?? "guest"} />
         <PwaRegister />
         <Splash />
         <ScrollReveal />

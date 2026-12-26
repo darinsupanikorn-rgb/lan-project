@@ -64,6 +64,8 @@ export async function loginAction(formData: FormData) {
     redirect(`/login?error=credentials&next=${encodeURIComponent(next)}`);
   }
   await releaseLogin(key, reserved.accountRowId, reserved.ipRowId);
+  // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด (Next 16 revalidate เฉพาะแท็บที่เรียก action)
+  revalidatePath("/", "layout");
   if (next) redirect(next);
 
   // ผู้ใช้ใหม่ → ถามข้อมูลสั้น ๆ ก่อน
@@ -168,6 +170,7 @@ export async function registerAction(
   if (taken) return { error: taken, values };
 
   const userId = await login(username, password);
+  if (userId) revalidatePath("/", "layout");
   redirect(userId ? "/welcome" : "/login");
 }
 
@@ -335,11 +338,13 @@ export async function resetPasswordAction(formData: FormData) {
   });
   if (!done) redirect("/reset?error=invalid");
   await clearSession();
+  revalidatePath("/", "layout");
   redirect("/login?changed=1");
 }
 
 export async function logoutAction() {
   await clearSession();
+  revalidatePath("/", "layout");
   redirect("/");
 }
 

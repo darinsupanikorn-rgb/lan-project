@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { db, now, transaction, uid } from "@/lib/db";
@@ -162,6 +163,8 @@ export async function GET(req: NextRequest) {
   if (!resolution.ok) return fail(req);
 
   await createSessionForUser(resolution.id);
+  // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด
+  revalidatePath("/", "layout");
 
   const onboarding = await db
     .prepare("SELECT done FROM onboarding WHERE user_id = ?")
