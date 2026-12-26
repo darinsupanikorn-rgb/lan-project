@@ -1,0 +1,60 @@
+import Link from "next/link";
+import LogoMark from "@/components/LogoMark";
+
+function tabHref(base: "/login" | "/register", next?: string) {
+  return next ? `${base}?next=${encodeURIComponent(next)}` : base;
+}
+
+/**
+ * โครงหน้ากาก auth แบบเดียวกันทั้ง /login และ /register
+ * — การ์ดกลางจอ, โลโก้, หัวข้อ, แท็บสลับโหมด (คง query next), ที่ว่างสำหรับฟอร์ม
+ */
+export default function AuthFrame({
+  mode,
+  title,
+  subtitle,
+  next,
+  children,
+}: {
+  mode: "login" | "register";
+  title: string;
+  subtitle: string;
+  next?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="auth-v2">
+      <div className="auth-stage">
+        <section className="auth-panel" aria-labelledby="auth-heading">
+          <div className="auth-logo" aria-hidden="true">
+            <LogoMark size={28} />
+          </div>
+
+          <h1 className="auth-heading" id="auth-heading">{title}</h1>
+          <p className="auth-subtitle">{subtitle}</p>
+
+          <nav className="auth-tabs" aria-label="เข้าสู่ระบบหรือสมัครสมาชิก">
+            <Link
+              href={tabHref("/login", next)}
+              className={`auth-tab${mode === "login" ? " is-active" : ""}`}
+              aria-current={mode === "login" ? "page" : undefined}
+            >
+              เข้าสู่ระบบ
+            </Link>
+            <Link
+              href={tabHref("/register", next)}
+              className={`auth-tab${mode === "register" ? " is-active" : ""}`}
+              aria-current={mode === "register" ? "page" : undefined}
+            >
+              สมัครสมาชิก
+            </Link>
+          </nav>
+
+          <div className="auth-body">{children}</div>
+        </section>
+
+        <p className="auth-tagline">Lan Project · space ของนักพัฒนาและคนทั่วไป</p>
+      </div>
+    </main>
+  );
+}

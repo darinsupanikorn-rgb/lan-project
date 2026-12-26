@@ -35,7 +35,9 @@ create table if not exists public.users (
   username_changed_at text default '',
   created_at text not null,
   reset_token_hash text,
-  reset_expires_at timestamptz
+  reset_expires_at timestamptz,
+  -- cursor ของอีเมลสรุปการแจ้งเตือนรายวัน (ISO time) — ส่งแล้วอัปเดตเพื่อกันส่งซ้ำ
+  digest_sent_at text
 );
 
 create table if not exists public.projects (

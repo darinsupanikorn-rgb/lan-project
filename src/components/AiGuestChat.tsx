@@ -145,16 +145,16 @@ export default function AiGuestChat({
         >
           <input
             name="q"
-            placeholder="พิมพ์คำถามของคุณ… เช่น “ลงโปรเจคยังไง”"
+            placeholder="พิมพ์คำถามของคุณ…"
             aria-label="ถามผู้ช่วย"
             autoComplete="off"
             enterKeyHint="send"
           />
           <button className="btn primary ai-send" type="submit" disabled={pending}>
-            {pending ? "กำลังถาม…" : "ถาม"}
+            {pending ? "กำลังส่ง…" : "ส่ง"}
           </button>
         </form>
-        <p className="ai-hint">ดูประวัติย้อนหลังได้เมื่อเข้าสู่ระบบ</p>
+        <p className="ai-hint">พิมพ์แล้วกด “ส่ง” หรือ Enter</p>
       </div>
     </>
   );

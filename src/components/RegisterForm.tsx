@@ -6,6 +6,7 @@ import GoogleIcon from "@/components/GoogleIcon";
 import GitHubIcon from "@/components/GitHubIcon";
 import PasswordInput from "@/components/PasswordInput";
 import PendingSubmit from "@/components/PendingSubmit";
+import { ArrowRightIcon, LockIcon, MailIcon, UserIcon } from "@/components/AuthIcons";
 import { registerAction, type RegisterFormState } from "@/app/actions";
 
 const ERRORS: Record<string, string> = {
@@ -22,7 +23,11 @@ const ERRORS: Record<string, string> = {
 
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 
-export default function RegisterForm({ githubHref }: { githubHref?: string | null } = {}) {
+function withNext(base: string, next?: string) {
+  return next ? `${base}?next=${encodeURIComponent(next)}` : base;
+}
+
+export default function RegisterForm({ githubHref, next }: { githubHref?: string | null; next?: string } = {}) {
   const [state, formAction] = useActionState<RegisterFormState, FormData>(registerAction, null);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -57,56 +62,128 @@ export default function RegisterForm({ githubHref }: { githubHref?: string | nul
     setClientErrors({});
   }
 
+  const passwordError = passwordLive ? "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" : clientErrors.password;
+  const confirmError = confirmLive ? "รหัสผ่านสองช่องยังไม่ตรงกัน" : clientErrors.confirm;
+
   return (
     <>
       {state?.error && ERRORS[state.error] && (
         <p className="alert bad" role="alert">{ERRORS[state.error]}</p>
       )}
 
-      <form className="form" action={formAction} onSubmit={handleSubmit}>
-        <label className="field">ชื่อผู้ใช้
-          <input name="username" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} aria-invalid={usernameLive || undefined} />
-          <span className="field-note">ตัวพิมพ์เล็ก a-z, ตัวเลข, _ ยาว 3-24 ตัว</span>
-          {usernameLive && <span className="field-error">ชื่อผู้ใช้นี้ใช้ไม่ได้ — เหลือเฉพาะ a-z, 0-9, _ (3–24 ตัว)</span>}
-        </label>
-        <label className="field">รหัสผ่าน
-          <PasswordInput name="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
-          <span className="field-note">รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร และพิมพ์ให้ตรงกันทั้งสองช่อง</span>
-          {passwordLive && <span className="field-error">รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร</span>}
-          {clientErrors.password && <span className="field-error">{clientErrors.password}</span>}
-        </label>
-        <label className="field">ยืนยันรหัสผ่าน
-          <PasswordInput name="confirm" autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          {confirmLive && <span className="field-error">รหัสผ่านสองช่องยังไม่ตรงกัน</span>}
-          {clientErrors.confirm && <span className="field-error">{clientErrors.confirm}</span>}
-        </label>
-        <label className="field">อีเมล (ไม่บังคับ)
-          <input name="email" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <span className="field-note">ใช้สำหรับรับลิงก์ตั้งรหัสผ่านใหม่ และเข้าสู่ระบบด้วย Google</span>
-        </label>
+      <form className="form auth-form" action={formAction} onSubmit={handleSubmit}>
+        <div className="field">
+          <label className="field-label" htmlFor="reg-username">ชื่อผู้ใช้</label>
+          <div className="auth-input">
+            <UserIcon />
+            <input
+              id="reg-username"
+              name="username"
+              autoComplete="username"
+              placeholder="ชื่อผู้ใช้ของคุณ"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              aria-invalid={usernameLive || undefined}
+              aria-describedby={usernameLive ? "reg-username-error" : "reg-username-note"}
+            />
+          </div>
+          {usernameLive
+            ? <span className="field-error" id="reg-username-error">ชื่อผู้ใช้นี้ใช้ไม่ได้ — เหลือเฉพาะ a-z, 0-9, _ (3–24 ตัว)</span>
+            : <span className="field-note" id="reg-username-note">ตัวพิมพ์เล็ก a-z, ตัวเลข, _ ยาว 3-24 ตัว</span>}
+        </div>
+
+        <div className="field">
+          <label className="field-label" htmlFor="reg-password">รหัสผ่าน</label>
+          <div className="auth-input auth-input-eye">
+            <LockIcon />
+            <PasswordInput
+              id="reg-password"
+              name="password"
+              autoComplete="new-password"
+              placeholder="อย่างน้อย 8 ตัว"
+              minLength={8}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={Boolean(passwordError) || undefined}
+              aria-describedby={passwordError ? "reg-password-error" : "reg-password-note"}
+            />
+          </div>
+          {passwordError
+            ? <span className="field-error" id="reg-password-error">{passwordError}</span>
+            : <span className="field-note" id="reg-password-note">รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร และพิมพ์ให้ตรงกันทั้งสองช่อง</span>}
+        </div>
+
+        <div className="field">
+          <label className="field-label" htmlFor="reg-confirm">ยืนยันรหัสผ่าน</label>
+          <div className="auth-input auth-input-eye">
+            <LockIcon />
+            <PasswordInput
+              id="reg-confirm"
+              name="confirm"
+              autoComplete="new-password"
+              placeholder="พิมพ์อีกครั้ง"
+              minLength={8}
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              aria-invalid={Boolean(confirmError) || undefined}
+              aria-describedby={confirmError ? "reg-confirm-error" : undefined}
+            />
+          </div>
+          {confirmError && <span className="field-error" id="reg-confirm-error">{confirmError}</span>}
+        </div>
+
+        <div className="field">
+          <label className="field-label" htmlFor="reg-email">อีเมล (ไม่บังคับ)</label>
+          <div className="auth-input">
+            <MailIcon />
+            <input
+              id="reg-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-describedby="reg-email-note"
+            />
+          </div>
+          <span className="field-note" id="reg-email-note">ใช้สำหรับรับลิงก์ตั้งรหัสผ่านใหม่ และเข้าสู่ระบบด้วย Google</span>
+        </div>
+
         <label className="check-line">
           <input type="checkbox" name="terms" required />
           <span>
             ยอมรับ<Link href="/terms" target="_blank" rel="noopener noreferrer">เงื่อนไขการใช้งาน</Link>
           </span>
         </label>
-        <PendingSubmit pendingLabel="กำลังสมัคร…">สมัครสมาชิก</PendingSubmit>
+
+        <PendingSubmit className="btn auth-submit" pendingLabel="กำลังสมัคร…">
+          สมัครสมาชิก
+          <span className="auth-arrow"><ArrowRightIcon /></span>
+        </PendingSubmit>
       </form>
 
       <div className="auth-sep" aria-hidden="true"><span>หรือ</span></div>
-      <a className="btn ghost auth-google" href="/api/auth/google">
-        <GoogleIcon /> ดำเนินการต่อด้วย Google
-      </a>
-      {githubHref && (
-        <a className="btn ghost auth-google auth-github" href={githubHref}>
-          <GitHubIcon /> ดำเนินการต่อด้วย GitHub
+
+      <div className="auth-socials">
+        <a className="btn auth-social-main" href={withNext("/api/auth/google", next)}>
+          <GoogleIcon /> ดำเนินการต่อด้วย Google
         </a>
-      )}
+        {githubHref && (
+          <a className="btn auth-social-main auth-github" href={withNext(githubHref, next)}>
+            <GitHubIcon /> ดำเนินการต่อด้วย GitHub
+          </a>
+        )}
+      </div>
 
       <div className="auth-links">
         <span>มีบัญชีอยู่แล้ว?</span>
-        <Link className="btn ghost" href="/login">เข้าสู่ระบบ</Link>
-        <Link className="btn ghost" href="/">กลับไปดูหน้าแรก</Link>
+        <Link href={withNext("/login", next)}>เข้าสู่ระบบ</Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/">กลับไปดูหน้าแรก</Link>
       </div>
     </>
   );

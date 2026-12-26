@@ -1,4 +1,13 @@
-import { expandQuery, queryGroupTerms } from "./search";
+import {
+  MIN_RELEVANCE_COVERAGE,
+  MIN_RELEVANCE_SCORE,
+  problemQueryTerms,
+  queryConcepts,
+  relevanceScore,
+  segmentConcepts,
+  termMatchesText,
+  thaiSegments,
+} from "./search";
 import { searchProjects, type ProjectView } from "./queries";
 
 /**
@@ -165,31 +174,49 @@ export async function assist(q: string, viewerId?: string | null): Promise<AiRep
   }
 
   // ไม่ใช่คำถามเรื่องการใช้งาน → ค้นโปรเจคจากปัญหาที่เล่า
-  const terms = expandQuery(query);
-  const rawHits = await searchProjects(terms, viewerId);
+  const baseConcepts = queryConcepts(query);
+  const rawHits = await searchProjects(problemQueryTerms(query), viewerId);
 
-  // เกณฑ์ความเกี่ยวเนื่อง: นับเฉพาะคำเจตนาจากคำถามจริง —
-  // คำในกลุ่มคำพ้องที่คำถาม trigger ด้วยคำยาว ≥3 (บัญชี→รายรับ/รายจ่าย ถือว่าเกี่ยว)
-  // แต่กลุ่มที่ติดมาเพราะ substring สั้น ๆ (เช่น "ยา" ใน "อยาก" → กลุ่มสุขภาพ) ไม่นับ
-  const GENERIC = new Set(["งาน", "โปรเจค", "จัดการ", "ทีม", "工作总结"]);
-  const intentTerms = Array.from(
-    new Set([
-      ...queryGroupTerms(query),
-      ...query.split(/\s+/).filter((t) => t.length >= 3),
-      query,
-    ]),
-  ).filter((t) => {
-    const term = t.trim().toLowerCase();
-    return term.length >= 3 && !GENERIC.has(term);
+  // คำที่ตัดจากคำถามจริงถูกเพิ่มเป็น concept เสริมเฉพาะเมื่อปรากฏในผลลัพธ์หยาบ
+  const corpus = rawHits.map((p) => {
+    const text = [p.title, p.tagline, p.problem, p.category, p.tech.join(" ")]
+      .join(" ")
+      .toLowerCase();
+    return { lower: text, segs: new Set(thaiSegments(text)) };
   });
-  const isRelevant = (p: ProjectView) =>
-    intentTerms.some(
-      (t) =>
-        p.title.toLowerCase().includes(t) ||
-        p.tagline.toLowerCase().includes(t) ||
-        p.problem.toLowerCase().includes(t),
-    );
-  const hits = rawHits.filter(isRelevant).slice(0, 3);
+  const concepts = [
+    ...baseConcepts,
+    ...segmentConcepts(query, baseConcepts, (term) =>
+      corpus.some((f) => termMatchesText(term, f.lower, f.segs)),
+    ),
+  ];
+
+  // Precision ก่อน recall: ให้คะแนนแบบ concept ที่ match จริง (ไม่ใช่ substring),
+  // ถ่วงน้ำหนักคำเฉพาะ และต้องผ่านทั้งคะแนนขั้นต่ำและ coverage ของคำถาม
+  const scored = rawHits
+    .map((p) => ({
+      project: p,
+      ...relevanceScore(
+        {
+          title: p.title,
+          tagline: p.tagline,
+          problem: p.problem,
+          category: p.category,
+          tech: p.tech.join(" "),
+        },
+        concepts,
+      ),
+    }))
+    .filter(
+      (x) =>
+        x.score >= MIN_RELEVANCE_SCORE &&
+        x.coverage >= MIN_RELEVANCE_COVERAGE &&
+        // ต้องตอบครบทุกแนวคิดหลักของคำถาม (เช่น วิดีโอ + ตัดต่อ) ไม่ใช่จับได้แค่อย่างเดียว
+        baseConcepts.every((c) => x.matched.includes(c.label)),
+    )
+    .sort((a, b) => b.score - a.score);
+
+  const hits = scored.slice(0, 3).map((x) => x.project);
 
   if (hits.length > 0) {
     return {

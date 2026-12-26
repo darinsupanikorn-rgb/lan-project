@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import {
   Anuphan,
   IBM_Plex_Sans_Thai,
@@ -133,6 +134,9 @@ const smallFonts: SmallFont[] = [
 ];
 
 export default function FontTestPage() {
+  // หน้าทดลองฟอนต์มีไว้ตอนพัฒนาเท่านั้น — production ต้องเป็น 404
+  if (process.env.NODE_ENV === "production") notFound();
+
   return (
     <main className={`font-test ${allVars}`}>
       <header className="ft-head">

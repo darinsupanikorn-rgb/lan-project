@@ -111,6 +111,8 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readCollapsed, () => false);
+  // หน้า auth เป็นหน้าจอเดี่ยว: ไม่มี sidebar/footer/bottom nav
+  const isAuthPage = pathname === "/login" || pathname === "/register";
 
   // ---- มือถือ: เมนูสไลด์ (drawer) เปิดจากปุ่ม ☰ บน topbar ----
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -189,7 +191,7 @@ export default function AppShell({
   ];
 
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
+    <div className={`shell ${collapsed ? "collapsed" : ""} ${isAuthPage ? "shell-auth" : ""}`}>
       <aside className="shell-side">
         {user ? (
           <Link href={`/u/${user.username}`} className="side-user">
