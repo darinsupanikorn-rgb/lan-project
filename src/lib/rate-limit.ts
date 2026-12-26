@@ -47,6 +47,8 @@ export const MESSAGE_IP: WindowPolicy = { max: 60, windowSec: 60 * 60 };
 export const PROFILE_RATE_IP: WindowPolicy = { max: 30, windowSec: 60 * 60 };
 /** รายงานเนื้อหา/ผู้ใช้: 5 ครั้ง/ชั่วโมง ต่อ IP */
 export const REPORT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
+/** ความคิดเห็น (feedback): 10 ครั้ง/ชั่วโมง ต่อ IP */
+export const FEEDBACK_IP: WindowPolicy = { max: 10, windowSec: 60 * 60 };
 /** ถูกใจ (โปรเจค/คอมเมนต์): 120 ครั้ง/ชั่วโมง ต่อ IP */
 export const LIKE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
 /** เขียนข้อมูลในมินิเกม (โพสต์/ตลาด/ตารางเรียน/จองห้อง): 120 ครั้ง/ชั่วโมง ต่อ IP */

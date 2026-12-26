@@ -350,6 +350,7 @@ export default function AppShell({
             <Link href="/terms">เงื่อนไขการใช้งาน</Link>
             <Link href="/privacy">ความเป็นส่วนตัว</Link>
             <Link href="/help">ช่วยเหลือ</Link>
+            <Link href="/feedback">ส่งความคิดเห็น</Link>
           </nav>
         </footer>
       </div>
