@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import LogoMark from "@/components/LogoMark";
 import Avatar from "@/components/Avatar";
 import { BellIcon, MailIcon, MoonIcon, SunIcon } from "@/components/icons";
 import { logoutAction, setThemePreferenceAction } from "@/app/actions";
@@ -85,11 +84,9 @@ export default function Topbar({
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
-        <Link href="/" className="logo">
-          <span className="mark">
-            <LogoMark size={22} />
-          </span>
-          Lan Project
+        <Link href="/" className="logo" aria-label="Lan Project">
+          <img className="wm wm-l" src="/lan-wordmark.png" alt="ลาน." />
+          <img className="wm wm-d" src="/lan-wordmark-dark.png" alt="" aria-hidden="true" />
         </Link>
 
         <nav className="nav">

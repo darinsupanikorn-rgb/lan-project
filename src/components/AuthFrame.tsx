@@ -1,5 +1,4 @@
 import Link from "next/link";
-import LogoMark from "@/components/LogoMark";
 
 function tabHref(base: "/login" | "/register", next?: string) {
   return next ? `${base}?next=${encodeURIComponent(next)}` : base;
@@ -27,7 +26,8 @@ export default function AuthFrame({
       <div className="auth-stage">
         <section className="auth-panel" aria-labelledby="auth-heading">
           <div className="auth-logo" aria-hidden="true">
-            <LogoMark size={28} />
+            <img className="wm wm-l" src="/lan-wordmark.png" alt="" />
+            <img className="wm wm-d" src="/lan-wordmark-dark.png" alt="" />
           </div>
 
           <h1 className="auth-heading" id="auth-heading">{title}</h1>
