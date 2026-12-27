@@ -153,6 +153,41 @@ textarea {
   display: block;
 }
 
+/* ---------- โลโก้คำ "ลาน." (wordmark) — แทนข้อความแบรนด์ ---------- */
+.wm {
+  display: block;
+  width: auto;
+  height: 26px;
+}
+
+.logo .wm {
+  height: 28px;
+}
+
+/* โหมดมืดใช้ตัวอักษรสีฟ้าสว่างกว่า (คอนทราสต์บนพื้นเข้ม) */
+.wm-d {
+  display: none;
+}
+
+[data-theme="dark"] .wm-l {
+  display: none;
+}
+
+[data-theme="dark"] .wm-d {
+  display: block;
+}
+
+/* ยังไม่ตั้งธีม (ค่าเริ่มต้นตามระบบ) แต่ระบบเป็นโหมดมืด */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .wm-l {
+    display: none;
+  }
+
+  :root:not([data-theme]) .wm-d {
+    display: block;
+  }
+}
+
 .nav {
   display: flex;
   gap: 2px;
@@ -15564,16 +15599,14 @@ body:has(.chat-fs) {
 }
 
 .auth-logo {
-  width: 56px;
-  height: 56px;
   margin: 0 auto 16px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--a-line-2);
-  border-radius: 18px;
-  background: linear-gradient(180deg, var(--a-card-2), var(--a-card));
-  color: var(--a-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.auth-logo .wm {
+  height: 38px;
+  width: auto;
 }
 
 .auth-heading {
@@ -16038,10 +16071,11 @@ body:has(.chat-fs) {
   }
 
   .auth-logo {
-    width: 48px;
-    height: 48px;
     margin-bottom: 12px;
-    border-radius: 15px;
+  }
+
+  .auth-logo .wm {
+    height: 32px;
   }
 
   .auth-heading {

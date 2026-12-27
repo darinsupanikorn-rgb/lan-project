@@ -10,7 +10,7 @@ export const contentType = "image/png";
 export default async function OpenGraphImage() {
   let logoSrc = "";
   try {
-    const logoBuf = await fs.readFile(path.join(process.cwd(), "public", "logo.png"));
+    const logoBuf = await fs.readFile(path.join(process.cwd(), "public", "lan-wordmark-dark.png"));
     logoSrc = `data:image/png;base64,${logoBuf.toString("base64")}`;
   } catch {
     logoSrc = "";
@@ -36,10 +36,10 @@ export default async function OpenGraphImage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={logoSrc}
-              alt="Lan Project"
-              width={72}
-              height={72}
-              style={{ borderRadius: "18px", background: "#ffffff", padding: "8px" }}
+              alt="ลาน."
+              width={185}
+              height={62}
+              style={{ display: "block" }}
             />
           ) : (
             <div
