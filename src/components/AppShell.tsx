@@ -56,6 +56,12 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M10 8.5l-3.5 3.5L10 15.5M6.5 12H15" />
     </>
   ),
+  spark: (
+    <>
+      <path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z" />
+      <path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />
+    </>
+  ),
   chevron: (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -282,6 +288,13 @@ export default function AppShell({
         )}
 
         <nav>
+          {/* ผู้ช่วย AI: บนมือถือย้ายจากหัวเว็บมาไว้ในเมนูนี้ (หัวเว็บจะได้ไม่แน่น) */}
+          <div className="side-group">
+            <Link href="/ai" className={`side-link ${pathname === "/ai" ? "on" : ""}`} onClick={() => setDrawerOpen(false)}>
+              <Icon name="spark" />
+              <span className="side-label">ผู้ช่วย AI</span>
+            </Link>
+          </div>
           {groups.map((g) => (
             <div className="side-group" key={`drawer-${g.title}`}>
               <div className="side-group-title">{g.title}</div>

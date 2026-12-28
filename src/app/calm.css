@@ -620,3 +620,247 @@ h1,
     margin-top: 0;
   }
 }
+
+/* ============================================================
+   Calm pass รอบ 4 (2026-12-28) — มือถือ: สมดุล
+   หลัก 3 ข้อ:
+   1) ระยะห่างใช้แค่ 2 ขนาด: 12px (ของในกลุ่มเดียวกัน) และ 32px (ระหว่างกลุ่ม)
+   2) หัวเว็บ: ซ้าย = เมนู+โลโก้, ขวา = ไอคอน แล้วปุ่มเข้าสู่ระบบชิดขวาสุด
+   3) ของเด่นมีแค่ไม่กี่ชิ้น ที่เหลือเรียบ
+   ============================================================ */
+@media (max-width: 767px) {
+  /* ── หัวเว็บ ── */
+  .topbar-in {
+    gap: 4px !important;
+  }
+
+  /* ปุ่ม AI ย้ายไปอยู่ในเมนู ☰ แล้ว */
+  .topbar a.btn.tg[href="/ai"] {
+    display: none !important;
+  }
+
+  /* ปุ่มเข้าสู่ระบบ / รูปโปรไฟล์ → ชิดขวาสุดเสมอ (order มาก = ไปทางขวา) */
+  .topbar [data-tour="login"],
+  .topbar .topbar-account {
+    order: 10;
+    margin-left: 6px;
+  }
+
+  /* ── ระยะห่าง: 12px ในกลุ่ม / 32px ระหว่างกลุ่ม ── */
+  .home .search-sec {
+    margin: 12px 0 0 !important;
+  }
+
+  .home .chip-row {
+    margin-top: 12px !important;
+  }
+
+  .home [data-tour="hero"] {
+    margin-top: 32px;
+  }
+
+  .category-gallery,
+  .home .sec {
+    margin: 32px 0 0 !important;
+  }
+
+  .home .sec-head,
+  .category-gallery .sec-head {
+    margin-bottom: 12px !important;
+    align-items: center;
+  }
+
+  /* หัวข้อกับลิงก์ "ดูทั้งหมด": ขนาดเข้ากัน ไม่ใช่ตัวใหญ่ชนตัวจิ๋ว */
+  .home .sec-head h2,
+  .sec-head h2 {
+    font-size: 18px !important;
+  }
+
+  .home .more,
+  .sec-head .more {
+    font-size: 13.5px !important;
+    font-weight: 500;
+    color: var(--blue) !important;
+  }
+
+  /* ── ภาพใหญ่ (hero): จุดบอกหน้าเล็กลง ── */
+  .home .hero-carousel {
+    border-radius: 16px !important;
+  }
+
+  /* ── แถบเมนูล่าง: ปุ่ม + ไม่ลอยขึ้นมา, ไม่มีพื้นไฮไลต์ ── */
+  .bottom-nav .bn-item.on {
+    background: transparent !important;
+    color: var(--blue);
+  }
+
+  .bn-add-core {
+    width: 34px !important;
+    height: 34px !important;
+    margin-top: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    background: var(--blue) !important;
+  }
+
+  .bn-add-core .si {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  /* ตัวหนังสือในแถบล่าง: อ่านง่ายขึ้น */
+  .bottom-nav .bn-item,
+  .bn-add span {
+    font-size: 10.5px !important;
+  }
+}
+
+/* ── 14. ภาพใหญ่ (hero) ตอนโปรเจคไม่มีรูปปก ──
+   เดิมเป็นสี่เหลี่ยมน้ำเงินเข้มเกือบดำมีลายตาราง ดูว่างและหนัก
+   เปลี่ยนเป็นไล่สีน้ำเงินแบรนด์ สดและเบากว่า + ปุ่มขาว */
+.hero:not(.hero-with-cover) {
+  background: linear-gradient(135deg, #1a6ef5 0%, #3f86ff 55%, #6aa6ff 100%) !important;
+}
+
+.hero:not(.hero-with-cover)::before,
+.hero:not(.hero-with-cover)::after {
+  display: none !important;
+}
+
+.hero:not(.hero-with-cover) .actions .btn.primary {
+  background: #fff !important;
+  color: #1a5fd6 !important;
+  box-shadow: none !important;
+}
+
+.hero:not(.hero-with-cover) .what,
+.hero:not(.hero-with-cover) .by {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+/* ── 15. มือถือ: ภาพใหญ่ที่มีรูปปก → รูปอยู่บน ข้อความอยู่ล่าง
+   (เดิมตัวหนังสือทับบนรูปหน้าจอที่มีตัวหนังสือเยอะ อ่านยาก) ── */
+@media (max-width: 767px) {
+  .hero.hero-with-cover {
+    display: flex !important;
+    flex-direction: column;
+    min-height: 0 !important;
+    padding: 0 !important;
+    background: var(--bg-2) !important;
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+
+  .hero.hero-with-cover::before,
+  .hero.hero-with-cover::after {
+    display: none !important;
+  }
+
+  .hero.hero-with-cover .hero-cover-img {
+    position: static !important;
+    width: 100%;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+
+  .hero.hero-with-cover .hero-in,
+  .hero.hero-with-cover .hero-text {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    text-align: left;
+    align-items: flex-start !important;
+  }
+
+  .hero.hero-with-cover .hero-in {
+    padding: 14px 16px 16px !important;
+  }
+
+  .hero.hero-with-cover h1,
+  .hero.hero-with-cover .what {
+    text-shadow: none !important;
+  }
+
+  .hero.hero-with-cover h1 {
+    color: var(--ink) !important;
+    font-size: 20px !important;
+  }
+
+  .hero.hero-with-cover .what,
+  .hero.hero-with-cover .by {
+    color: var(--ink-2) !important;
+  }
+
+  /* จุดบอกหน้า: ย้ายไปมุมขวาล่างของรูป */
+  .hero.hero-with-cover .hero-navigation {
+    top: calc((100vw - 32px) * 9 / 16 - 26px) !important;
+    bottom: auto !important;
+  }
+}
+
+/* ปุ่มในภาพใหญ่ใช้สีน้ำเงินแบรนด์เดียวกับปุ่มอื่น (เดิมเป็นสีเขียว ดูไม่เข้าชุด) */
+@media (max-width: 767px) {
+  .hero.hero-with-cover .actions .btn.primary {
+    background: var(--blue) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ปุ่มในภาพใหญ่: ไม่มีขอบสีเขียวค้าง */
+.hero .actions .btn.primary {
+  border: 0 !important;
+}
+
+/* มือถือ: ภาพใหญ่ที่ไม่มีรูปปก ทำทรงเดียวกับแบบมีรูป
+   (แถบสีไล่ด้านบนขนาด 16:9 + ข้อความด้านล่าง) — สไลด์เปลี่ยนแล้วหน้าไม่กระตุก */
+@media (max-width: 767px) {
+  .hero:not(.hero-with-cover) {
+    min-height: 0 !important;
+    padding: calc((100vw - 32px) * 9 / 16) 0 0 !important;
+    background:
+      linear-gradient(135deg, #1a6ef5 0%, #3f86ff 55%, #6aa6ff 100%) top / 100% calc((100vw - 32px) * 9 / 16) no-repeat,
+      var(--bg-2) !important;
+    border: 1px solid var(--line);
+  }
+
+  .hero:not(.hero-with-cover) .hero-in,
+  .hero:not(.hero-with-cover) .hero-text {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    text-align: left;
+    align-items: flex-start !important;
+  }
+
+  .hero:not(.hero-with-cover) .hero-in {
+    padding: 14px 16px 16px !important;
+  }
+
+  .hero:not(.hero-with-cover) h1 {
+    color: var(--ink) !important;
+    font-size: 20px !important;
+    text-shadow: none !important;
+  }
+
+  .hero:not(.hero-with-cover) .what,
+  .hero:not(.hero-with-cover) .by {
+    color: var(--ink-2) !important;
+  }
+
+  .hero:not(.hero-with-cover) .actions .btn.primary {
+    background: var(--blue) !important;
+    color: #fff !important;
+  }
+
+  .hero:not(.hero-with-cover) .hero-navigation {
+    top: calc((100vw - 32px) * 9 / 16 - 26px) !important;
+    bottom: auto !important;
+  }
+}
