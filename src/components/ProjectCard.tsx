@@ -29,7 +29,7 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
             /* eslint-disable-next-line @next/next/no-img-element */
             <img className="cover-img" src={project.coverUrl} alt={project.title} loading="lazy" />
           ) : (
-            <CoverArt seed={project.slug} />
+            <CoverArt seed={project.slug} title={project.title} />
           )}
         </div>
       </Link>

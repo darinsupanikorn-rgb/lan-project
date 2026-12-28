@@ -197,3 +197,247 @@ h1,
 .hero h2 {
   font-weight: 600;
 }
+
+/* ============================================================
+   Calm pass รอบ 2 (2026-12-28) — มือถือโล่งขึ้น + รายละเอียด
+   หลักคิด: ของน้อยชิ้นลง, ช่องว่างมากขึ้น, ตัวหนังสือใหญ่พอ
+   ============================================================ */
+
+/* ── 10. ป้ายสถานะบนการ์ด: ภาษาไทยธรรมดา ไม่ใช่ตัวพิมพ์ดีด ── */
+.badge {
+  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f2a37;
+  border: 0;
+  backdrop-filter: none;
+}
+
+/* สีตัวหนังสือในป้าย แยกตามสถานะ (ต้องเขียนทับของเดิมที่เป็นสีอ่อนบนพื้นดำ) */
+.badge.live { color: #0f7a4a; }
+.badge.build { color: #9a6500; }
+.badge.idea { color: #4b5563; }
+.badge.dead { color: #b42318; }
+
+/* ── 11. ปกสำรอง (ไม่มีรูป): พื้นสีอ่อน + ตัวอักษรตัวแรก ──── */
+.cover-plain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--art-h) 55% 92%);
+}
+
+.cover-plain span {
+  max-width: 80%;
+  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  color: hsl(var(--art-h) 45% 32%);
+  /* ชื่อยาวเกิน 2 บรรทัดให้ตัดเป็น ... */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ไม่ต้องมีเงาดำไล่จากล่างบนปกสำรอง — ทำให้สีขุ่น */
+.cover:has(.cover-plain)::after {
+  display: none;
+}
+
+[data-theme="dark"] .cover-plain {
+  background: hsl(var(--art-h) 30% 18%);
+}
+
+[data-theme="dark"] .cover-plain span {
+  color: hsl(var(--art-h) 60% 75%);
+}
+
+/* ── 12. ป้ายชื่อหมวด: ตัวขาวบนรูป แทนกล่องขาวทึบ ─────────── */
+.category-name {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  max-width: calc(100% - 28px);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  font-weight: 500;
+  text-align: left;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* ไล่เงาดำบางๆ ด้านล่างรูป ให้ตัวขาวอ่านออก */
+.category-tint {
+  background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.55));
+  opacity: 1;
+}
+
+/* ── 13. ปุ่ม AI บนหัวเว็บ: เรียบเหมือนไอคอนอื่น ไม่มีพื้นฟ้า ── */
+.topbar a.btn.tg[href="/ai"] {
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+}
+
+/* ============================================================
+   มือถือ (จอกว้างไม่เกิน 767px)
+   ============================================================ */
+@media (max-width: 767px) {
+  /* ระยะขอบซ้ายขวาเท่ากันทั้งหน้า */
+  .shell {
+    padding: 0 16px;
+  }
+
+  /* ภาพใหญ่ด้านบน: เตี้ยลง ให้เห็นของข้างล่างเร็วขึ้น */
+  .home .hero-carousel {
+    min-height: 0;
+    margin-top: 12px;
+  }
+
+  .home .hero-in {
+    padding: 18px 18px 14px;
+    min-height: 0;
+  }
+
+  .home .hero-text h1,
+  .home .hero-text h2 {
+    font-size: 22px;
+  }
+
+  .home .hero-text .what {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+
+  /* ลูกศรซ้ายขวาบนมือถือไม่จำเป็น — ปัดนิ้วเอาได้ */
+  .home .hero-arrow,
+  .category-prev,
+  .category-next {
+    display: none !important;
+  }
+
+  .category-viewport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* จุดบอกหน้าในแถบเลื่อน: ซ่อนบนมือถือ ลดของรกตา */
+  .category-pages,
+  .h-dots {
+    display: none !important;
+  }
+
+  /* ช่องค้นหา: ตัวหนังสือใหญ่ขึ้น กดง่าย */
+  .home .search-sec {
+    margin: 16px 0 6px;
+  }
+
+  .home .hero-search input {
+    font-size: 15px;
+  }
+
+  /* คำว่า "ลองค้น:" ไม่ต้องมีบนมือถือ เหลือแต่ปุ่มคำค้น */
+  .home .chip-label {
+    display: none;
+  }
+
+  /* หมวดหมู่: การ์ดเล็กลง เห็นได้ 2 ใบครึ่ง */
+  .category-gallery {
+    margin: 28px 0 8px;
+  }
+
+  .category-track {
+    gap: 10px;
+  }
+
+  .category-tile {
+    flex-basis: 42%;
+    aspect-ratio: 1.5;
+  }
+
+  .category-name {
+    font-size: 14px;
+    left: 12px;
+    bottom: 10px;
+  }
+
+  /* หัวข้อแต่ละส่วน */
+  .home .sec {
+    margin-top: 32px;
+  }
+
+  .home .sec-head h2,
+  .sec-head h2 {
+    font-size: 19px;
+  }
+
+  /* การ์ดโปรเจค: ช่องว่างข้างในมากขึ้น ตัวหนังสือใหญ่ขึ้น */
+  .project-card {
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .project-card .cover {
+    border-radius: 0;
+  }
+
+  .project-card .card-body {
+    padding: 14px 16px 16px;
+  }
+
+  .project-card .card-body h3 {
+    font-size: 18px;
+    margin: 2px 0 6px;
+  }
+
+  .project-card .card-body .what {
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: calc(2 * 1.6em);
+  }
+
+  .project-card .cat {
+    font-size: 12.5px;
+  }
+
+  .project-card .card-foot {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .project-card .stats-mini {
+    font-size: 12.5px;
+  }
+
+  /* "มาใหม่": การ์ดห่างกันพอ ไม่ติดกันเป็นพืด */
+  .home .grid {
+    gap: 18px;
+  }
+
+  /* แถบเมนูล่าง: แถบเรียบติดขอบล่าง (เดิมลอยเป็นกระจกทับเนื้อหา) */
+  nav.bottom-nav {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    border-radius: 0 !important;
+    background: var(--bg-2) !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 -1px 0 var(--line) !important;
+  }
+
+  /* กันเนื้อหาท้ายหน้าโดนแถบล่างบัง */
+  .shell-main {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
