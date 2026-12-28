@@ -8,11 +8,11 @@ DECLARE
   seq regclass;
   role_name text;
 BEGIN
-  FOREACH name IN ARRAY ARRAY['ai_messages','blocks','comments','follows','forks','game_entries',
-    'game_plays','game_votes','games','gc_comments','gc_likes','gc_posts','likes','market_items',
-    'mb_rooms','mb_scores','messages','mt_goal','mt_tx','news','onboarding','period_logs',
-    'profile_ratings','profile_reviews','project_links','projects','reports','rr_bookings',
-    'rr_rooms','study_tasks','users'] LOOP
+  FOREACH name IN ARRAY ARRAY['ai_messages','blocks','comment_likes','comments','follows','forks','game_entries',
+    'game_plays','game_sessions','game_votes','games','gc_comments','gc_likes','gc_posts','likes',
+    'login_attempts','market_items','mb_rooms','mb_scores','messages','mt_goal','mt_tx','news',
+    'onboarding','period_logs','profile_ratings','profile_reviews','project_links',
+    'project_ping_dedupes','projects','reports','rr_bookings','rr_rooms','study_tasks','users'] LOOP
     rel := format('public.%I',name)::regclass;
     EXECUTE format('REVOKE ALL ON TABLE %s FROM PUBLIC, anon, authenticated',rel);
     SELECT string_agg(quote_ident(attname),',') INTO cols FROM pg_attribute
