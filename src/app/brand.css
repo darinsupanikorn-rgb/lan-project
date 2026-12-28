@@ -101,9 +101,6 @@ h3,
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0.2px;
-  /* ตัวหนังสือค่อยๆ จางที่ขอบซ้าย-ขวา */
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
 }
 
 .bt-track {
@@ -1973,4 +1970,188 @@ h1 {
 
 .tour-seal .brand-seal {
   display: block;
+}
+
+/* ============================================================
+   รอบ 4: พื้นฟ้าอ่อน · ฮีโร่ไล่สีนุ่ม · แถบดำทึบ · ข่าวการ์ดใหญ่
+   ============================================================ */
+
+/* พื้นหน้าเว็บโหมดสว่าง: ฟ้าเทาอ่อนชัดขึ้น การ์ดขาวลอยเด่น */
+:root:not([data-theme="dark"]) {
+  --bg: #e9eff8;
+  --surface-2: #f1f5fb;
+}
+
+:root:not([data-theme="dark"]) .topbar {
+  background: rgba(233, 239, 248, 0.88);
+}
+
+:root:not([data-theme="dark"]) .side-top {
+  background: #fff;
+}
+
+/* ฮีโร่: ไล่เฉดน้ำเงิน มีแสงที่มุม แล้วเลือนลงไปเป็นพื้นเว็บด้านล่าง */
+.home .brand-hero {
+  padding-bottom: 88px;
+  background-color: #2251e8;
+  background-image:
+    linear-gradient(to bottom, transparent calc(100% - 96px), var(--bg) 100%),
+    radial-gradient(70% 90% at 88% 0%, rgba(120, 170, 255, 0.55), transparent 60%),
+    radial-gradient(60% 80% at 0% 100%, rgba(10, 30, 120, 0.45), transparent 65%),
+    url("/brand/surin-pattern.svg"),
+    linear-gradient(160deg, #2f63f5 0%, #2251e8 45%, #1a3cc0 100%);
+  background-size: auto, auto, auto, 380px 380px, auto;
+}
+
+[data-theme="dark"] .home .brand-hero {
+  background-color: #1b3fb8;
+  background-image:
+    linear-gradient(to bottom, transparent calc(100% - 96px), var(--bg) 100%),
+    radial-gradient(70% 90% at 88% 0%, rgba(90, 140, 255, 0.4), transparent 60%),
+    radial-gradient(60% 80% at 0% 100%, rgba(4, 12, 50, 0.6), transparent 65%),
+    url("/brand/surin-pattern.svg"),
+    linear-gradient(160deg, #2147c9 0%, #1b3fb8 45%, #132c86 100%);
+  background-size: auto, auto, auto, 380px 380px, auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .home .brand-hero {
+    background-image:
+      linear-gradient(to bottom, transparent calc(100% - 96px), var(--bg) 100%),
+      radial-gradient(70% 90% at 88% 0%, rgba(90, 140, 255, 0.4), transparent 60%),
+      radial-gradient(60% 80% at 0% 100%, rgba(4, 12, 50, 0.6), transparent 65%),
+      url("/brand/surin-pattern.svg"),
+      linear-gradient(160deg, #2147c9 0%, #1b3fb8 45%, #132c86 100%);
+    background-size: auto, auto, auto, 380px 380px, auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .home .brand-hero {
+    padding-bottom: 112px;
+  }
+}
+
+/* ข่าว: การ์ดสูงขึ้น มีหัวข้อ สัปดาห์ วันที่ รายละเอียด และ "อ่านต่อ" */
+.home .news-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "head all"
+    "view view"
+    "dots dots";
+  gap: 14px 16px;
+  padding: 22px 24px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.nb-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nb-title {
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--ink);
+}
+
+.nb-count {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.home .nb-all {
+  grid-area: all;
+  align-self: center;
+}
+
+.home .nb-viewport {
+  grid-area: view;
+  order: 0;
+}
+
+.home .nb-dots {
+  grid-area: dots;
+  margin: 0;
+}
+
+.home .nb-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--blue);
+  white-space: normal;
+}
+
+.home .nb-slide .nb-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.nb-meta em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--orange);
+}
+
+.nb-meta em::after {
+  content: " ·";
+  color: var(--ink-3);
+}
+
+.home .nb-slide b {
+  font-size: clamp(19px, 1.8vw, 24px);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.home .nb-slide .nb-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: normal;
+}
+
+.home .nb-slide .nb-more {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+@media (max-width: 767px) {
+  .home .news-bar {
+    padding: 18px 16px 16px;
+  }
+
+  .nb-title {
+    font-size: 21px;
+  }
+
+  .nb-count {
+    display: none;
+  }
+
+  .home .nb-slide {
+    padding: 16px;
+  }
 }
