@@ -7,6 +7,7 @@ import "./calm.css";
 import "./brand.css";
 import AppShell from "@/components/AppShell";
 import AuthSync from "@/components/AuthSync";
+import { Splash } from "@/components/Brand";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
 import PwaRegister from "@/components/PwaRegister";
 import Topbar from "@/components/Topbar";
@@ -75,7 +76,8 @@ export const viewport: Viewport = {
   themeColor: "#2251e8",
 };
 
-const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){}`;
+const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){}try{if(sessionStorage.getItem('lan-splash'))document.documentElement.classList.add('splash-seen');else sessionStorage.setItem('lan-splash','1');}catch(e){}`;
+// บรรทัดท้าย: เห็นหน้าเปิดแอปแล้วในรอบนี้ → ไม่ต้องโชว์ซ้ำทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
 
 export default async function RootLayout({
   children,
@@ -104,6 +106,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
+        <Splash />
         <AuthSync uid={user?.id ?? "guest"} />
         <PwaRegister />
         <Topbar user={user} unread={unreadChat} unreadNotif={unreadNotif} />

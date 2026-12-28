@@ -1134,3 +1134,111 @@ h1 {
 .pf-list {
   scroll-padding-inline: 20px;
 }
+
+/* ── F. หน้าจอตอนเปิดแอป ───────────────────────────────────── */
+.lan-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background-color: #2251e8;
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 380px 380px;
+  pointer-events: none;
+  animation: ls-out 0.45s ease 1s forwards;
+}
+
+/* เห็นแล้วในรอบนี้ → ไม่โชว์ */
+.splash-seen .lan-splash {
+  display: none;
+}
+
+.ls-center {
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: ls-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ls-seal {
+  position: absolute;
+  opacity: 0.55;
+}
+
+.ls-seal .brand-seal > text,
+.ls-seal .brand-seal > .seal-dot,
+.ls-seal .brand-seal > .seal-ring {
+  display: none; /* ใช้แค่วงตัวหนังสือหมุน ตรงกลางเป็นโลโก้ใหญ่แทน */
+}
+
+.ls-word {
+  position: relative;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.ls-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--orange, #f06a1d);
+  animation: ls-drop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
+}
+
+.ls-tag {
+  position: absolute;
+  top: calc(50% + 120px);
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ls-foot {
+  position: absolute;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@keyframes ls-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes ls-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+@keyframes ls-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lan-splash {
+    animation-delay: 0.4s;
+  }
+
+  .ls-center,
+  .ls-dot {
+    animation: none;
+  }
+}

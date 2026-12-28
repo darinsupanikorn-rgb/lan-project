@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f4f8fc",
-    theme_color: "#1a6ef5",
+    background_color: "#2251e8", // ให้หน้าจอเปิดแอปของมือถือเป็นน้ำเงินเดียวกับหน้า splash ของเรา ต่อกันเนียน
+    theme_color: "#2251e8",
     lang: "th",
     icons: [
       {

@@ -257,3 +257,24 @@ export function Manifesto({ num }: { num: number }) {
     </section>
   );
 }
+
+/* ---------- หน้าจอตอนเปิดแอป ----------
+   โชว์ครั้งแรกที่เปิดเว็บ/แอปในแต่ละรอบ (ปิดแท็บแล้วเปิดใหม่ถึงจะเห็นอีก)
+   เป็น HTML + CSS ล้วน: หน้าเว็บโหลดอยู่ข้างหลังไปพร้อมกัน ไม่ได้ทำให้ช้าลง
+   ราว 1.3 วินาทีก็จางหายเอง และไม่บังการกด (pointer-events: none) */
+export function Splash() {
+  return (
+    <div className="lan-splash" aria-hidden="true">
+      <div className="ls-center">
+        <div className="ls-seal">
+          <BrandSeal size={168} id="splash" />
+        </div>
+        <div className="ls-word">
+          ลาน<span className="ls-dot" />
+        </div>
+        <div className="ls-tag">ที่รวมโปรเจคคนไทย</div>
+      </div>
+      <div className="ls-foot">มีปัญหา หรือมีทางแก้ ก็มาที่ลาน</div>
+    </div>
+  );
+}
