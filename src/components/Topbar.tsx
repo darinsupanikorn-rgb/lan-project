@@ -102,7 +102,8 @@ export default function Topbar({
 
         <div className="grow" />
 
-        <Link href="/new" className="btn primary topbar-add">
+        {/* ปุ่มสีน้ำเงินเด่นควรมีแค่ปุ่มเดียว: ถ้ายังไม่ login ให้ "เข้าสู่ระบบ" เด่น, ถ้า login แล้วให้ "ลงโปรเจค" เด่น */}
+        <Link href="/new" className={`btn topbar-add ${user ? "primary" : "ghost"}`}>
           + ลงโปรเจค
         </Link>
 

@@ -1,25 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import { Mitr, IBM_Plex_Mono } from "next/font/google";
+import { Mitr, IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
+import "./calm.css";
 import AppShell from "@/components/AppShell";
 import AuthSync from "@/components/AuthSync";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
 import PwaRegister from "@/components/PwaRegister";
-import ScrollReveal from "@/components/ScrollReveal";
-import Splash from "@/components/Splash";
 import Topbar from "@/components/Topbar";
 import { getCurrentUser } from "@/lib/session";
 import { isAdminSessionUser } from "@/lib/admin";
 import { unreadMessages, unreadNotifications } from "@/lib/queries";
 import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-/* Mitr — ใช้ทั้งหัวข้อและตัวเนื้อหา (ฟอนต์เดียวทั้งเว็บ) */
+/* Mitr — ใช้กับหัวข้อเท่านั้น (ตัวหนา มีบุคลิก) */
 const display = Mitr({
   variable: "--font-display",
   subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["500", "600"], // หัวข้อใช้แค่ 2 น้ำหนัก (เดิมโหลด 5 แบบ)
+  display: "swap",
+});
+
+/* Noto Sans Thai — ใช้กับตัวเนื้อหา (อ่านสบายตา ไม่หนาเกิน) */
+const text = Noto_Sans_Thai({
+  variable: "--font-text",
+  subsets: ["thai", "latin"],
+  // ไม่ระบุ weight = โหลดเป็น "variable font" ไฟล์เดียว ได้ทุกความหนา
   display: "swap",
 });
 
@@ -27,8 +34,9 @@ const display = Mitr({
 const mono = IBM_Plex_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
   display: "swap",
+  preload: false, // ใช้แค่ป้ายเล็กๆ ไม่ต้องรีบโหลดก่อนหน้าแสดง
 });
 
 export const metadata: Metadata = {
@@ -72,7 +80,7 @@ export const viewport: Viewport = {
   themeColor: "#1a6ef5",
 };
 
-const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}if(sessionStorage.getItem('silanakhon-splash'))document.documentElement.dataset.splash='seen';}catch(e){}`;
+const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){}`;
 
 export default async function RootLayout({
   children,
@@ -94,7 +102,7 @@ export default async function RootLayout({
       data-theme={
         user?.themePref === "dark" ? "dark" : user?.themePref === "light" ? "light" : undefined
       }
-      className={`${display.variable} ${mono.variable} h-full`}
+      className={`${display.variable} ${text.variable} ${mono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>
@@ -103,8 +111,6 @@ export default async function RootLayout({
       <body className="min-h-full">
         <AuthSync uid={user?.id ?? "guest"} />
         <PwaRegister />
-        <Splash />
-        <ScrollReveal />
         <Topbar user={user} unread={unreadChat} unreadNotif={unreadNotif} />
         <AppShell user={user} unreadChat={unreadChat} unreadNotif={unreadNotif} isAdmin={isAdmin}>
           {children}

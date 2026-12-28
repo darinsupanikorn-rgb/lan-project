@@ -56,16 +56,16 @@ export default async function HomePage() {
       body: "เกม การศึกษา เครื่องมือ ฯลฯ — เลือกหมวดที่สนใจแล้วดูของทั้งหมดในหมวดนั้น",
     },
     {
-      target: "game",
-      kind: "boy",
-      title: "มีมินิเกมให้เล่น",
-      body: "มินิเกมประจำสัปดาห์ เล่นฟรีไม่ต้องเข้าสู่ระบบ และบันทึกผลได้",
-    },
-    {
       target: "popular",
       kind: "girl",
       title: "โปรเจคยอดนิยม",
       body: "กดการ์ดเพื่อเปิดดูรายละเอียด ลองเล่น หรือบันทึกไว้ก่อนก็ได้",
+    },
+    {
+      target: "game",
+      kind: "boy",
+      title: "มีมินิเกมให้เล่น",
+      body: "มินิเกมประจำสัปดาห์ เล่นฟรีไม่ต้องเข้าสู่ระบบ และบันทึกผลได้",
     },
     user
       ? {
@@ -85,9 +85,6 @@ export default async function HomePage() {
 
   return (
     <main className="home">
-      {/* ---------- ข่าวประจำสัปดาห์ (สไลด์บาร์ด้านบน) ---------- */}
-      <NewsBar items={news} />
-
       {/* ---------- Hero (carousel) ---------- */}
       <div data-tour="hero">
         <HeroCarousel items={featured} />
@@ -163,28 +160,6 @@ export default async function HomePage() {
       {/* ---------- Categories ---------- */}
       {items.length > 0 && <CategoryRail items={items} />}
 
-      {/* ---------- Mini-game announcement ---------- */}
-      {game.featured && (
-      <section className="game-strip" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
-        <span className="gs-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" /><path d="M6 11h4m-2-2v4m8-2h.01m2 2h.01" /></svg>
-        </span>
-        <div className="gs-main">
-          <b>มินิเกมประจำสัปดาห์</b>
-          <span>
-            สัปดาห์นี้สุ่มได้: {game.featured?.title ?? "โปรเจคเกม"} ·{" "}
-            {game.leader
-              ? `ผู้นำ: ${game.leader.user.name} (ชนะ ${game.leader.wins})`
-              : "ยังไม่มีผู้เล่น"}
-            {" "}· เข้าไปเล่นแล้วบันทึกผลได้
-          </span>
-        </div>
-        <Link className="btn primary" href="/game">
-          ดูมินิเกม
-        </Link>
-      </section>
-      )}
-
       {popular.length === 0 && newest.length === 0 && (
         <EmptyProjects canCreate={Boolean(user)} />
       )}
@@ -226,6 +201,30 @@ export default async function HomePage() {
         </div>
       </section>
       )}
+
+      {/* ---------- ของเสริม: ย้ายมาไว้ท้ายหน้า ให้โปรเจคได้อยู่ด้านบน ---------- */}
+      {game.featured && (
+      <section className="game-strip" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
+        <span className="gs-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" /><path d="M6 11h4m-2-2v4m8-2h.01m2 2h.01" /></svg>
+        </span>
+        <div className="gs-main">
+          <b>มินิเกมประจำสัปดาห์</b>
+          <span>
+            สัปดาห์นี้สุ่มได้: {game.featured?.title ?? "โปรเจคเกม"} ·{" "}
+            {game.leader
+              ? `ผู้นำ: ${game.leader.user.name} (ชนะ ${game.leader.wins})`
+              : "ยังไม่มีผู้เล่น"}
+            {" "}· เข้าไปเล่นแล้วบันทึกผลได้
+          </span>
+        </div>
+        <Link className="btn soft" href="/game">
+          ดูมินิเกม
+        </Link>
+      </section>
+      )}
+
+      <NewsBar items={news} />
 
       <TourGuide steps={tourSteps} />
     </main>

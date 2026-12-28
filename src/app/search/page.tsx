@@ -10,9 +10,13 @@ export const dynamic = "force-dynamic";
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; sort?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; n?: string }>;
 }) {
-  const { q = "", sort = "" } = await searchParams;
+  const { q = "", sort = "", n = "" } = await searchParams;
+
+  // แสดงทีละ 24 ใบ — กด "ดูเพิ่ม" ค่อยโหลดเพิ่ม (หน้าเบาลง ไม่ต้องวาดการ์ด 60 ใบทีเดียว)
+  const PAGE_SIZE = 24;
+  const show = Math.min(Math.max(Number(n) || PAGE_SIZE, PAGE_SIZE), 240);
   const me = await getCurrentUser();
   const viewerId = me?.id ?? null;
 
@@ -23,7 +27,7 @@ export default async function SearchPage({
       ? searchProjects(expandQuery(q), viewerId)
       : listProjects({
           order: sort === "new" ? "new" : "popular",
-          limit: 60,
+          limit: show + 1, // ขอเกินมา 1 ใบ เพื่อรู้ว่ายังมีต่อไหม
           viewerId,
         }),
     qTrim ? searchUsers(q) : Promise.resolve([]),
@@ -81,7 +85,7 @@ export default async function SearchPage({
 
       <div className="search-results-head">
         <span className="search-count">
-          {qTrim ? `${results.length} โปรเจกต์` : `${results.length} โปรเจกต์ทั้งหมด`}
+          {qTrim ? `${results.length} โปรเจกต์` : results.length > show ? "โปรเจกต์ทั้งหมด" : `${results.length} โปรเจกต์ทั้งหมด`}
         </span>
         {!qTrim && (
           <div className="seg-toggle" role="tablist" aria-label="เรียงลำดับ">
@@ -136,11 +140,24 @@ export default async function SearchPage({
           </p>
         )
       ) : (
-        <div className="grid">
-          {results.map((p) => (
-            <ProjectCard key={p.slug} project={p} />
-          ))}
-        </div>
+        <>
+          <div className="grid">
+            {results.slice(0, show).map((p) => (
+              <ProjectCard key={p.slug} project={p} />
+            ))}
+          </div>
+          {results.length > show && (
+            <div className="load-more">
+              <Link
+                className="btn soft"
+                href={`/search?${new URLSearchParams({ q, sort, n: String(show + PAGE_SIZE) })}`}
+                scroll={false}
+              >
+                ดูเพิ่ม
+              </Link>
+            </div>
+          )}
+        </>
       )}
     </main>
   );

@@ -1,0 +1,18 @@
+/*
+ * หน้าโหลดชั่วคราว (loading UI)
+ * Next.js จะโชว์อันนี้ "ทันที" ที่ผู้ใช้กดลิงก์ ระหว่างรอเซิร์ฟเวอร์ส่งหน้าจริงมา
+ * ผู้ใช้จะเห็นว่ามีอะไรเกิดขึ้น แทนที่จะคิดว่าเว็บค้าง
+ */
+export default function Loading() {
+  return (
+    <main className="page-loading" aria-busy="true" aria-label="กำลังโหลด">
+      <div className="sk sk-title" />
+      <div className="sk sk-line" />
+      <div className="sk-grid">
+        {[1, 2, 3, 4].map((i) => (
+          <div className="sk sk-card" key={i} />
+        ))}
+      </div>
+    </main>
+  );
+}

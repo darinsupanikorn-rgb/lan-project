@@ -47,8 +47,9 @@ export default async function AppsPage() {
               หมวดนี้ทั้งหมด ›
             </Link>
           </div>
+          {/* แต่ละหมวดโชว์แค่ 8 ใบแรก ที่เหลือกด "หมวดนี้ทั้งหมด" — หน้าไม่ยาวเป็นกิโล */}
           <div className="grid">
-            {list.map((p) => (
+            {list.slice(0, 8).map((p) => (
               <ProjectCard key={p.slug} project={p} />
             ))}
           </div>

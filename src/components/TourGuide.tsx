@@ -101,22 +101,14 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
     if (p >= 0) setIndex(p);
   }, [index, resolve]);
 
-  // เริ่มอัตโนมัติครั้งแรก (หรือเมื่อสั่ง ?tour=1)
+  // ไม่เปิดเองอัตโนมัติแล้ว (เดิมเด้งทับหน้าตอนเข้าเว็บครั้งแรก) — เปิดเมื่อกดปุ่ม ? หรือมี ?tour=1 เท่านั้น
   useEffect(() => {
     if (!mounted) return;
-    const tourParam = new URLSearchParams(window.location.search).get("tour");
-    if (tourParam === "0") return;
-    const force = tourParam === "1";
-    let seen = false;
-    try {
-      seen = localStorage.getItem(STORAGE_KEY) === "done";
-    } catch {
-      // อ่านไม่ได้ → ถือว่ายังไม่เคยเห็น
-    }
-    if (seen && !force) return;
+    const force = new URLSearchParams(window.location.search).get("tour") === "1";
+    if (!force) return;
     const first = resolve(0);
     if (first < 0) return;
-    const timer = setTimeout(() => setIndex(first), 900);
+    const timer = setTimeout(() => setIndex(first), 300);
     return () => clearTimeout(timer);
   }, [mounted, resolve]);
 

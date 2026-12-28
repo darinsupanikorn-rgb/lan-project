@@ -143,48 +143,40 @@ export default function AppShell({
     window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }
 
+  // เมนูข้าง: เหลือเฉพาะของที่ "ไม่มี" อยู่บนแถบด้านบนแล้ว
+  // (ปุ่มเข้าสู่ระบบ, แชท, แจ้งเตือน มีบนแถบบนอยู่แล้ว — ไม่ต้องซ้ำ)
   const groups: { title: string; items: { href: string; icon: string; label: string; badge?: number }[] }[] = [
-    {
-      title: "บัญชี",
-      items: user
-        ? [
-            { href: `/u/${user.username}`, icon: "user", label: "โปรไฟล์ของฉัน" },
-            { href: `/u/${user.username}`, icon: "grid", label: "ผลงานของฉัน" },
-            { href: "/dashboard", icon: "chart", label: "แดชบอร์ด" },
-            { href: "/saved", icon: "bookmark", label: "บันทึกไว้" },
-            {
-              href: "/notifications",
-              icon: "bell",
-              label: "การแจ้งเตือน",
-              badge: unreadNotif || undefined,
-            },
-          ]
-        : [{ href: "/login", icon: "user", label: "เข้าสู่ระบบ" }],
-    },
-    {
-      title: "สื่อสาร",
-      items: [
-        {
-          href: "/chat",
-          icon: "chat",
-          label: "แชท",
-          badge: unreadChat || undefined,
-        },
-      ],
-    },
-    {
-      title: "ระบบ",
-      items: [
-        ...(isAdmin
-          ? [
+    ...(user
+      ? [
+          {
+            title: "ของฉัน",
+            items: [
+              { href: `/u/${user.username}`, icon: "user", label: "โปรไฟล์ของฉัน" },
+              { href: "/dashboard", icon: "chart", label: "แดชบอร์ด" },
+              { href: "/saved", icon: "bookmark", label: "บันทึกไว้" },
+              { href: "/notifications", icon: "bell", label: "การแจ้งเตือน", badge: unreadNotif || undefined },
+              { href: "/chat", icon: "chat", label: "แชท", badge: unreadChat || undefined },
+            ],
+          },
+        ]
+      : []),
+    ...(isAdmin
+      ? [
+          {
+            title: "แอดมิน",
+            items: [
               { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
               { href: "/admin/users", icon: "user", label: "ผู้ใช้ทั้งหมด" },
-              { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ (แอดมิน)" },
-            ]
-          : []),
+              { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ" },
+            ],
+          },
+        ]
+      : []),
+    {
+      title: "ทั่วไป",
+      items: [
         { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
         { href: "/settings", icon: "gear", label: "ตั้งค่า" },
-        { href: "/privacy", icon: "shield", label: "ความเป็นส่วนตัว" },
         { href: "/help", icon: "help", label: "ช่วยเหลือ" },
       ],
     },
@@ -201,17 +193,7 @@ export default function AppShell({
               <span className="side-user-handle">@{user.username}</span>
             </span>
           </Link>
-        ) : (
-          <Link href="/login" className="side-user">
-            <span className="av" style={{ "--av-a": "#1a6ef5", "--av-b": "#0f9d58" } as React.CSSProperties}>
-              ?
-            </span>
-            <span className="side-user-meta">
-              <span className="side-user-name">ยังไม่เข้าสู่ระบบ</span>
-              <span className="side-user-handle">คลิกเพื่อเข้าสู่ระบบ</span>
-            </span>
-          </Link>
-        )}
+        ) : null}
 
         <button
           className="side-collapse"
@@ -243,21 +225,16 @@ export default function AppShell({
           ))}
         </nav>
 
-        <div className="side-bottom">
-          {user ? (
+        {user && (
+          <div className="side-bottom">
             <form action={logoutAction}>
               <button className="side-link" type="submit" aria-label="ออกจากระบบ" title={collapsed ? "ออกจากระบบ" : undefined}>
                 <Icon name="logout" />
                 <span className="side-label">ออกจากระบบ</span>
               </button>
             </form>
-          ) : (
-            <Link href="/login" className="side-link">
-              <Icon name="user" />
-              <span className="side-label">เข้าสู่ระบบ</span>
-            </Link>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       <div
@@ -332,12 +309,7 @@ export default function AppShell({
                 <span className="side-label">ออกจากระบบ</span>
               </button>
             </form>
-          ) : (
-            <Link href="/login" className="side-link" onClick={() => setDrawerOpen(false)}>
-              <Icon name="user" />
-              <span className="side-label">เข้าสู่ระบบ</span>
-            </Link>
-          )}
+          ) : null}
         </div>
       </aside>
 

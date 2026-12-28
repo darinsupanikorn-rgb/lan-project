@@ -1,0 +1,199 @@
+/* ============================================================
+   Calm pass (2026-12-28)
+   เป้าหมาย: ให้หน้าดู "สงบ" อ่านง่าย ไม่รกตา
+   - ตัวหนังสือเนื้อหาใช้ฟอนต์อ่านสบาย (Noto Sans Thai)
+     ส่วน Mitr เก็บไว้ใช้กับหัวข้อเท่านั้น
+   - หัวข้อ section เป็นสีเข้มธรรมดา ไม่ใช่สีน้ำเงิน
+   - การ์ดโปรเจคสูงเท่ากันทุกใบ
+   - ไฟล์นี้โหลดหลังสุด จึงทับกฎเก่าได้
+   ============================================================ */
+
+/* ── 1. ฟอนต์: เนื้อหา = Noto Sans Thai, หัวข้อ = Mitr ───────── */
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --font-body: var(--font-text);
+}
+
+body {
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3,
+.sec-head h2,
+.card-body h3,
+.hero h1,
+.hero h2 {
+  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* ป้าย ตาราง แท็บ ปุ่ม: ใช้ฟอนต์เนื้อหา ไม่ต้องเป็น Mitr */
+.pin,
+.tab,
+.field-label,
+.stats b,
+.creator-stats b,
+.table th,
+.btn,
+.side-link,
+.q-chip {
+  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+}
+
+/* ── 2. หัวข้อ section: สีเข้มธรรมดา ไม่มีขีดสีด้านหน้า ──────── */
+.home .sec-head h2,
+.sec-head h2 {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.home .sec-head h2::before,
+.sec-head h2::before {
+  display: none;
+}
+
+.sec-head {
+  border-bottom: 0;
+}
+
+.home .sec {
+  margin-top: 36px;
+}
+
+/* ── 3. เมนูข้าง: หัวกลุ่มเป็นตัวธรรมดา ไม่ใช่ตัวพิมพ์ดีดตัวห่าง ── */
+.side-group-title {
+  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ── 4. ปุ่ม "ลงโปรเจค" ตอนยังไม่ login: ปุ่มขอบ ไม่แย่งสายตา ── */
+.topbar .btn.ghost.topbar-add {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.topbar .btn.ghost.topbar-add:hover {
+  background: rgba(16, 42, 76, 0.05);
+}
+
+/* ── 5. การ์ดโปรเจค: สูงเท่ากันทุกใบ ──────────────────────── */
+.project-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-card .card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* ชื่อโปรเจค: แสดงไม่เกิน 1 บรรทัด */
+.project-card .card-body h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* คำอธิบาย: 2 บรรทัดพอดีทุกใบ (สั้นกว่าก็กันที่ไว้) */
+.project-card .card-body .what {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  min-height: calc(2 * 1.55em);
+}
+
+/* ชื่อคนทำ + สถิติ ชิดล่างสุดของการ์ดเสมอ */
+.project-card .card-foot {
+  margin-top: auto;
+}
+
+/* ── 6. แถบมินิเกม/ข่าว ตอนนี้อยู่ท้ายหน้า: ให้เรียบลง ─────── */
+.home .game-strip {
+  margin-top: 40px;
+  border-left-width: 1px;
+}
+
+.home .news-bar {
+  margin-top: 12px;
+}
+
+/* ── 7. ปุ่ม "ดูเพิ่ม" ใต้ผลค้นหา ─────────────────────────── */
+.load-more {
+  display: flex;
+  justify-content: center;
+  margin: 28px 0 8px;
+}
+
+/* ปุ่มในแถบมินิเกม: ปุ่มรอง ไม่ต้องน้ำเงินเด่น */
+.home .game-strip .btn.soft {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* ── 8. หน้าโหลดชั่วคราว (src/app/loading.tsx) ─────────────── */
+.page-loading {
+  padding: 24px 0;
+}
+
+.sk {
+  background: linear-gradient(90deg, var(--line) 0%, rgba(255, 255, 255, 0.6) 50%, var(--line) 100%);
+  background-size: 200% 100%;
+  animation: sk-shine 1.2s linear infinite;
+  border-radius: 8px;
+}
+
+.sk-title {
+  width: 40%;
+  height: 28px;
+  margin-bottom: 12px;
+}
+
+.sk-line {
+  width: 65%;
+  height: 14px;
+  margin-bottom: 28px;
+}
+
+.sk-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+.sk-card {
+  height: 280px;
+}
+
+@keyframes sk-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+
+/* ── 9. หัวข้อใหญ่: ใช้น้ำหนัก 600 (โหลดไว้แค่ 500/600 — กันเบราว์เซอร์ทำตัวหนาปลอม) ── */
+h1,
+.page-title,
+.hero h1,
+.hero h2 {
+  font-weight: 600;
+}
