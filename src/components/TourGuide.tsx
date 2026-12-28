@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import Mascot from "@/components/Mascot";
+import { BrandSeal, thaiNum } from "@/components/Brand";
 import { TOUR_OPEN_EVENT } from "@/lib/tour";
 
 /**
@@ -101,22 +101,14 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
     if (p >= 0) setIndex(p);
   }, [index, resolve]);
 
-  // เริ่มอัตโนมัติครั้งแรก (หรือเมื่อสั่ง ?tour=1)
+  // ไม่เปิดเองอัตโนมัติแล้ว (เดิมเด้งทับหน้าตอนเข้าเว็บครั้งแรก) — เปิดเมื่อกดปุ่ม ? หรือมี ?tour=1 เท่านั้น
   useEffect(() => {
     if (!mounted) return;
-    const tourParam = new URLSearchParams(window.location.search).get("tour");
-    if (tourParam === "0") return;
-    const force = tourParam === "1";
-    let seen = false;
-    try {
-      seen = localStorage.getItem(STORAGE_KEY) === "done";
-    } catch {
-      // อ่านไม่ได้ → ถือว่ายังไม่เคยเห็น
-    }
-    if (seen && !force) return;
+    const force = new URLSearchParams(window.location.search).get("tour") === "1";
+    if (!force) return;
     const first = resolve(0);
     if (first < 0) return;
-    const timer = setTimeout(() => setIndex(first), 900);
+    const timer = setTimeout(() => setIndex(first), 300);
     return () => clearTimeout(timer);
   }, [mounted, resolve]);
 
@@ -218,14 +210,22 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
         aria-modal="true"
         aria-label="ทัวร์นำทาง Lan Project"
       >
-        <div className="tour-mascot">
-          <Mascot kind={step.kind} size={MASCOT} />
+        {/* ยังไม่มีภาพมาสคอตจริง → ใช้ตราวงกลม "ลาน." ของแบรนด์เป็นคนนำทัวร์ */}
+        <div className="tour-mascot tour-seal" style={{ width: MASCOT, height: MASCOT }}>
+          <BrandSeal size={MASCOT} id="tour" />
         </div>
         <div className="tour-bubble">
+          <div className="tour-kicker">
+            <span className="tour-dot" aria-hidden="true" />
+            ทัวร์ลาน
+            <span className="tour-step">{thaiNum(index + 1)} / {thaiNum(steps.length)}</span>
+          </div>
+          <div className="tour-progress" aria-hidden="true">
+            <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+          </div>
           <h3 aria-live="polite">{step.title}</h3>
           <p>{step.body}</p>
           <div className="tour-controls">
-            <span className="tour-count">{index + 1}/{steps.length}</span>
             <button className="btn ghost" type="button" onClick={back} disabled={resolve(index - 1, -1) < 0}>
               ก่อนหน้า
             </button>

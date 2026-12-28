@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/Brand";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { submitGameResultAction } from "@/app/actions";
@@ -37,21 +38,20 @@ export default async function GamePage({
   const playExternal = Boolean(live);
 
   return (
+    <>
+      <PageBanner
+        kicker="เล่นแข่งกันทั้งลาน"
+        title="มินิเกมประจำสัปดาห์"
+        sub="สัปดาห์นี้ระบบสุ่มโปรเจคเกมมา 1 ตัว — เข้าไปเล่นในโปรเจคนั้น แล้วกลับมาบันทึกว่าใครชนะ"
+      >
+        <dl className="ab-stats">
+          <div>
+            <dt>สัปดาห์นี้</dt>
+            <dd>{game.label}</dd>
+          </div>
+        </dl>
+      </PageBanner>
     <main className="narrow narrow-wide game-page">
-      <div className="game-head">
-        <div>
-          <h1 className="page-title">มินิเกมประจำสัปดาห์</h1>
-          <p className="page-sub">
-            สัปดาห์นี้ระบบสุ่มโปรเจคเกมมา 1 ตัว — เข้าไปเล่นในโปรเจคนั้น แล้วกลับมาบันทึกว่าใครชนะ
-          </p>
-        </div>
-        <div className="game-week">
-          <span>สัปดาห์นี้</span>
-          <b>{game.label}</b>
-          <em>{game.week}</em>
-        </div>
-      </div>
-
       {saved && <div className="alert ok">บันทึกผลการเล่นแล้ว</div>}
       {error === "empty" && (
         <div className="alert bad">ใส่ผลอย่างน้อยหนึ่งอย่าง: ชนะ / คะแนน / โน้ต</div>
@@ -172,5 +172,6 @@ export default async function GamePage({
         </p>
       </section>
     </main>
+    </>
   );
 }

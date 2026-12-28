@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AiIntro, AiMark } from "@/components/Brand";
 import AiGuestChat from "@/components/AiGuestChat";
 import { askAiAction, clearAiAction } from "@/app/actions";
 import { aiSuggestions } from "@/lib/ai";
@@ -60,7 +61,7 @@ export default async function AiPage() {
             </svg>
             <span>กลับ</span>
           </Link>
-          <span className="ai-orb" aria-hidden="true">✦</span>
+          <AiMark size={40} className="ai-orb" />
           <div className="chat-head-meta">
             <div className="chat-head-name">แชทบอท</div>
             <div className="chat-head-handle">ผู้ช่วย Lan Project</div>
@@ -79,7 +80,7 @@ export default async function AiPage() {
 
       {me && !hasThread && (
         <section className="ai-hero">
-          <p className="ai-hello">สวัสดีครับ 👋 อยากให้ช่วยอะไร?</p>
+          <AiIntro />
 
           <form action={askAiAction}>
             <div className="ai-cards">
@@ -101,7 +102,7 @@ export default async function AiPage() {
               <div className={`ai-bubble ${m.role === "user" ? "me" : "bot"}`} key={m.id}>
                 {m.role === "bot" && (
                   <span className="ai-who">
-                    <i className="ai-mini" aria-hidden="true">✦</i> ผู้ช่วย
+                    <AiMark size={20} className="ai-mini" /> ผู้ช่วย
                   </span>
                 )}
                 <p>{m.body}</p>

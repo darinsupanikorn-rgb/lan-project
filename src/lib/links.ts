@@ -157,9 +157,9 @@ export function effectiveStatusBadge(p: {
   const live = p.links.find(
     (l) => l.kind === "live" && (l.href ?? "").trim() && l.href.trim() !== "#",
   );
-  if (!live) return { label: "○ ยังไม่มีลิงก์ใช้งาน", className: "idea" };
+  if (!live) return { label: "ยังไม่มีลิงก์", className: "idea" };
   const safeHref = sanitizeExternalHref(live.href);
-  if (!safeHref) return { label: "○ ยังไม่มีลิงก์ใช้งาน", className: "idea" };
+  if (!safeHref) return { label: "ยังไม่มีลิงก์", className: "idea" };
   if (isInternalPath(safeHref)) return meta;
   if (p.linkStatus === "dead") return { label: "เปิดไม่ได้", className: "dead" };
   return meta;

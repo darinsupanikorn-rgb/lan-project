@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BrandHead, thaiNum } from "@/components/Brand";
 import EmptyProjects from "@/components/EmptyProjects";
 import ProjectCard from "@/components/ProjectCard";
 import { listAllProjectsForApps } from "@/lib/queries";
@@ -30,30 +30,69 @@ export default async function AppsPage() {
   }
   const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
 
+  const makers = new Set(projects.map((p) => p.author.username)).size;
+  const anchor = (i: number) => `cat-${i + 1}`;
+
   return (
-    <main className="narrow narrow-wide">
-      <h1 className="page-title">แอปทั้งหมด</h1>
-      <p className="page-sub">{projects.length} โปรเจคในระบบ</p>
+    <>
+      {/* แบนเนอร์หัวหน้า: เต็มความกว้าง ชิดขอบ (อยู่นอกคอลัมน์เนื้อหา) */}
+      <header className="apps-banner">
+        <div className="ab-inner">
+        <div className="ab-kicker">
+          <span className="bhero-dot" aria-hidden="true" />
+          สำรวจลาน
+        </div>
+        <h1 className="ab-title">แอปทั้งหมด</h1>
+        <p className="ab-sub">ทุกโปรเจคที่คนไทยทำขึ้นมาแก้ปัญหา — เลือกหมวด แล้วกดลองได้เลย</p>
+        <dl className="ab-stats">
+          <div>
+            <dt>โปรเจค</dt>
+            <dd>{thaiNum(projects.length, 1)}</dd>
+          </div>
+          <div>
+            <dt>หมวดหมู่</dt>
+            <dd>{thaiNum(ordered.length, 1)}</dd>
+          </div>
+          <div>
+            <dt>คนสร้าง</dt>
+            <dd>{thaiNum(makers, 1)}</dd>
+          </div>
+        </dl>
+        {ordered.length > 1 && (
+          <nav className="ab-jump" aria-label="ไปที่หมวด">
+            {ordered.map(([category, list], i) => (
+              <a href={`#${anchor(i)}`} key={category}>
+                {category}
+                <span>{thaiNum(list.length, 1)}</span>
+              </a>
+            ))}
+          </nav>
+        )}
+        </div>
+      </header>
+
+      <main className="narrow narrow-wide apps-page">
 
       {projects.length === 0 && <EmptyProjects canCreate={Boolean(me)} />}
 
-      {ordered.map(([category, list]) => (
-        <section className="sec" key={category}>
-          <div className="sec-head">
-            <h2>
-              {category} ({list.length})
-            </h2>
-            <Link className="more" href={`/c/${encodeURIComponent(category)}`}>
-              หมวดนี้ทั้งหมด ›
-            </Link>
-          </div>
+      {ordered.map(([category, list], i) => (
+        <section className="sec apps-sec" key={category} id={anchor(i)}>
+          <BrandHead
+            num={i + 1}
+            kicker={`${thaiNum(list.length, 1)} โปรเจค`}
+            title={category}
+            href={`/c/${encodeURIComponent(category)}`}
+            moreLabel="หมวดนี้ทั้งหมด ›"
+          />
+          {/* แต่ละหมวดโชว์แค่ 8 ใบแรก ที่เหลือกด "หมวดนี้ทั้งหมด" — หน้าไม่ยาวเป็นกิโล */}
           <div className="grid">
-            {list.map((p) => (
+            {list.slice(0, 8).map((p) => (
               <ProjectCard key={p.slug} project={p} />
             ))}
           </div>
         </section>
       ))}
     </main>
+    </>
   );
 }

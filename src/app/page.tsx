@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import CategoryRail, { type CatItem } from "@/components/CategoryRail";
 import EmptyProjects from "@/components/EmptyProjects";
-import HeroCarousel from "@/components/HeroCarousel";
+import { BrandHead, BrandSeal, BrandTicker, Manifesto, Motif, ProblemFix, pickProblemFix, thaiNum } from "@/components/Brand";
 import NewsBar from "@/components/NewsBar";
 import Shelf from "@/components/Shelf";
 import ProjectCard from "@/components/ProjectCard";
@@ -10,6 +10,13 @@ import TourGuide, { type TourStep } from "@/components/TourGuide";
 import { getHomeFeed } from "@/lib/queries";
 import { categoriesFor } from "@/lib/interests";
 import { getCurrentUser } from "@/lib/session";
+
+const GREETINGS = [
+  "วันนี้อยากลองแอปอะไร?",
+  "ปัญหาเล็กๆ ก็มีแอปช่วยได้",
+  "ลองของใหม่จากคนไทยกันเถอะ",
+  "ไอเดียดีๆ เริ่มจากโปรเจคเล็กๆ",
+];
 
 const CLASSES = ["cs1", "cs2", "cs3", "cs4", "cs5", "cs6", "cs7", "cs8"];
 
@@ -35,6 +42,22 @@ export default async function HomePage() {
     href: `/c/${encodeURIComponent(c.category)}`,
   }));
 
+  // "ปัญหา → ทางแก้" ใช้เฉพาะโปรเจคที่เจ้าของกรอกช่องปัญหาไว้
+  const problemFix = pickProblemFix([featured, popular, newest]);
+
+  // เลขลำดับหัวข้อ (๐๑, ๐๒, ...) นับตามส่วนที่แสดงจริง ไม่มีเลขข้าม
+  let n = 0;
+  const num = {
+    recs: recs.length > 0 ? ++n : 0,
+    featured: featured.length > 0 ? ++n : 0,
+    category: items.length > 0 ? ++n : 0,
+    problem: problemFix.length > 0 ? ++n : 0,
+    popular: popular.length > 0 ? ++n : 0,
+    newest: newest.length > 0 ? ++n : 0,
+    game: game.featured ? ++n : 0,
+    manifesto: ++n,
+  };
+
   // ทัวร์นำทางด้วยมาสคอต (ขั้นที่ไม่มี element จริงจะถูกข้ามเอง)
   const tourSteps: TourStep[] = [
     {
@@ -56,16 +79,16 @@ export default async function HomePage() {
       body: "เกม การศึกษา เครื่องมือ ฯลฯ — เลือกหมวดที่สนใจแล้วดูของทั้งหมดในหมวดนั้น",
     },
     {
-      target: "game",
-      kind: "boy",
-      title: "มีมินิเกมให้เล่น",
-      body: "มินิเกมประจำสัปดาห์ เล่นฟรีไม่ต้องเข้าสู่ระบบ และบันทึกผลได้",
-    },
-    {
       target: "popular",
       kind: "girl",
       title: "โปรเจคยอดนิยม",
       body: "กดการ์ดเพื่อเปิดดูรายละเอียด ลองเล่น หรือบันทึกไว้ก่อนก็ได้",
+    },
+    {
+      target: "game",
+      kind: "boy",
+      title: "มีมินิเกมให้เล่น",
+      body: "มินิเกมประจำสัปดาห์ เล่นฟรีไม่ต้องเข้าสู่ระบบ และบันทึกผลได้",
     },
     user
       ? {
@@ -85,17 +108,27 @@ export default async function HomePage() {
 
   return (
     <main className="home">
-      {/* ---------- ข่าวประจำสัปดาห์ (สไลด์บาร์ด้านบน) ---------- */}
-      <NewsBar items={news} />
+      <BrandTicker />
 
-      {/* ---------- Hero (carousel) ---------- */}
-      <div data-tour="hero">
-        <HeroCarousel items={featured} />
-      </div>
+      {/* ---------- Hero: คำทักทายหมุน + ค้นด้วยปัญหา ---------- */}
+      <section className="brand-hero" data-tour="hero">
+        <div className="bh-seal">
+          <BrandSeal id="hero" />
+        </div>
+        <div className="bhero-kicker">
+          <span className="bhero-dot" aria-hidden="true" />
+          ที่รวมโปรเจคคนไทย
+        </div>
+        <h1 className="greet">
+          {GREETINGS.map((g, i) => (
+            <span key={g} className={`greet-line greet-${i}`} aria-hidden={i > 0 ? true : undefined}>
+              {g}
+            </span>
+          ))}
+        </h1>
+        <p className="bhero-sub">พิมพ์ปัญหาที่เจอ แล้วเจอแอปที่คนไทยทำมาแก้</p>
 
-      {/* ---------- Search ---------- */}
-      <section className="search-sec" data-tour="search">
-        <form className="hero-search" action="/search" method="get">
+        <form className="hero-search" action="/search" method="get" data-tour="search">
           <span className="ico" aria-hidden="true">
             <svg
               viewBox="0 0 24 24"
@@ -113,8 +146,8 @@ export default async function HomePage() {
           </span>
           <input
             name="q"
-            placeholder="ค้นหาโปรเจค ผู้ใช้ หรือเครื่องมือ"
-            aria-label="ค้นหาโปรเจค"
+            placeholder="พิมพ์ปัญหา เช่น อยากจดรายจ่าย"
+            aria-label="ค้นหาด้วยปัญหาที่เจอ"
             autoComplete="off"
           />
           <button className="btn primary" type="submit">
@@ -122,14 +155,16 @@ export default async function HomePage() {
           </button>
         </form>
 
-        <div className="chip-row">
-          <span className="chip-label">ลองค้น:</span>
-          {chips.map((c) => (
-            <Link key={c.q} className="q-chip" href={`/search?q=${encodeURIComponent(c.q)}`}>
-              {c.label}
-            </Link>
-          ))}
-        </div>
+        {chips.length > 0 && (
+          <div className="chip-row">
+            <span className="chip-label">ลองค้น</span>
+            {chips.map((c) => (
+              <Link key={c.q} className="q-chip" href={`/search?q=${encodeURIComponent(c.q)}`}>
+                {c.label}
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
       {user && !user.onboarded && (
@@ -144,14 +179,7 @@ export default async function HomePage() {
       {/* ---------- แนะนำสำหรับคุณ ---------- */}
       {recs.length > 0 && (
         <section className="sec" data-reveal suppressHydrationWarning>
-          <div className="sec-head">
-            <h2>
-              แนะนำสำหรับคุณ
-            </h2>
-            <Link className="more" href="/apps">
-              ดูทั้งหมด ›
-            </Link>
-          </div>
+          <BrandHead num={num.recs} kicker="จากสิ่งที่คุณสนใจ" title="แนะนำสำหรับคุณ" href="/apps" />
           <Shelf>
             {recs.map((p) => (
               <ProjectCard key={p.slug} project={p} />
@@ -160,46 +188,33 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* ---------- Categories ---------- */}
-      {items.length > 0 && <CategoryRail items={items} />}
-
-      {/* ---------- Mini-game announcement ---------- */}
-      {game.featured && (
-      <section className="game-strip" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
-        <span className="gs-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" /><path d="M6 11h4m-2-2v4m8-2h.01m2 2h.01" /></svg>
-        </span>
-        <div className="gs-main">
-          <b>มินิเกมประจำสัปดาห์</b>
-          <span>
-            สัปดาห์นี้สุ่มได้: {game.featured?.title ?? "โปรเจคเกม"} ·{" "}
-            {game.leader
-              ? `ผู้นำ: ${game.leader.user.name} (ชนะ ${game.leader.wins})`
-              : "ยังไม่มีผู้เล่น"}
-            {" "}· เข้าไปเล่นแล้วบันทึกผลได้
-          </span>
-        </div>
-        <Link className="btn primary" href="/game">
-          ดูมินิเกม
-        </Link>
-      </section>
+      {/* ---------- แนะนำสัปดาห์นี้ (เดิมอยู่ในสไลด์ด้านบน) ---------- */}
+      {featured.length > 0 && (
+        <section className="sec has-motif" data-reveal suppressHydrationWarning>
+          <Motif name="rocket" size={120} rotate={28} className="m-head" />
+          <BrandHead num={num.featured} kicker="คัดโดยทีมลาน" title="แนะนำสัปดาห์นี้" href="/apps" />
+          <Shelf>
+            {featured.map((p) => (
+              <ProjectCard key={p.slug} project={p} />
+            ))}
+          </Shelf>
+        </section>
       )}
+
+      {/* ---------- Categories ---------- */}
+      {items.length > 0 && <CategoryRail items={items} num={num.category} />}
 
       {popular.length === 0 && newest.length === 0 && (
         <EmptyProjects canCreate={Boolean(user)} />
       )}
 
+      <ProblemFix items={problemFix} num={num.problem} />
+
       {/* ---------- Popular ---------- */}
       {popular.length > 0 && (
-      <section className="sec" data-reveal suppressHydrationWarning data-tour="popular">
-        <div className="sec-head">
-          <h2>
-            ยอดนิยมตอนนี้
-          </h2>
-          <Link className="more" href="/search?sort=popular">
-            ดูทั้งหมด ›
-          </Link>
-        </div>
+      <section className="sec has-motif" data-reveal suppressHydrationWarning data-tour="popular">
+        <Motif name="elephant" size={150} className="m-head" />
+        <BrandHead num={num.popular} kicker="คนลองเยอะสุดตอนนี้" title="ยอดนิยม" href="/search?sort=popular" />
         <Shelf>
           {popular.map((p) => (
             <ProjectCard key={p.slug} project={p} />
@@ -210,15 +225,10 @@ export default async function HomePage() {
 
       {/* ---------- New ---------- */}
       {newest.length > 0 && (
-      <section className="sec" data-reveal suppressHydrationWarning>
-        <div className="sec-head">
-          <h2>
-            มาใหม่
-          </h2>
-          <Link className="more" href="/search?sort=new">
-            ดูทั้งหมด ›
-          </Link>
-        </div>
+      <section className="sec has-motif" data-reveal suppressHydrationWarning>
+        <Motif name="prasat" size={130} className="m-head" />
+        <Motif name="phin" size={240} rotate={-24} className="m-body" />
+        <BrandHead num={num.newest} kicker="เพิ่งขึ้นลาน" title="มาใหม่" href="/search?sort=new" />
         <div className="grid">
           {newest.map((p) => (
             <ProjectCard key={p.slug} project={p} />
@@ -226,6 +236,53 @@ export default async function HomePage() {
         </div>
       </section>
       )}
+
+      {/* ---------- ของเสริม: ย้ายมาไว้ท้ายหน้า ให้โปรเจคได้อยู่ด้านบน ---------- */}
+      {game.featured && (
+      <section className="week-game" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
+        <BrandHead num={num.game} kicker="เล่นแข่งกันทั้งลาน" title="มินิเกมประจำสัปดาห์" href="/game" moreLabel="ดูมินิเกม ›" />
+        <div className="wg-card">
+          <Link className="wg-cover" href={`/p/${game.featured.slug}`} aria-label={`เปิดโปรเจค ${game.featured.title}`}>
+            {game.featured.coverUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={game.featured.coverUrl} alt="" loading="lazy" />
+            ) : (
+              <span className={`wg-cover-fill ${game.featured.gradient}`}>{game.featured.title}</span>
+            )}
+            <span className="wg-badge">สุ่มได้สัปดาห์นี้</span>
+          </Link>
+          <div className="wg-body">
+            <small>เกมของสัปดาห์</small>
+            <h3>{game.featured.title}</h3>
+            <p>{game.featured.problem?.trim() || game.featured.tagline}</p>
+            <div className="wg-board">
+              <b>อันดับตอนนี้</b>
+              {game.players.length ? (
+                <ol>
+                  {game.players.slice(0, 3).map((pl, i) => (
+                    <li key={pl.user.id}>
+                      <span className="wg-rank">{thaiNum(i + 1, 1)}</span>
+                      <span className="wg-name">{pl.user.name}</span>
+                      <span className="wg-wins">ชนะ {pl.wins}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="wg-empty">ยังไม่มีใครเล่น — เป็นคนแรกของสัปดาห์เลย</p>
+              )}
+            </div>
+            <div className="wg-actions">
+              <Link className="btn primary" href="/game">เล่นเลย</Link>
+              <Link className="btn ghost" href={`/p/${game.featured.slug}`}>ดูโปรเจค</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+      )}
+
+      <Manifesto num={num.manifesto} />
+
+      <NewsBar items={news} />
 
       <TourGuide steps={tourSteps} />
     </main>

@@ -9,6 +9,30 @@ import BottomNav from "@/components/BottomNav";
 import type { UserView } from "@/lib/queries";
 
 const icons: Record<string, React.ReactNode> = {
+  home: (
+    <>
+      <path d="M4 11.5 12 5l8 6.5" />
+      <path d="M6.5 10v9.5h11V10" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </>
+  ),
+  game: (
+    <>
+      <path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" />
+      <path d="M6 11h4M8 9v4" />
+    </>
+  ),
+  news: (
+    <>
+      <rect x="4" y="4.5" width="16" height="15" rx="2" />
+      <path d="M8 9h8M8 12.5h8M8 16h5" />
+    </>
+  ),
   user: (
     <>
       <circle cx="12" cy="8" r="3.5" />
@@ -54,6 +78,12 @@ const icons: Record<string, React.ReactNode> = {
     <>
       <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
       <path d="M10 8.5l-3.5 3.5L10 15.5M6.5 12H15" />
+    </>
+  ),
+  spark: (
+    <>
+      <path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z" />
+      <path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />
     </>
   ),
   chevron: (
@@ -143,48 +173,50 @@ export default function AppShell({
     window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }
 
+  // เมนูข้าง: เหลือเฉพาะของที่ "ไม่มี" อยู่บนแถบด้านบนแล้ว
+  // (ปุ่มเข้าสู่ระบบ, แชท, แจ้งเตือน มีบนแถบบนอยู่แล้ว — ไม่ต้องซ้ำ)
   const groups: { title: string; items: { href: string; icon: string; label: string; badge?: number }[] }[] = [
+    ...(user
+      ? [
+          {
+            title: "ของฉัน",
+            items: [
+              { href: `/u/${user.username}`, icon: "user", label: "โปรไฟล์ของฉัน" },
+              { href: "/dashboard", icon: "chart", label: "แดชบอร์ด" },
+              { href: "/saved", icon: "bookmark", label: "บันทึกไว้" },
+              { href: "/notifications", icon: "bell", label: "การแจ้งเตือน", badge: unreadNotif || undefined },
+              { href: "/chat", icon: "chat", label: "แชท", badge: unreadChat || undefined },
+            ],
+          },
+        ]
+      : []),
+    ...(isAdmin
+      ? [
+          {
+            title: "แอดมิน",
+            items: [
+              { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
+              { href: "/admin/users", icon: "user", label: "ผู้ใช้ทั้งหมด" },
+              { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ" },
+            ],
+          },
+        ]
+      : []),
     {
-      title: "บัญชี",
-      items: user
-        ? [
-            { href: `/u/${user.username}`, icon: "user", label: "โปรไฟล์ของฉัน" },
-            { href: `/u/${user.username}`, icon: "grid", label: "ผลงานของฉัน" },
-            { href: "/dashboard", icon: "chart", label: "แดชบอร์ด" },
-            { href: "/saved", icon: "bookmark", label: "บันทึกไว้" },
-            {
-              href: "/notifications",
-              icon: "bell",
-              label: "การแจ้งเตือน",
-              badge: unreadNotif || undefined,
-            },
-          ]
-        : [{ href: "/login", icon: "user", label: "เข้าสู่ระบบ" }],
-    },
-    {
-      title: "สื่อสาร",
+      title: "สำรวจลาน",
       items: [
-        {
-          href: "/chat",
-          icon: "chat",
-          label: "แชท",
-          badge: unreadChat || undefined,
-        },
+        { href: "/", icon: "home", label: "หน้าแรก" },
+        { href: "/search", icon: "search", label: "ค้นด้วยปัญหา" },
+        { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
+        { href: "/ai", icon: "spark", label: "ผู้ช่วย AI" },
+        { href: "/game", icon: "game", label: "มินิเกม" },
+        { href: "/news", icon: "news", label: "ข่าว" },
       ],
     },
     {
-      title: "ระบบ",
+      title: "ทั่วไป",
       items: [
-        ...(isAdmin
-          ? [
-              { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
-              { href: "/admin/users", icon: "user", label: "ผู้ใช้ทั้งหมด" },
-              { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ (แอดมิน)" },
-            ]
-          : []),
-        { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
         { href: "/settings", icon: "gear", label: "ตั้งค่า" },
-        { href: "/privacy", icon: "shield", label: "ความเป็นส่วนตัว" },
         { href: "/help", icon: "help", label: "ช่วยเหลือ" },
       ],
     },
@@ -193,35 +225,41 @@ export default function AppShell({
   return (
     <div className={`shell ${collapsed ? "collapsed" : ""} ${isAuthPage ? "shell-auth" : ""}`}>
       <aside className="shell-side">
-        {user ? (
-          <Link href={`/u/${user.username}`} className="side-user">
-            <Avatar user={user} />
-            <span className="side-user-meta">
-              <span className="side-user-name">{user.name}</span>
-              <span className="side-user-handle">@{user.username}</span>
-            </span>
-          </Link>
-        ) : (
-          <Link href="/login" className="side-user">
-            <span className="av" style={{ "--av-a": "#1a6ef5", "--av-b": "#0f9d58" } as React.CSSProperties}>
-              ?
-            </span>
-            <span className="side-user-meta">
-              <span className="side-user-name">ยังไม่เข้าสู่ระบบ</span>
-              <span className="side-user-handle">คลิกเพื่อเข้าสู่ระบบ</span>
-            </span>
-          </Link>
-        )}
+        {/* หัวเมนูข้าง: การ์ดโปรไฟล์ + ปุ่มย่อ/ขยายเมนู (ยังไม่เข้าระบบ = การ์ดว่างชวนสมัคร) */}
+        <div className="side-top">
+          {user ? (
+            <Link href={`/u/${user.username}`} className="side-user">
+              <Avatar user={user} />
+              <span className="side-user-meta">
+                <span className="side-user-name">{user.name}</span>
+                <span className="side-user-handle">@{user.username}</span>
+              </span>
+            </Link>
+          ) : (
+            <Link href="/login" className="side-user is-guest" title={collapsed ? "เข้าสู่ระบบ" : undefined}>
+              <span className="side-guest-av" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                  <circle cx="12" cy="8.5" r="3.5" />
+                  <path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5" />
+                </svg>
+              </span>
+              <span className="side-user-meta">
+                <span className="side-user-name">ผู้มาเยือน</span>
+                <span className="side-user-handle">เข้าสู่ระบบ / สมัครฟรี</span>
+              </span>
+            </Link>
+          )}
 
-        <button
-          className="side-collapse"
-          onClick={toggle}
-          title={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
-          aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
-          type="button"
-        >
-          <Icon name="chevron" />
-        </button>
+          <button
+            className="side-collapse"
+            onClick={toggle}
+            title={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
+            aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
+            type="button"
+          >
+            <Icon name="chevron" />
+          </button>
+        </div>
 
         <nav>
           {groups.map((g) => (
@@ -243,21 +281,23 @@ export default function AppShell({
           ))}
         </nav>
 
-        <div className="side-bottom">
-          {user ? (
+        {/* การ์ดเอกลักษณ์ท้ายเมนู: ชวนคนที่มีทางแก้มาลงโปรเจค */}
+        <Link href={user ? "/new" : "/login"} className="side-brand">
+          <span className="sb-kicker">มีทางแก้?</span>
+          <span className="sb-title">ลงโปรเจคฟรี ให้คนที่เจอปัญหาเจอคุณ</span>
+          <span className="sb-note">เขียนเอง หรือให้ AI ช่วย — ลานไม่ถาม</span>
+        </Link>
+
+        {user && (
+          <div className="side-bottom">
             <form action={logoutAction}>
               <button className="side-link" type="submit" aria-label="ออกจากระบบ" title={collapsed ? "ออกจากระบบ" : undefined}>
                 <Icon name="logout" />
                 <span className="side-label">ออกจากระบบ</span>
               </button>
             </form>
-          ) : (
-            <Link href="/login" className="side-link">
-              <Icon name="user" />
-              <span className="side-label">เข้าสู่ระบบ</span>
-            </Link>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       <div
@@ -305,6 +345,13 @@ export default function AppShell({
         )}
 
         <nav>
+          {/* ผู้ช่วย AI: บนมือถือย้ายจากหัวเว็บมาไว้ในเมนูนี้ (หัวเว็บจะได้ไม่แน่น) */}
+          <div className="side-group">
+            <Link href="/ai" className={`side-link ${pathname === "/ai" ? "on" : ""}`} onClick={() => setDrawerOpen(false)}>
+              <Icon name="spark" />
+              <span className="side-label">ผู้ช่วย AI</span>
+            </Link>
+          </div>
           {groups.map((g) => (
             <div className="side-group" key={`drawer-${g.title}`}>
               <div className="side-group-title">{g.title}</div>
@@ -332,12 +379,7 @@ export default function AppShell({
                 <span className="side-label">ออกจากระบบ</span>
               </button>
             </form>
-          ) : (
-            <Link href="/login" className="side-link" onClick={() => setDrawerOpen(false)}>
-              <Icon name="user" />
-              <span className="side-label">เข้าสู่ระบบ</span>
-            </Link>
-          )}
+          ) : null}
         </div>
       </aside>
 

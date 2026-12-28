@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/Brand";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { listUsers } from "@/lib/queries";
@@ -26,12 +27,9 @@ export default async function DevelopersPage() {
   const users = await listUsers(100);
 
   return (
+    <>
+      <PageBanner kicker="คนทำของบนลาน" title="นักพัฒนา" sub={`ทุกคนบนลาน (${users.length} คน) — กดเพื่อดูโปรไฟล์`} />
     <main className="narrow narrow-wide">
-      <h1 className="page-title">นักพัฒนา</h1>
-      <p className="page-sub">
-        ทุกคนที่อยู่ใน Lan Project ({users.length} คน) — กดเพื่อดูโปรไฟล์
-      </p>
-
       <div className="dev-grid">
         {users.map((u) => (
           <Link className="dev-card" href={`/u/${u.username}`} key={u.id}>
@@ -47,5 +45,6 @@ export default async function DevelopersPage() {
         ))}
       </div>
     </main>
+    </>
   );
 }

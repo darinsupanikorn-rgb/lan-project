@@ -102,7 +102,8 @@ export default function Topbar({
 
         <div className="grow" />
 
-        <Link href="/new" className="btn primary topbar-add">
+        {/* ปุ่มสีน้ำเงินเด่นควรมีแค่ปุ่มเดียว: ถ้ายังไม่ login ให้ "เข้าสู่ระบบ" เด่น, ถ้า login แล้วให้ "ลงโปรเจค" เด่น */}
+        <Link href="/new" className={`btn topbar-add ${user ? "primary" : "ghost"}`}>
           + ลงโปรเจค
         </Link>
 
@@ -165,8 +166,8 @@ export default function Topbar({
 
         <Link href="/ai" className="btn tg" title="แชทบอท" aria-label="แชทบอท">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z" />
-            <path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />
+            <path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1-4.4A7.5 7.5 0 1 1 20 12.5Z" />
+            <path d="M12.5 8.5c.3 2.1 1.2 3 3.2 3.3-2 .3-2.9 1.2-3.2 3.3-.3-2.1-1.2-3-3.2-3.3 2-.3 2.9-1.2 3.2-3.3Z" fill="currentColor" stroke="none" />
           </svg>
         </Link>
 

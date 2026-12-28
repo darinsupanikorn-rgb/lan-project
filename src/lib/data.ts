@@ -439,9 +439,9 @@ export const statusMeta: Record<
   ProjectStatus,
   { label: string; className: string }
 > = {
-  live: { label: "● LIVE", className: "live" },
-  building: { label: "◐ BUILDING", className: "build" },
-  idea: { label: "○ IDEA", className: "idea" },
+  live: { label: "ใช้งานได้", className: "live" },
+  building: { label: "กำลังพัฒนา", className: "build" },
+  idea: { label: "ไอเดีย", className: "idea" },
 };
 
 export const comments: Comment[] = [

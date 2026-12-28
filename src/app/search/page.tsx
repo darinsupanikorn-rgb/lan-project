@@ -1,3 +1,4 @@
+import { AiMark, PageBanner } from "@/components/Brand";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
@@ -10,9 +11,13 @@ export const dynamic = "force-dynamic";
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; sort?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; n?: string }>;
 }) {
-  const { q = "", sort = "" } = await searchParams;
+  const { q = "", sort = "", n = "" } = await searchParams;
+
+  // แสดงทีละ 24 ใบ — กด "ดูเพิ่ม" ค่อยโหลดเพิ่ม (หน้าเบาลง ไม่ต้องวาดการ์ด 60 ใบทีเดียว)
+  const PAGE_SIZE = 24;
+  const show = Math.min(Math.max(Number(n) || PAGE_SIZE, PAGE_SIZE), 240);
   const me = await getCurrentUser();
   const viewerId = me?.id ?? null;
 
@@ -23,7 +28,7 @@ export default async function SearchPage({
       ? searchProjects(expandQuery(q), viewerId)
       : listProjects({
           order: sort === "new" ? "new" : "popular",
-          limit: 60,
+          limit: show + 1, // ขอเกินมา 1 ใบ เพื่อรู้ว่ายังมีต่อไหม
           viewerId,
         }),
     qTrim ? searchUsers(q) : Promise.resolve([]),
@@ -31,23 +36,25 @@ export default async function SearchPage({
   ]);
 
   return (
-    <main className="narrow narrow-wide search-page">
-      <section className="search-hero">
-        <h1 className="search-title">
-          {qTrim ? (
+    <>
+      <PageBanner
+        tone="blue"
+        kicker="ค้นด้วยปัญหา"
+        title={
+          qTrim ? (
             <>
               ผลการค้นหา <span className="search-q">“{qTrim}”</span>
             </>
           ) : (
-            "ค้นหาโปรเจกต์"
-          )}
-        </h1>
-        <p className="search-sub">
-          {qTrim
+            "ค้นหาโปรเจค"
+          )
+        }
+        sub={
+          qTrim
             ? `${results.length} โปรเจค${userHits.length > 0 ? ` · ${userHits.length} ผู้ใช้` : ""}`
-            : "ค้นด้วยปัญหาที่คุณมี — ไม่ต้องรู้ชื่อโปรเจกต์"}
-        </p>
-
+            : "พิมพ์ปัญหาที่เจอ ไม่ต้องรู้ชื่อโปรเจค"
+        }
+      >
         <form className="hero-search search-box" action="/search" method="get">
           <span className="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -60,7 +67,6 @@ export default async function SearchPage({
             ค้นหา
           </button>
         </form>
-
         {chips.length > 0 && (
           <div className="search-chips">
             <span className="chip-label">ลองค้น:</span>
@@ -75,13 +81,15 @@ export default async function SearchPage({
         )}
 
         <Link href="/ai" className="search-ai-btn">
-          <span aria-hidden="true">✦</span> หาไม่เจอ? ลองถามแชทบอทดู
+          <AiMark size={22} /> หาไม่เจอ? ลองถามแชทบอทดู
         </Link>
-      </section>
+      </PageBanner>
+
+    <main className="narrow narrow-wide search-page">
 
       <div className="search-results-head">
         <span className="search-count">
-          {qTrim ? `${results.length} โปรเจกต์` : `${results.length} โปรเจกต์ทั้งหมด`}
+          {qTrim ? `${results.length} โปรเจกต์` : results.length > show ? "โปรเจกต์ทั้งหมด" : `${results.length} โปรเจกต์ทั้งหมด`}
         </span>
         {!qTrim && (
           <div className="seg-toggle" role="tablist" aria-label="เรียงลำดับ">
@@ -136,12 +144,26 @@ export default async function SearchPage({
           </p>
         )
       ) : (
-        <div className="grid">
-          {results.map((p) => (
-            <ProjectCard key={p.slug} project={p} />
-          ))}
-        </div>
+        <>
+          <div className="grid">
+            {results.slice(0, show).map((p) => (
+              <ProjectCard key={p.slug} project={p} />
+            ))}
+          </div>
+          {results.length > show && (
+            <div className="load-more">
+              <Link
+                className="btn soft"
+                href={`/search?${new URLSearchParams({ q, sort, n: String(show + PAGE_SIZE) })}`}
+                scroll={false}
+              >
+                ดูเพิ่ม
+              </Link>
+            </div>
+          )}
+        </>
       )}
     </main>
+    </>
   );
 }

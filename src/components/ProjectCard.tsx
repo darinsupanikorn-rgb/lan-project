@@ -29,7 +29,7 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
             /* eslint-disable-next-line @next/next/no-img-element */
             <img className="cover-img" src={project.coverUrl} alt={project.title} loading="lazy" />
           ) : (
-            <CoverArt seed={project.slug} />
+            <CoverArt seed={project.slug} title={project.title} />
           )}
         </div>
       </Link>
@@ -41,7 +41,14 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
           <h3>{project.title}</h3>
         </Link>
 
-        <p className="what">{project.tagline}</p>
+        {/* มีช่องปัญหา → โชว์ "แก้ปัญหา: …" / โปรเจคเก่าที่ยังไม่ได้กรอก → โชว์คำโปรยเหมือนเดิม */}
+        {project.problem?.trim() ? (
+          <p className="what solves">
+            <b>แก้ปัญหา:</b> {project.problem.trim()}
+          </p>
+        ) : (
+          <p className="what">{project.tagline}</p>
+        )}
 
         <div className="card-foot">
           <Link href={`/u/${dev.username}`} className="dev">
