@@ -330,3 +330,36 @@ export function AiIntro() {
     </div>
   );
 }
+
+/* ---------- แบนเนอร์หัวหน้า (ใช้ซ้ำทุกหน้าใน) ----------
+   ต้องวาง "นอก" <main> เพื่อให้พื้นยาวชิดขอบจอ ส่วนตัวหนังสือข้างในยังตรงแนวกับเนื้อหา
+   tone: dark = พื้นกรมท่า · blue = พื้นน้ำเงินแบรนด์ / width: ให้ตรงกับคอลัมน์เนื้อหาของหน้านั้น */
+export function PageBanner({
+  kicker,
+  title,
+  sub,
+  tone = "dark",
+  width = "wide",
+  children,
+}: {
+  kicker: React.ReactNode;
+  title: React.ReactNode;
+  sub?: React.ReactNode;
+  tone?: "dark" | "blue";
+  width?: "wide" | "narrow";
+  children?: React.ReactNode;
+}) {
+  return (
+    <header className={`apps-banner page-banner is-${tone}`}>
+      <div className={`ab-inner${width === "narrow" ? " is-narrow" : ""}`}>
+        <div className="ab-kicker">
+          <span className="bhero-dot" aria-hidden="true" />
+          {kicker}
+        </div>
+        <h1 className="ab-title">{title}</h1>
+        {sub && <p className="ab-sub">{sub}</p>}
+        {children}
+      </div>
+    </header>
+  );
+}

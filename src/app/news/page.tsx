@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/Brand";
 import Link from "next/link";
 import NewsTable from "@/components/NewsTable";
 import { weeklyNews } from "@/lib/queries";
@@ -17,10 +18,9 @@ export default async function NewsPage() {
   const thisWeek = weekId();
 
   return (
+    <>
+      <PageBanner kicker="อัปเดตจากลาน" title="ข่าวประจำสัปดาห์" sub="สรุปสิ่งที่เกิดขึ้นบนลานในแต่ละสัปดาห์" />
     <main className="narrow narrow-wide">
-      <h1 className="page-title">ข่าวประจำสัปดาห์</h1>
-      <p className="page-sub">สรุปสิ่งที่เกิดขึ้นในLan Project แต่ละสัปดาห์</p>
-
       {groups.size === 0 && <p className="empty">ยังไม่มีข่าว</p>}
 
       {[...groups.entries()].map(([week, items]) => (
@@ -40,5 +40,6 @@ export default async function NewsPage() {
         <Link href="/">← กลับหน้าแรก</Link>
       </p>
     </main>
+    </>
   );
 }

@@ -1,11 +1,11 @@
+import { PageBanner } from "@/components/Brand";
 export const metadata = { title: "เกี่ยวกับเรา — Lan Project" };
 
 export default function AboutPage() {
   return (
+    <>
+      <PageBanner tone="blue" width="narrow" kicker="ที่รวมโปรเจคคนไทย" title="เกี่ยวกับลาน" sub="ลานคือที่ไหน และโปรเจคนี้คืออะไร" />
     <main className="narrow">
-      <h1 className="page-title">เกี่ยวกับเรา</h1>
-      <p className="page-sub">Lan Project คือที่ไหน และโปรเจคนี้คืออะไร</p>
-
       <div className="prose">
         <h3>Lan Project คืออะไร</h3>
         <p>
@@ -27,5 +27,6 @@ export default function AboutPage() {
         </p>
       </div>
     </main>
+    </>
   );
 }

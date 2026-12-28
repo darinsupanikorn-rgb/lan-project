@@ -1,3 +1,4 @@
+import { PageBanner, thaiNum } from "@/components/Brand";
 import Link from "next/link";
 import ProjectCard from "@/components/ProjectCard";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
@@ -50,16 +51,13 @@ export default async function CategoryPage({
   const projects = await listProjectsByCategory(name, me?.id ?? null);
 
   return (
-    <main className="narrow narrow-wide">
-      <nav className="crumbs">
-        <Link href="/">หน้าแรก</Link>
-        <span className="sep">›</span>
-        <span className="cur">{name}</span>
-      </nav>
-
-      <h1 className="page-title">{name}</h1>
-      <p className="page-sub">{projects.length} โปรเจคในหมวดนี้</p>
-
+    <>
+      <PageBanner
+        kicker={<Link href="/apps">หมวดหมู่ · ดูทุกหมวด ›</Link>}
+        title={name}
+        sub={`${thaiNum(projects.length, 1)} โปรเจคในหมวดนี้`}
+      />
+    <main className="narrow narrow-wide cat-page">
       {projects.length === 0 ? (
         <p className="empty">ยังไม่มีโปรเจคในหมวดนี้</p>
       ) : (
@@ -70,5 +68,6 @@ export default async function CategoryPage({
         </div>
       )}
     </main>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { AiMark, PageBanner } from "@/components/Brand";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
@@ -35,23 +36,25 @@ export default async function SearchPage({
   ]);
 
   return (
-    <main className="narrow narrow-wide search-page">
-      <section className="search-hero">
-        <h1 className="search-title">
-          {qTrim ? (
+    <>
+      <PageBanner
+        tone="blue"
+        kicker="ค้นด้วยปัญหา"
+        title={
+          qTrim ? (
             <>
               ผลการค้นหา <span className="search-q">“{qTrim}”</span>
             </>
           ) : (
-            "ค้นหาโปรเจกต์"
-          )}
-        </h1>
-        <p className="search-sub">
-          {qTrim
+            "ค้นหาโปรเจค"
+          )
+        }
+        sub={
+          qTrim
             ? `${results.length} โปรเจค${userHits.length > 0 ? ` · ${userHits.length} ผู้ใช้` : ""}`
-            : "ค้นด้วยปัญหาที่คุณมี — ไม่ต้องรู้ชื่อโปรเจกต์"}
-        </p>
-
+            : "พิมพ์ปัญหาที่เจอ ไม่ต้องรู้ชื่อโปรเจค"
+        }
+      >
         <form className="hero-search search-box" action="/search" method="get">
           <span className="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -64,7 +67,6 @@ export default async function SearchPage({
             ค้นหา
           </button>
         </form>
-
         {chips.length > 0 && (
           <div className="search-chips">
             <span className="chip-label">ลองค้น:</span>
@@ -79,9 +81,11 @@ export default async function SearchPage({
         )}
 
         <Link href="/ai" className="search-ai-btn">
-          <span aria-hidden="true">✦</span> หาไม่เจอ? ลองถามแชทบอทดู
+          <AiMark size={22} /> หาไม่เจอ? ลองถามแชทบอทดู
         </Link>
-      </section>
+      </PageBanner>
+
+    <main className="narrow narrow-wide search-page">
 
       <div className="search-results-head">
         <span className="search-count">
@@ -160,5 +164,6 @@ export default async function SearchPage({
         </>
       )}
     </main>
+    </>
   );
 }

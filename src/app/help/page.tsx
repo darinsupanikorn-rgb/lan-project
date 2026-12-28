@@ -1,29 +1,21 @@
+import { PageBanner } from "@/components/Brand";
 import Link from "next/link";
-import Mascot from "@/components/Mascot";
 
 export const metadata = { title: "ช่วยเหลือ — Lan Project" };
 
 export default function HelpPage() {
   return (
-    <main className="narrow help-page">
-      <div className="help-hero">
-        <div className="help-hero-text">
-          <h1 className="page-title">เริ่มใช้ Lan Project</h1>
-          <p className="page-sub">
-            คู่มือสั้น ๆ สำหรับครั้งแรก — ดูรอบเดียวก็ใช้เป็น
-          </p>
-          <Link className="btn primary" href="/?tour=1">
+    <>
+      <PageBanner tone="blue" width="narrow" kicker="คู่มือฉบับสั้น" title="เริ่มใช้ลาน" sub="ดูรอบเดียวก็ใช้เป็น — หรือเปิดทัวร์ให้พาเดินดูทีละจุด">
+        <div className="ab-actions">
+          <Link className="btn ab-btn" href="/?tour=1">
             เปิดทัวร์นำทางอีกครั้ง
           </Link>
         </div>
-        <div className="help-hero-mascots" aria-hidden="true">
-          <Mascot kind="girl" size={92} />
-          <Mascot kind="boy" size={92} />
-        </div>
-      </div>
-
+      </PageBanner>
+    <main className="narrow help-page">
       <section className="help-section">
-        <Mascot kind="girl" size={64} className="help-section-mascot" />
+        <span className="help-section-mascot help-num" aria-hidden="true">๐๑</span>
         <div>
           <h2>สำหรับคนที่มาดูแอป</h2>
           <ul>
@@ -36,7 +28,7 @@ export default function HelpPage() {
       </section>
 
       <section className="help-section">
-        <Mascot kind="boy" size={64} className="help-section-mascot" />
+        <span className="help-section-mascot help-num" aria-hidden="true">๐๒</span>
         <div>
           <h2>สำหรับนักพัฒนา</h2>
           <ul>
@@ -100,5 +92,6 @@ export default function HelpPage() {
         </div>
       </div>
     </main>
+    </>
   );
 }
