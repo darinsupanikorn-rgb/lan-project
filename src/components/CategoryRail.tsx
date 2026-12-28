@@ -66,6 +66,8 @@ export default function CategoryRail({ items }: { items: CatItem[] }) {
               ) : <CatArt category={category.label} />}
               <span className="category-tint" aria-hidden="true" />
               <span className="category-name">{category.label}</span>
+              {/* จำนวนโปรเจคในหมวด — โชว์เฉพาะบนมือถือ (ดู calm.css) */}
+              <span className="category-count">{category.count} โปรเจค</span>
             </Link>
           ))}
         </div>
