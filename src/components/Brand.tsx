@@ -284,3 +284,46 @@ export function Splash() {
     </div>
   );
 }
+
+/* ---------- ไอคอนผู้ช่วย AI ของลาน ----------
+   กล่องมนสีน้ำเงิน + ประกายดาวขาว + จุดส้ม (ใช้แทนตัวอักษร ✦ ที่ขึ้นไม่สวยในบางเครื่อง) */
+export function AiMark({ size = 40, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      className={`ai-mark${className ? ` ${className}` : ""}`}
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      aria-hidden="true"
+    >
+      <rect width="40" height="40" rx="12" fill="#2251e8" />
+      <path
+        d="M18 9.5c.6 4.6 2.6 6.9 7.5 7.6-4.9.7-6.9 3-7.5 7.6-.6-4.6-2.6-6.9-7.5-7.6 4.9-.7 6.9-3 7.5-7.6Z"
+        fill="#fff"
+      />
+      <path d="M26.5 23c.3 2 1.1 2.9 3 3.2-1.9.3-2.7 1.2-3 3.2-.3-2-1.1-2.9-3-3.2 1.9-.3 2.7-1.2 3-3.2Z" fill="#fff" opacity=".85" />
+      <circle cx="30.5" cy="10" r="3" fill="#f06a1d" />
+    </svg>
+  );
+}
+
+/* หัวหน้าแชทบอท: ใช้ทั้งตอนเข้าระบบแล้วและผู้มาเยือน */
+export function AiIntro() {
+  return (
+    <div className="ai-intro">
+      <AiMark size={56} />
+      <div className="ai-intro-kicker">
+        <span className="bhero-dot" aria-hidden="true" />
+        ผู้ช่วยของลาน
+      </div>
+      <h1 className="ai-intro-title">
+        มีปัญหาอะไร
+        <br />
+        ถามลานได้เลย
+      </h1>
+      <p className="ai-intro-sub">
+        เล่าปัญหาที่เจอ เดี๋ยวช่วยหาโปรเจคที่แก้ได้ หรือถามวิธีใช้ลานก็ได้ — เลือกคำถามด้านล่าง หรือพิมพ์เอง
+      </p>
+    </div>
+  );
+}

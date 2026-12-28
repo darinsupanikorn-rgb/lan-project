@@ -29,22 +29,10 @@ export default function AuthShowcase({ projects }: { projects: ProjectView[] }) 
   return (
     <aside
       className="auth-showcase"
-      aria-label="โปรเจคบนลาน"
+      aria-label="ตัวอย่างโปรเจคบนลาน"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="as-head">
-        <span className="as-kicker">
-          <span className="as-dot" aria-hidden="true" />
-          ที่รวมโปรเจคคนไทย
-        </span>
-        <h2>
-          มีปัญหา หรือมีทางแก้
-          <br />
-          ก็มาที่ลาน
-        </h2>
-      </div>
-
       <div className="as-stage">
         {projects.map((p, i) => (
           <Link

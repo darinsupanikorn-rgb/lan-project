@@ -76,7 +76,8 @@ export const viewport: Viewport = {
   themeColor: "#2251e8",
 };
 
-const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){}try{if(sessionStorage.getItem('lan-splash'))document.documentElement.classList.add('splash-seen');else sessionStorage.setItem('lan-splash','1');}catch(e){}`;
+const themeScript = `try{var d=document.documentElement;if(!d.dataset.theme){var t=localStorage.getItem('silanakhon-theme');d.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}}catch(e){}try{if(sessionStorage.getItem('lan-splash'))document.documentElement.classList.add('splash-seen');else sessionStorage.setItem('lan-splash','1');}catch(e){}`;
+// ส่วนแรก: ยังไม่เคยเลือกธีม → ใช้ตามเครื่อง (มืด/สว่าง) ใส่ลง data-theme เลย สีทั้งเว็บจะมาจากชุดเดียว ไม่ปนกัน
 // บรรทัดท้าย: เห็นหน้าเปิดแอปแล้วในรอบนี้ → ไม่ต้องโชว์ซ้ำทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
 
 export default async function RootLayout({

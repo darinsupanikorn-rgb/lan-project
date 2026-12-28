@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AiIntro, AiMark } from "@/components/Brand";
 import { useEffect, useRef, useState } from "react";
 import { askAiPreviewAction } from "@/app/actions";
 
@@ -62,7 +63,7 @@ export default function AiGuestChat({
     <>
       {!hasThread && (
         <section className="ai-hero">
-          <p className="ai-hello">สวัสดีครับ 👋 อยากให้ช่วยอะไร?</p>
+          <AiIntro />
           <div className="ai-cards">
             {suggestions.map((s) => (
               <button
@@ -87,7 +88,7 @@ export default function AiGuestChat({
               <div className="ai-bubble me">{turn.q}</div>
               <div className="ai-bubble bot">
                 <span className="ai-who">
-                  <i className="ai-mini" aria-hidden="true">✦</i> ผู้ช่วย
+                  <AiMark size={20} className="ai-mini" /> ผู้ช่วย
                 </span>
                 <p>{turn.reply ? turn.reply.text : "กำลังคิด…"}</p>
 

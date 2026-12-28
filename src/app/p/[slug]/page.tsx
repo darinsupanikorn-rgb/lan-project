@@ -72,10 +72,13 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; tab?: string }>;
 }) {
   const { slug } = await params;
-  const { error } = await searchParams;
+  const { error, tab: tabParam } = await searchParams;
+  // แท็บแยกหน้ากันจริง (?tab=comments / ?tab=tech) — ค่าอื่นหรือไม่ใส่ = ภาพรวม
+  const tab: "overview" | "comments" | "tech" =
+    tabParam === "comments" || tabParam === "tech" ? tabParam : "overview";
   const user = await getCurrentUser();
   const project = await getProject(slug, user?.id);
   if (!project) {
@@ -228,16 +231,20 @@ export default async function ProjectPage({
             </p>
           )}
 
-          <div className="tabs">
-            <a href="#overview" className="on">
+          <nav className="tabs" aria-label="ส่วนของหน้าโปรเจค">
+            <Link href={`/p/${project.slug}`} scroll={false} className={tab === "overview" ? "on" : undefined} aria-current={tab === "overview" ? "page" : undefined}>
               ภาพรวม
-            </a>
-            <a href="#comments">
+            </Link>
+            <Link href={`/p/${project.slug}?tab=comments`} scroll={false} className={tab === "comments" ? "on" : undefined} aria-current={tab === "comments" ? "page" : undefined}>
               คอมเมนต์<span className="n">{project.comments}</span>
-            </a>
-            <a href="#tech">รายละเอียดเทคนิค</a>
-          </div>
+            </Link>
+            <Link href={`/p/${project.slug}?tab=tech`} scroll={false} className={tab === "tech" ? "on" : undefined} aria-current={tab === "tech" ? "page" : undefined}>
+              รายละเอียดเทคนิค
+            </Link>
+          </nav>
 
+          {tab === "overview" && (
+          <>
           {video && (
             <div className="block video-block">
               <h2>{video.kind === "link" ? "วิดีโอตัวอย่าง" : "วิดีโอแนะนำโปรเจค"}</h2>
@@ -285,18 +292,26 @@ export default async function ProjectPage({
             )}
           </div>
 
-          {project.tech.length > 0 && (
+          </>
+          )}
+
+          {tab === "tech" && (
             <div className="block" id="tech">
               <h2>เทคโนโลยีที่ใช้</h2>
-              <div className="tech">
-                {project.tech.map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
-              </div>
+              {project.tech.length > 0 ? (
+                <div className="tech">
+                  {project.tech.map((t) => (
+                    <span key={t}>{t}</span>
+                  ))}
+                </div>
+              ) : (
+                <p className="cmt-login">เจ้าของโปรเจคยังไม่ได้ระบุเทคโนโลยีที่ใช้</p>
+              )}
             </div>
           )}
 
-          {/* ---------------- COMMENTS ---------------- */}
+          {/* ---------------- COMMENTS (แสดงเฉพาะแท็บคอมเมนต์) ---------------- */}
+          {tab === "comments" && (
           <div className="block" id="comments">
             <div className="cmt-head">
               <h2>ความคิดเห็น</h2>
@@ -380,6 +395,7 @@ export default async function ProjectPage({
               </div>
             ))}
           </div>
+          )}
         </div>
 
         {/* ---------------- RIGHT ---------------- */}
