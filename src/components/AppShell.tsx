@@ -225,25 +225,41 @@ export default function AppShell({
   return (
     <div className={`shell ${collapsed ? "collapsed" : ""} ${isAuthPage ? "shell-auth" : ""}`}>
       <aside className="shell-side">
-        {user ? (
-          <Link href={`/u/${user.username}`} className="side-user">
-            <Avatar user={user} />
-            <span className="side-user-meta">
-              <span className="side-user-name">{user.name}</span>
-              <span className="side-user-handle">@{user.username}</span>
-            </span>
-          </Link>
-        ) : null}
+        {/* หัวเมนูข้าง: การ์ดโปรไฟล์ + ปุ่มย่อ/ขยายเมนู (ยังไม่เข้าระบบ = การ์ดว่างชวนสมัคร) */}
+        <div className="side-top">
+          {user ? (
+            <Link href={`/u/${user.username}`} className="side-user">
+              <Avatar user={user} />
+              <span className="side-user-meta">
+                <span className="side-user-name">{user.name}</span>
+                <span className="side-user-handle">@{user.username}</span>
+              </span>
+            </Link>
+          ) : (
+            <Link href="/login" className="side-user is-guest" title={collapsed ? "เข้าสู่ระบบ" : undefined}>
+              <span className="side-guest-av" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                  <circle cx="12" cy="8.5" r="3.5" />
+                  <path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5" />
+                </svg>
+              </span>
+              <span className="side-user-meta">
+                <span className="side-user-name">ผู้มาเยือน</span>
+                <span className="side-user-handle">เข้าสู่ระบบ / สมัครฟรี</span>
+              </span>
+            </Link>
+          )}
 
-        <button
-          className="side-collapse"
-          onClick={toggle}
-          title={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
-          aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
-          type="button"
-        >
-          <Icon name="chevron" />
-        </button>
+          <button
+            className="side-collapse"
+            onClick={toggle}
+            title={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
+            aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
+            type="button"
+          >
+            <Icon name="chevron" />
+          </button>
+        </div>
 
         <nav>
           {groups.map((g) => (

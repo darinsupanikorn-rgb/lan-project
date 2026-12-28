@@ -49,8 +49,10 @@ export function BrandHead({
   href,
   moreLabel = "ดูทั้งหมด ›",
   dark = false,
+  id,
 }: {
   num: number;
+  id?: string;
   kicker: string;
   title: React.ReactNode;
   href?: string;
@@ -60,12 +62,16 @@ export function BrandHead({
   return (
     <div className={`brand-head${dark ? " is-dark" : ""}`}>
       <div className="bh-kicker">
-        <span className="bh-num">{thaiNum(num)}</span>
-        <span className="bh-line" aria-hidden="true" />
+        {num > 0 && (
+          <>
+            <span className="bh-num">{thaiNum(num)}</span>
+            <span className="bh-line" aria-hidden="true" />
+          </>
+        )}
         {kicker}
       </div>
       <div className="bh-row">
-        <h2>{title}</h2>
+        <h2 id={id}>{title}</h2>
         {href && (
           <Link className="more" href={href}>
             {moreLabel}

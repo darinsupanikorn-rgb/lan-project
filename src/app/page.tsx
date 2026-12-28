@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import CategoryRail, { type CatItem } from "@/components/CategoryRail";
 import EmptyProjects from "@/components/EmptyProjects";
-import { BrandHead, BrandSeal, BrandTicker, Manifesto, Motif, ProblemFix, pickProblemFix } from "@/components/Brand";
+import { BrandHead, BrandSeal, BrandTicker, Manifesto, Motif, ProblemFix, pickProblemFix, thaiNum } from "@/components/Brand";
 import NewsBar from "@/components/NewsBar";
 import Shelf from "@/components/Shelf";
 import ProjectCard from "@/components/ProjectCard";
@@ -50,9 +50,11 @@ export default async function HomePage() {
   const num = {
     recs: recs.length > 0 ? ++n : 0,
     featured: featured.length > 0 ? ++n : 0,
+    category: items.length > 0 ? ++n : 0,
     problem: problemFix.length > 0 ? ++n : 0,
     popular: popular.length > 0 ? ++n : 0,
     newest: newest.length > 0 ? ++n : 0,
+    game: game.featured ? ++n : 0,
     manifesto: ++n,
   };
 
@@ -200,7 +202,7 @@ export default async function HomePage() {
       )}
 
       {/* ---------- Categories ---------- */}
-      {items.length > 0 && <CategoryRail items={items} />}
+      {items.length > 0 && <CategoryRail items={items} num={num.category} />}
 
       {popular.length === 0 && newest.length === 0 && (
         <EmptyProjects canCreate={Boolean(user)} />
@@ -237,23 +239,44 @@ export default async function HomePage() {
 
       {/* ---------- ของเสริม: ย้ายมาไว้ท้ายหน้า ให้โปรเจคได้อยู่ด้านบน ---------- */}
       {game.featured && (
-      <section className="game-strip" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
-        <span className="gs-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" /><path d="M6 11h4m-2-2v4m8-2h.01m2 2h.01" /></svg>
-        </span>
-        <div className="gs-main">
-          <b>มินิเกมประจำสัปดาห์</b>
-          <span>
-            สัปดาห์นี้สุ่มได้: {game.featured?.title ?? "โปรเจคเกม"} ·{" "}
-            {game.leader
-              ? `ผู้นำ: ${game.leader.user.name} (ชนะ ${game.leader.wins})`
-              : "ยังไม่มีผู้เล่น"}
-            {" "}· เข้าไปเล่นแล้วบันทึกผลได้
-          </span>
+      <section className="week-game" aria-label="มินิเกมประจำสัปดาห์" data-tour="game">
+        <BrandHead num={num.game} kicker="เล่นแข่งกันทั้งลาน" title="มินิเกมประจำสัปดาห์" href="/game" moreLabel="ดูมินิเกม ›" />
+        <div className="wg-card">
+          <Link className="wg-cover" href={`/p/${game.featured.slug}`} aria-label={`เปิดโปรเจค ${game.featured.title}`}>
+            {game.featured.coverUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={game.featured.coverUrl} alt="" loading="lazy" />
+            ) : (
+              <span className={`wg-cover-fill ${game.featured.gradient}`}>{game.featured.title}</span>
+            )}
+            <span className="wg-badge">สุ่มได้สัปดาห์นี้</span>
+          </Link>
+          <div className="wg-body">
+            <small>เกมของสัปดาห์</small>
+            <h3>{game.featured.title}</h3>
+            <p>{game.featured.problem?.trim() || game.featured.tagline}</p>
+            <div className="wg-board">
+              <b>อันดับตอนนี้</b>
+              {game.players.length ? (
+                <ol>
+                  {game.players.slice(0, 3).map((pl, i) => (
+                    <li key={pl.user.id}>
+                      <span className="wg-rank">{thaiNum(i + 1, 1)}</span>
+                      <span className="wg-name">{pl.user.name}</span>
+                      <span className="wg-wins">ชนะ {pl.wins}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="wg-empty">ยังไม่มีใครเล่น — เป็นคนแรกของสัปดาห์เลย</p>
+              )}
+            </div>
+            <div className="wg-actions">
+              <Link className="btn primary" href="/game">เล่นเลย</Link>
+              <Link className="btn ghost" href={`/p/${game.featured.slug}`}>ดูโปรเจค</Link>
+            </div>
+          </div>
         </div>
-        <Link className="btn soft" href="/game">
-          ดูมินิเกม
-        </Link>
       </section>
       )}
 

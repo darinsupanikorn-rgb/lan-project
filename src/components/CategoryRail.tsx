@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { thaiNum } from "@/components/Brand";
+import { BrandHead, thaiNum } from "@/components/Brand";
 
 export type CatItem = { label: string; count: number; cls: string; href: string };
 
-export default function CategoryRail({ items }: { items: CatItem[] }) {
+export default function CategoryRail({ items, num = 0 }: { items: CatItem[]; num?: number }) {
   const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const [stops, setStops] = useState([0]);
   const [active, setActive] = useState(0);
@@ -43,10 +43,7 @@ export default function CategoryRail({ items }: { items: CatItem[] }) {
   if (!items.length) return null;
   return (
     <section className="category-gallery" aria-labelledby="category-title" data-tour="categories">
-      <div className="sec-head">
-        <h2 id="category-title">เลือกตามหมวดหมู่</h2>
-        <Link className="more" href="/apps">ดูทั้งหมด ›</Link>
-      </div>
+      <BrandHead num={num} kicker="อยากได้แนวไหน" title="เลือกตามหมวดหมู่" href="/apps" id="category-title" />
       <div className="category-viewport">
         <button className="category-prev" type="button" aria-label="หมวดหมู่ก่อนหน้า" aria-controls="category-track" disabled={active === 0} onClick={() => goTo(active - 1)}><svg viewBox="0 0 24 32" aria-hidden="true"><path d="m19 3-13 13 13 13" /></svg></button>
         <div id="category-track" className="category-track" ref={setTrack} onScroll={() => {

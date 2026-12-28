@@ -1242,3 +1242,735 @@ h1 {
     animation: none;
   }
 }
+
+/* ============================================================
+   รอบ 3 (2026-12-28): ฮีโร่เต็มจอ · หมวดสีเข้ม · มินิเกม · ข่าว
+   เมนูข้างมีโปรไฟล์ · ทัวร์ · หน้าเข้าสู่ระบบมีสไลด์โปรเจค
+   ============================================================ */
+
+/* ── G. ฮีโร่: เต็มขอบจอ ไม่เป็นกล่อง ตัวใหญ่ ── */
+.home .brand-hero {
+  margin: 0 calc(-1 * var(--shell-pad));
+  padding: 36px var(--shell-pad) 32px;
+  border-radius: 0;
+}
+
+.brand-hero .bh-seal {
+  right: 8px;
+  top: 8px;
+}
+
+.brand-hero .greet {
+  display: grid;
+  align-items: end;
+  font-size: clamp(38px, 5.4vw, 92px);
+  line-height: 1.08;
+  padding-right: 0;
+  min-height: 0;
+}
+
+/* ทุกประโยควางซ้อนช่องเดียวกัน: ความสูงเท่าประโยคที่ยาวสุด ไม่มีช่องว่างเกิน */
+.brand-hero .greet-line,
+.brand-hero .greet-line:not(.greet-0) {
+  grid-area: 1 / 1;
+  position: static;
+}
+
+.bhero-kicker {
+  font-size: 14px;
+}
+
+.bhero-sub {
+  font-size: clamp(15px, 1.4vw, 19px);
+}
+
+@media (min-width: 900px) {
+  .home .brand-hero {
+    max-width: none;
+    margin: 0 calc(-1 * var(--shell-pad));
+    padding: 64px 56px 56px;
+    border-radius: 0;
+  }
+
+  .brand-hero .bh-seal {
+    right: 48px;
+    top: 44px;
+  }
+
+  .brand-hero .bh-seal svg {
+    width: 168px;
+    height: 168px;
+  }
+
+  .brand-hero .greet {
+    max-width: calc(100% - 200px);
+  }
+
+  .home .brand-hero .hero-search {
+    height: 60px;
+    max-width: 640px;
+    margin-top: 24px;
+    font-size: 16px;
+  }
+}
+
+/* ── H. หมวดหมู่: สีเข้มสด ตัดกับการ์ดขาว (ทั้งโหมดสว่างและมืด) ── */
+.category-tile.brand-tile.category-tone-0 { --tile-bg: #2251e8; --tile-ink: #fff; }
+.category-tile.brand-tile.category-tone-1 { --tile-bg: #13235c; --tile-ink: #fff; }
+.category-tile.brand-tile.category-tone-2 { --tile-bg: #0779bd; --tile-ink: #fff; }
+.category-tile.brand-tile.category-tone-3 { --tile-bg: #3a3fd6; --tile-ink: #fff; }
+.category-tile.brand-tile.category-tone-4 { --tile-bg: #e2601a; --tile-ink: #fff; }
+
+.category-tile.brand-tile {
+  background-image: url("/brand/surin-pattern.svg") !important;
+  background-size: 300px 300px !important;
+  box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.55);
+}
+
+.brand-tile .category-index,
+.brand-tile .category-count {
+  opacity: 0.85;
+}
+
+.brand-tile:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 767px) {
+  .shell-main .category-tile.brand-tile {
+    background-image: none !important;
+    box-shadow: none;
+  }
+}
+
+/* หัวข้อหมวด: ใช้ BrandHead แล้ว ไม่ต้องขยาย h2 แยก */
+.home .category-gallery .brand-head h2 {
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.home .category-gallery {
+  margin-top: 40px;
+}
+
+/* ── I. มินิเกมประจำสัปดาห์: การ์ดใหญ่ ── */
+.week-game {
+  margin-top: 48px;
+}
+
+.wg-card {
+  display: grid;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #fff;
+  background-color: var(--brand-black);
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 360px 360px;
+}
+
+.wg-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.wg-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+
+.wg-cover:hover img {
+  transform: scale(1.03);
+}
+
+.wg-cover-fill {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  text-align: center;
+  font-size: clamp(26px, 3vw, 40px);
+  font-weight: 700;
+  color: #fff;
+}
+
+.wg-badge {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 20px 22px;
+}
+
+.wg-body > small {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+}
+
+.wg-body h3 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1.1;
+  color: #fff;
+}
+
+.wg-body > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.wg-board {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wg-board > b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.wg-board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wg-board li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+
+.wg-board li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.wg-rank {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wg-board li:first-child .wg-rank {
+  background: var(--orange);
+}
+
+.wg-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wg-wins {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+}
+
+.wg-empty {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+}
+
+.wg-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.wg-actions .btn {
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+
+.wg-actions .btn.primary {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #fff;
+}
+
+.wg-actions .btn.ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+@media (min-width: 900px) {
+  .wg-card {
+    grid-template-columns: 1.15fr 1fr;
+  }
+
+  .wg-cover {
+    aspect-ratio: auto;
+    min-height: 380px;
+  }
+
+  .wg-body {
+    padding: 36px 36px 32px;
+    justify-content: center;
+  }
+}
+
+/* ── J. ข่าว: อยู่ท้ายหน้าแล้ว → ใหญ่ขึ้น อ่านง่าย ── */
+.home .news-bar {
+  margin: 40px 0 24px;
+  padding: 18px 20px;
+  gap: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.25);
+}
+
+.home .nb-tag {
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.home .nb-slide {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.home .nb-slide b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.home .nb-slide span {
+  font-size: 15px;
+}
+
+.home .nb-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.home .nb-dot.on {
+  width: 20px;
+}
+
+.home .nb-all {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+@media (max-width: 767px) {
+  .home .news-bar {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .home .nb-viewport {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .home .nb-slide {
+    display: block;
+    white-space: normal;
+  }
+
+  .home .nb-slide b,
+  .home .nb-slide span {
+    display: block;
+    white-space: normal;
+  }
+
+  .home .nb-dots {
+    margin-left: auto;
+  }
+}
+
+/* ── K. เมนูข้าง: การ์ดโปรไฟล์ด้านบน ── */
+.side-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.side-top .side-user {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 4px;
+}
+
+.side-top .side-user .av {
+  width: 40px;
+  height: 40px;
+}
+
+.side-top .side-collapse {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 9px;
+}
+
+.side-guest-av {
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--line-2, #cbd5e1);
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.side-guest-av svg {
+  width: 22px;
+  height: 22px;
+}
+
+.side-user.is-guest .side-user-handle {
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.shell.collapsed .side-top {
+  flex-direction: column;
+  padding: 6px 4px;
+}
+
+.shell.collapsed .side-top .side-collapse {
+  flex-basis: auto;
+  width: 30px;
+}
+
+/* ── L. ทัวร์: ฟองข้อความแบบแบรนด์ ── */
+.tour-hole {
+  border-radius: 18px;
+}
+
+.tour-bubble {
+  max-width: min(360px, calc(100vw - 112px));
+  padding: 16px 18px 14px;
+  border-radius: 20px;
+  border: 0;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06), 0 24px 48px -20px rgba(15, 23, 42, 0.45);
+}
+
+.tour-bubble::before {
+  border: 0;
+}
+
+.tour-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.tour-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.tour-step {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.tour-progress {
+  height: 4px;
+  margin: 10px 0 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.tour-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--blue-2));
+  transition: width 0.4s ease;
+}
+
+.tour-bubble h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.tour-bubble p {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.tour-controls {
+  margin-top: 12px;
+  gap: 6px;
+}
+
+.tour-controls .btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.tour-controls .btn.primary {
+  margin-left: auto;
+  padding: 0 20px;
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+/* ── M. หน้าเข้าสู่ระบบ/สมัคร: ฟอร์มซ้าย · สไลด์โปรเจคขวา (จอคอม) ── */
+.auth-showcase {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .auth-v2.has-showcase {
+    grid-template-columns: minmax(380px, 460px) minmax(0, 1fr);
+    gap: 40px;
+    padding: 28px;
+    place-items: center stretch;
+  }
+
+  .auth-v2.has-showcase .auth-stage {
+    justify-self: center;
+    width: 100%;
+  }
+
+  .auth-v2.has-showcase .auth-panel {
+    max-height: calc(100dvh - 120px);
+  }
+
+  .auth-showcase {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    height: calc(100dvh - 56px);
+    padding: 40px 44px 32px;
+    overflow: hidden;
+    border-radius: 28px;
+    color: #fff;
+    background-color: #2251e8;
+    background-image: url("/brand/surin-pattern.svg");
+    background-size: 380px 380px;
+  }
+
+  .as-kicker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .as-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f06a1d;
+  }
+
+  .as-head h2 {
+    margin: 10px 0 0;
+    font-family: var(--font-display, var(--font-text)), sans-serif;
+    font-stretch: 75%;
+    font-weight: 800;
+    font-size: clamp(36px, 3.6vw, 56px);
+    line-height: 1.08;
+    color: #fff;
+  }
+
+  .as-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .as-slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #fff;
+    color: #0f172a;
+    text-decoration: none;
+    box-shadow: 0 30px 60px -30px rgba(6, 12, 40, 0.6);
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+    pointer-events: none;
+  }
+
+  .as-slide.is-on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .as-cover {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .as-cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .as-cover-text {
+    padding: 24px;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .as-info {
+    display: flex;
+    gap: 16px;
+    padding: 18px 22px 20px;
+  }
+
+  .as-num {
+    font-size: 15px;
+    font-weight: 700;
+    color: #2251e8;
+  }
+
+  .as-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .as-meta small {
+    font-size: 13px;
+    color: #64748b;
+  }
+
+  .as-meta b {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .as-problem {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #475569;
+  }
+
+  .as-problem em {
+    font-style: normal;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .as-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .as-dots button {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+    transition: width 0.25s, background 0.25s;
+  }
+
+  .as-dots button.on {
+    width: 26px;
+    background: #fff;
+  }
+}
+
+@media (min-width: 1000px) and (prefers-reduced-motion: reduce) {
+  .as-slide {
+    transition: none;
+  }
+}
+
+/* คนนำทัวร์: ตราวงกลม "ลาน." บนพื้นน้ำเงิน */
+.tour-seal {
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 12px 28px -12px rgba(34, 81, 232, 0.7);
+}
+
+.tour-seal .brand-seal {
+  display: block;
+}
