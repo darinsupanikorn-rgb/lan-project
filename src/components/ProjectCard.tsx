@@ -41,7 +41,14 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
           <h3>{project.title}</h3>
         </Link>
 
-        <p className="what">{project.tagline}</p>
+        {/* มีช่องปัญหา → โชว์ "แก้ปัญหา: …" / โปรเจคเก่าที่ยังไม่ได้กรอก → โชว์คำโปรยเหมือนเดิม */}
+        {project.problem?.trim() ? (
+          <p className="what solves">
+            <b>แก้ปัญหา:</b> {project.problem.trim()}
+          </p>
+        ) : (
+          <p className="what">{project.tagline}</p>
+        )}
 
         <div className="card-foot">
           <Link href={`/u/${dev.username}`} className="dev">

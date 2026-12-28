@@ -1,0 +1,891 @@
+/* ============================================================
+   Brand layer — เอกลักษณ์ "ลาน."
+   ที่รวมโปรเจค · ไทย · เขียนเองหรือ AI · ปัญหา → ทางแก้ · สุขุม เท่
+   ไฟล์นี้โหลดหลังสุด (ต่อจาก calm.css) จึงทับกฎเก่าได้โดยไม่ต้องแก้ไฟล์เดิม
+   ============================================================ */
+
+/* ── 1. สี 5 สี: ขาว ดำ น้ำเงิน เขียว ส้ม ─────────────────────── */
+:root:not([data-theme="dark"]) {
+  --bg: #ffffff;
+  --surface-2: #f3f5f8;
+  --line: #e8ecf1;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+  --blue: #2251e8;
+  --blue-2: #4a72f0;
+  --blue-soft: #eff4ff;
+  --green: #12a065;
+  --green-soft: #eaf7f1;
+  --orange: #f06a1d;
+  --orange-soft: #fff3eb;
+  --brand-black: #0f172a;
+  /* หัวข้อ: Noto Sans Thai แบบแคบ หนา (ไฟล์เดียวกับตัวเนื้อหา ไม่ต้องโหลดเพิ่ม) */
+  --font-display: var(--font-text);
+  --motif: #2251e8;
+}
+
+[data-theme="dark"] {
+  --orange: #ff8a4c;
+  --orange-soft: #2b1a10;
+  --brand-black: #060b14;
+  --font-display: var(--font-text);
+  --motif: #7ab6ff;
+}
+
+/* ยังไม่เลือกธีม + โทรศัพท์ตั้งโหมดมืด → ใช้สีมืดชุดเดิมของเว็บ (ไม่ใช่สีสว่างด้านบน) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #0a121d;
+    --surface-2: #182535;
+    --line: #22303f;
+    --ink: #e9f0f8;
+    --ink-2: #a3b4c9;
+    --ink-3: #7d8fa6;
+    --blue: #4d9bff;
+    --blue-2: #7ab6ff;
+    --blue-soft: #132a45;
+    --green: #3ecf8e;
+    --green-soft: #0f2a20;
+    --orange: #ff8a4c;
+    --orange-soft: #2b1a10;
+    --brand-black: #060b14;
+    --motif: #7ab6ff;
+  }
+}
+
+/* ── 2. หัวข้อ: ตัวแคบ หนา = บุคลิกของลาน ───────────────────── */
+h1,
+h2,
+.sec-head h2,
+.brand-head h2 {
+  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+/* ชื่อการ์ด/หัวข้อย่อย: กว้างปกติ อ่านง่าย */
+h3,
+.card-body h3 {
+  font-family: var(--font-text), "Noto Sans Thai", sans-serif;
+  font-stretch: 100%;
+  font-weight: 600;
+}
+
+/* ช่วงสีดำเต็มขอบจอ: หักระยะขอบของ .shell ออก (มือถือ 16px / จอใหญ่ 20px) */
+.home {
+  --shell-pad: 20px;
+}
+
+@media (max-width: 767px) {
+  .home {
+    --shell-pad: 16px;
+  }
+}
+
+.home .brand-ticker,
+.home .problem-fix {
+  margin-left: calc(-1 * var(--shell-pad));
+  margin-right: calc(-1 * var(--shell-pad));
+}
+
+/* ── 3. แถบตัววิ่ง ─────────────────────────────────────────── */
+.brand-ticker {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: var(--brand-black);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  /* ตัวหนังสือค่อยๆ จางที่ขอบซ้าย-ขวา */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+}
+
+.bt-track {
+  display: flex;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  animation: lan-tick 48s linear infinite;
+}
+
+.bt-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding-right: 16px;
+}
+
+.bt-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+@keyframes lan-tick {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ── 4. หัวข้อมีเลขลำดับ ─────────────────────────────────────── */
+.brand-head {
+  margin-bottom: 16px;
+}
+
+.bh-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.bh-num {
+  color: var(--ink);
+}
+
+.bh-line {
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+}
+
+.bh-row {
+  margin-top: 2px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-head h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 44px);
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.brand-head .more {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.brand-head.is-dark .bh-kicker {
+  color: #94a3b8;
+}
+
+.brand-head.is-dark .bh-num,
+.brand-head.is-dark h2 {
+  color: #fff;
+}
+
+/* ── 5. ลายประดับสุรินทร์ (อยู่หลังเนื้อหาเสมอ) ──────────────── */
+.motif {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.motif-line {
+  fill: none;
+  stroke: var(--motif);
+  stroke-opacity: 0.13;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.motif-dot {
+  fill: var(--orange);
+  opacity: 0.55;
+}
+
+.has-motif {
+  position: relative;
+  isolation: isolate;
+}
+
+.has-motif > .motif {
+  position: absolute;
+  z-index: -1;
+}
+
+.has-motif > .m-head {
+  right: clamp(64px, 14vw, 220px);
+  top: -8px;
+}
+
+.has-motif > .m-body {
+  left: 22%;
+  top: 46%;
+}
+
+/* ลายพื้นหลังแบบวางซ้ำ (ใช้กับพื้นน้ำเงิน/ดำ) — เป็นรูป SVG เล็กๆ ไฟล์เดียว */
+.surin-pattern {
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 400px 400px;
+}
+
+/* ── 6. Hero ───────────────────────────────────────────────── */
+.home .brand-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 12px calc(12px - var(--shell-pad)) 0;
+  padding: 20px 18px 18px;
+  border-radius: 24px;
+  color: #fff;
+  background-color: var(--blue);
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 380px 380px;
+}
+
+[data-theme="dark"] .home .brand-hero {
+  background-color: #1b3fb8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .home .brand-hero {
+    background-color: #1b3fb8;
+  }
+}
+
+.brand-hero .bh-seal {
+  position: absolute;
+  right: -14px;
+  top: -14px;
+}
+
+.brand-seal text {
+  fill: #fff;
+  font-family: var(--font-text), sans-serif;
+}
+
+.brand-seal .seal-ring {
+  stroke: #fff;
+  stroke-opacity: 0.35;
+}
+
+.brand-seal .seal-dot {
+  fill: var(--orange);
+}
+
+.seal-spin {
+  transform-origin: 60px 60px;
+  animation: lan-seal 30s linear infinite;
+}
+
+@keyframes lan-seal {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bhero-kicker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.bhero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+/* คำทักทายหมุนทีละประโยค (CSS ล้วน) */
+.brand-hero .greet {
+  position: relative;
+  margin: 10px 0 0;
+  padding-right: 76px;
+  min-height: 2.4em;
+  font-size: clamp(32px, 5vw, 60px);
+  line-height: 1.2;
+  color: #fff;
+}
+
+.greet-line {
+  display: block;
+}
+
+.greet-line:not(.g0) {
+  position: absolute;
+  inset: 0 76px auto 0;
+  opacity: 0;
+}
+
+.greet-line.g0 {
+  animation: lan-greet-first 16s infinite;
+}
+
+.greet-line.g1 {
+  animation: lan-greet 16s 4s infinite;
+}
+
+.greet-line.g2 {
+  animation: lan-greet 16s 8s infinite;
+}
+
+.greet-line.g3 {
+  animation: lan-greet 16s 12s infinite;
+}
+
+@keyframes lan-greet {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  3%,
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  28%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes lan-greet-first {
+  0%,
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  28%,
+  97% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bhero-sub {
+  position: relative;
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.home .brand-hero .hero-search {
+  position: relative;
+  margin: 16px 0 0;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink-3);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .home .brand-hero .hero-search {
+  background: #fff;
+}
+
+.home .brand-hero .hero-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: #0f172a;
+  outline: none;
+}
+
+.home .brand-hero .hero-search .btn {
+  height: 40px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+}
+
+.home .brand-hero .chip-row {
+  position: relative;
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.home .brand-hero .chip-label {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.home .brand-hero .q-chip {
+  height: 32px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.home .brand-hero .q-chip:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* ── 7. การ์ด: บรรทัด "แก้ปัญหา:" มีจุดส้มนำหน้า ─────────────── */
+.project-card .card-body .what.solves {
+  position: relative;
+  padding-left: 13px;
+  color: var(--ink-2);
+}
+
+.project-card .card-body .what.solves::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.project-card .card-body .what.solves b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── 8. ปัญหา → ทางแก้ (ช่วงสีดำ ไล่ระดับจากพื้นหน้า) ─────────── */
+.problem-fix {
+  position: relative;
+  margin-top: 36px;
+  padding-top: 64px;
+  color: #fff;
+  background: linear-gradient(to bottom, var(--bg) 0, var(--brand-black) 64px);
+}
+
+.problem-fix::before {
+  content: "";
+  position: absolute;
+  inset: 64px 0 0;
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 420px 420px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.pf-inner {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px 28px;
+}
+
+.pf-intro p {
+  margin: -6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+.pf-cta {
+  display: none;
+}
+
+/* มือถือ: การ์ดปัดข้าง */
+.pf-list {
+  list-style: none;
+  margin: 16px -20px 0;
+  padding: 0 20px 4px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.pf-list::-webkit-scrollbar {
+  display: none;
+}
+
+.pf-list li {
+  flex: 0 0 272px;
+  scroll-snap-align: start;
+}
+
+.pf-item {
+  height: 100%;
+  min-height: 210px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  text-decoration: none;
+}
+
+.pf-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.pf-num {
+  align-self: flex-end;
+  margin-bottom: -18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.pf-problem small,
+.pf-fix small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.pf-quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pf-fix {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pf-thumb {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  object-fit: cover;
+  object-position: center top;
+  background: #1e293b;
+}
+
+.pf-fix-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf-fix-text b {
+  display: block;
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pf-cat {
+  display: none;
+}
+
+.pf-go {
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--orange);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* คอม: ตาราง ปัญหา | ทางแก้ */
+@media (min-width: 900px) {
+  .problem-fix {
+    margin-top: 48px;
+    padding-top: 88px;
+    background: linear-gradient(to bottom, var(--bg) 0, var(--brand-black) 88px);
+  }
+
+  .problem-fix::before {
+    inset: 88px 0 0;
+  }
+
+  .pf-inner {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 64px;
+    padding: 24px 32px 56px;
+  }
+
+  .pf-intro .brand-head h2 {
+    font-size: 52px;
+  }
+
+  .pf-cta {
+    display: inline-flex;
+    margin-top: 24px;
+    background: #fff;
+    color: #0f172a;
+  }
+
+  .pf-list {
+    margin: 0;
+    padding: 0;
+    display: block;
+    overflow: visible;
+  }
+
+  .pf-item {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px 0;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .pf-item:hover {
+    background: transparent;
+  }
+
+  .pf-item:hover b {
+    text-decoration: underline;
+  }
+
+  .pf-num {
+    align-self: auto;
+    margin: 3px 0 0;
+  }
+
+  .pf-quote {
+    margin-top: 2px;
+    font-size: 16px;
+    font-weight: 400;
+    color: #e2e8f0;
+  }
+
+  .pf-fix {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    align-items: flex-start;
+  }
+
+  .pf-thumb {
+    display: none;
+  }
+
+  .pf-fix-text b {
+    font-size: 19px;
+  }
+
+  .pf-cat {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+
+  .pf-go {
+    order: -1;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    margin-top: 16px;
+    background: none;
+    color: var(--orange);
+  }
+}
+
+/* ── 9. ลานเป็นของทุกคน ─────────────────────────────────────── */
+.manifesto {
+  max-width: 1200px;
+  margin: 40px auto 0;
+  padding: 0 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.mf-line {
+  margin: 0 0 8px;
+  padding-left: 13px;
+  border-left: 3px solid var(--orange);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.mf-line b {
+  color: var(--ink);
+}
+
+.mf-door {
+  position: relative;
+  display: block;
+  padding: 16px 54px 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.mf-door small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.mf-door b {
+  display: block;
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mf-door > span {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  color: var(--blue);
+}
+
+.mf-door.is-blue {
+  border-color: transparent;
+  background: var(--blue);
+  color: #fff;
+}
+
+.mf-door.is-blue small {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mf-door.is-blue > span {
+  color: #fff;
+}
+
+@media (min-width: 900px) {
+  .home .brand-hero {
+    margin: 24px auto 0;
+    max-width: 1136px;
+    padding: 48px;
+    border-radius: 28px;
+  }
+
+  .brand-hero .bh-seal {
+    right: 28px;
+    top: 28px;
+  }
+
+  .brand-hero .bh-seal svg {
+    width: 150px;
+    height: 150px;
+  }
+
+  .brand-hero .greet {
+    padding-right: 180px;
+    min-height: 0;
+  }
+
+  .greet-line:not(.g0) {
+    right: 180px;
+  }
+
+  .bhero-sub {
+    font-size: 18px;
+  }
+
+  .home .brand-hero .hero-search {
+    height: 58px;
+  }
+
+  .manifesto {
+    margin-top: 72px;
+    padding: 0 32px;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .mf-door {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 180px;
+    padding: 28px;
+    border-radius: 24px;
+  }
+
+  .mf-door b {
+    font-size: 22px;
+    line-height: 1.35;
+  }
+
+  .mf-door > span {
+    top: 28px;
+    transform: none;
+    left: 28px;
+    right: auto;
+    font-size: 26px;
+  }
+}
+
+/* ── 10. เคารพคนที่ตั้ง "ลดการเคลื่อนไหว" ─────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .bt-track,
+  .seal-spin,
+  .greet-line {
+    animation: none !important;
+  }
+
+  .greet-line.g0 {
+    opacity: 1 !important;
+  }
+}
+
+.brand-head .nowrap {
+  white-space: nowrap;
+}
+
+/* หัวหน้าเพจ (ชื่อโปรเจค ชื่อโปรไฟล์ ชื่อหน้า) — CSS เก่าหลายที่ตั้งน้ำหนักบางไว้
+   ตัวแคบถ้าบางจะดูจาง จึงบังคับให้หนาเสมอ */
+h1 {
+  font-weight: 800 !important;
+  font-stretch: 75% !important;
+}

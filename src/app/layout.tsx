@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Mitr, IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
+import { IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
 import "./calm.css";
+import "./brand.css";
 import AppShell from "@/components/AppShell";
 import AuthSync from "@/components/AuthSync";
 import LoginRequiredModal from "@/components/LoginRequiredModal";
@@ -14,18 +15,12 @@ import { isAdminSessionUser } from "@/lib/admin";
 import { unreadMessages, unreadNotifications } from "@/lib/queries";
 import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-/* Mitr — ใช้กับหัวข้อเท่านั้น (ตัวหนา มีบุคลิก) */
-const display = Mitr({
-  variable: "--font-display",
-  subsets: ["thai", "latin"],
-  weight: ["500", "600"], // หัวข้อใช้แค่ 2 น้ำหนัก (เดิมโหลด 5 แบบ)
-  display: "swap",
-});
-
-/* Noto Sans Thai — ใช้กับตัวเนื้อหา (อ่านสบายตา ไม่หนาเกิน) */
+/* Noto Sans Thai — ไฟล์เดียวใช้ทั้งเนื้อหาและหัวข้อ
+   เนื้อหา = กว้างปกติ / หัวข้อ = แคบ หนา (แกน wdth) → ไม่ต้องโหลด Mitr แยกอีกตัว */
 const text = Noto_Sans_Thai({
   variable: "--font-text",
   subsets: ["thai", "latin"],
+  axes: ["wdth"],
   // ไม่ระบุ weight = โหลดเป็น "variable font" ไฟล์เดียว ได้ทุกความหนา
   display: "swap",
 });
@@ -77,7 +72,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#1a6ef5",
+  themeColor: "#2251e8",
 };
 
 const themeScript = `try{if(!document.documentElement.dataset.theme){var t=localStorage.getItem('silanakhon-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){}`;
@@ -102,7 +97,7 @@ export default async function RootLayout({
       data-theme={
         user?.themePref === "dark" ? "dark" : user?.themePref === "light" ? "light" : undefined
       }
-      className={`${display.variable} ${text.variable} ${mono.variable} h-full`}
+      className={`${text.variable} ${mono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>
