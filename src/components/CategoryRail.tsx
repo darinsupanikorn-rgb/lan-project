@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useState } from "react";
-import { CATEGORY_IMAGES } from "@/lib/categoryImages";
-import CatArt from "@/components/CatArt";
+import { thaiNum } from "@/components/Brand";
 
 export type CatItem = { label: string; count: number; cls: string; href: string };
 
@@ -55,18 +53,10 @@ export default function CategoryRail({ items }: { items: CatItem[] }) {
           if (track) setActive(stops.reduce((best, value, i) => Math.abs(value - track.scrollLeft) < Math.abs(stops[best] - track.scrollLeft) ? i : best, 0));
         }}>
           {items.map((category, i) => (
-            <Link className={`category-tile category-tone-${i % 5}`} href={category.href} key={category.label} aria-label={`${category.label} ${category.count} โปรเจค`}>
-              {CATEGORY_IMAGES[category.label] ? (
-                <Image
-                  src={CATEGORY_IMAGES[category.label]}
-                  alt=""
-                  fill
-                  sizes="(max-width: 700px) 46vw, (max-width: 1000px) 33vw, 25vw"
-                />
-              ) : <CatArt category={category.label} />}
+            <Link className={`category-tile brand-tile category-tone-${i % 5}`} href={category.href} key={category.label} aria-label={`${category.label} ${category.count} โปรเจค`}>
+              <span className="category-index" aria-hidden="true">{thaiNum(i + 1)}</span>
               <span className="category-tint" aria-hidden="true" />
               <span className="category-name">{category.label}</span>
-              {/* จำนวนโปรเจคในหมวด — โชว์เฉพาะบนมือถือ (ดู calm.css) */}
               <span className="category-count">{category.count} โปรเจค</span>
             </Link>
           ))}

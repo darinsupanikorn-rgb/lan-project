@@ -9,6 +9,30 @@ import BottomNav from "@/components/BottomNav";
 import type { UserView } from "@/lib/queries";
 
 const icons: Record<string, React.ReactNode> = {
+  home: (
+    <>
+      <path d="M4 11.5 12 5l8 6.5" />
+      <path d="M6.5 10v9.5h11V10" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </>
+  ),
+  game: (
+    <>
+      <path d="M7 7h10c2 0 3 2 3.5 4l1 6c.4 3-2 4-4 2l-3-3h-5l-3 3c-2 2-4.4 1-4-2l1-6C4 9 5 7 7 7Z" />
+      <path d="M6 11h4M8 9v4" />
+    </>
+  ),
+  news: (
+    <>
+      <rect x="4" y="4.5" width="16" height="15" rx="2" />
+      <path d="M8 9h8M8 12.5h8M8 16h5" />
+    </>
+  ),
   user: (
     <>
       <circle cx="12" cy="8" r="3.5" />
@@ -179,9 +203,19 @@ export default function AppShell({
         ]
       : []),
     {
+      title: "สำรวจลาน",
+      items: [
+        { href: "/", icon: "home", label: "หน้าแรก" },
+        { href: "/search", icon: "search", label: "ค้นด้วยปัญหา" },
+        { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
+        { href: "/ai", icon: "spark", label: "ผู้ช่วย AI" },
+        { href: "/game", icon: "game", label: "มินิเกม" },
+        { href: "/news", icon: "news", label: "ข่าว" },
+      ],
+    },
+    {
       title: "ทั่วไป",
       items: [
-        { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
         { href: "/settings", icon: "gear", label: "ตั้งค่า" },
         { href: "/help", icon: "help", label: "ช่วยเหลือ" },
       ],
@@ -230,6 +264,13 @@ export default function AppShell({
             </div>
           ))}
         </nav>
+
+        {/* การ์ดเอกลักษณ์ท้ายเมนู: ชวนคนที่มีทางแก้มาลงโปรเจค */}
+        <Link href={user ? "/new" : "/login"} className="side-brand">
+          <span className="sb-kicker">มีทางแก้?</span>
+          <span className="sb-title">ลงโปรเจคฟรี ให้คนที่เจอปัญหาเจอคุณ</span>
+          <span className="sb-note">เขียนเอง หรือให้ AI ช่วย — ลานไม่ถาม</span>
+        </Link>
 
         {user && (
           <div className="side-bottom">

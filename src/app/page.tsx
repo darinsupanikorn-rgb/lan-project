@@ -119,7 +119,7 @@ export default async function HomePage() {
         </div>
         <h1 className="greet">
           {GREETINGS.map((g, i) => (
-            <span key={g} className={`greet-line g${i}`} aria-hidden={i > 0 ? true : undefined}>
+            <span key={g} className={`greet-line greet-${i}`} aria-hidden={i > 0 ? true : undefined}>
               {g}
             </span>
           ))}

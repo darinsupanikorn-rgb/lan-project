@@ -322,25 +322,25 @@ h3,
   display: block;
 }
 
-.greet-line:not(.g0) {
+.greet-line:not(.greet-0) {
   position: absolute;
   inset: 0 76px auto 0;
   opacity: 0;
 }
 
-.greet-line.g0 {
+.greet-line.greet-0 {
   animation: lan-greet-first 16s infinite;
 }
 
-.greet-line.g1 {
+.greet-line.greet-1 {
   animation: lan-greet 16s 4s infinite;
 }
 
-.greet-line.g2 {
+.greet-line.greet-2 {
   animation: lan-greet 16s 8s infinite;
 }
 
-.greet-line.g3 {
+.greet-line.greet-3 {
   animation: lan-greet 16s 12s infinite;
 }
 
@@ -823,7 +823,7 @@ h3,
     min-height: 0;
   }
 
-  .greet-line:not(.g0) {
+  .greet-line:not(.greet-0) {
     right: 180px;
   }
 
@@ -874,7 +874,7 @@ h3,
     animation: none !important;
   }
 
-  .greet-line.g0 {
+  .greet-line.greet-0 {
     opacity: 1 !important;
   }
 }
@@ -888,4 +888,249 @@ h3,
 h1 {
   font-weight: 800 !important;
   font-stretch: 75% !important;
+}
+
+/* ============================================================
+   รอบปรับจากการลองบนลิงก์ทดลอง (2026-12-28)
+   ============================================================ */
+
+/* ── A. พื้นหน้าเว็บ: ขาวล้วนแสบตาบนจอคอม → เทาฟ้าอ่อนมาก ให้การ์ดขาวลอยเด่นขึ้นมา ── */
+:root:not([data-theme="dark"]) {
+  --bg: #f4f6f9;
+}
+
+:root:not([data-theme="dark"]) .project-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -10px rgba(15, 23, 42, 0.18);
+}
+
+/* ── B. คำโปรยเหนือหัวข้อ: ใหญ่ขึ้น ให้สมดุลกับหัวข้อตัวใหญ่ ── */
+.bh-kicker {
+  gap: 10px;
+  font-size: 15px;
+}
+
+.bh-num {
+  font-weight: 700;
+}
+
+.bh-line {
+  width: 28px;
+  height: 1.5px;
+}
+
+@media (min-width: 900px) {
+  .bh-kicker {
+    font-size: 16px;
+  }
+}
+
+/* ── C. ปัญหา → ทางแก้ ──
+   มือถือ: ไล่จากพื้นเป็นดำแบบนุ่ม (หลายจุดสี ไม่เห็นเส้นแบ่ง)
+   คอม: เป็นแผ่นดำมุมมน อยู่ในกรอบเนื้อหา ไม่มีขอบตัดซ้าย-ขวา */
+.problem-fix {
+  padding-top: 96px;
+  background: linear-gradient(
+    to bottom,
+    var(--bg) 0,
+    color-mix(in srgb, var(--brand-black) 8%, var(--bg)) 18px,
+    color-mix(in srgb, var(--brand-black) 30%, var(--bg)) 40px,
+    color-mix(in srgb, var(--brand-black) 65%, var(--bg)) 62px,
+    color-mix(in srgb, var(--brand-black) 90%, var(--bg)) 82px,
+    var(--brand-black) 96px
+  );
+}
+
+.problem-fix::before {
+  inset: 96px 0 0;
+  opacity: 0.45;
+}
+
+@media (min-width: 900px) {
+  .home .problem-fix {
+    margin: 56px 0 0;
+    padding-top: 0;
+    border-radius: 28px;
+    overflow: hidden;
+    background: var(--brand-black);
+  }
+
+  .problem-fix::before {
+    inset: 0;
+  }
+
+  .pf-inner {
+    padding: 56px 48px;
+  }
+}
+
+/* ── D. หมวดหมู่: ไม่ใช้ภาพ AI แล้ว → ป้ายสีของแบรนด์ + เลขไทย ── */
+.brand-tile.category-tone-0 { --tile-bg: #eff4ff; --tile-ink: #2251e8; }
+.brand-tile.category-tone-1 { --tile-bg: #fff3eb; --tile-ink: #c2410c; }
+.brand-tile.category-tone-2 { --tile-bg: #eaf7f1; --tile-ink: #0e7a4b; }
+.brand-tile.category-tone-3 { --tile-bg: #eef1f5; --tile-ink: #0f172a; }
+.brand-tile.category-tone-4 { --tile-bg: #2251e8; --tile-ink: #ffffff; }
+
+[data-theme="dark"] .brand-tile.category-tone-0,
+[data-theme="dark"] .brand-tile.category-tone-1,
+[data-theme="dark"] .brand-tile.category-tone-2,
+[data-theme="dark"] .brand-tile.category-tone-3 {
+  --tile-bg: var(--surface-2);
+  --tile-ink: var(--ink);
+}
+
+.category-tile.brand-tile {
+  background: var(--tile-bg) !important;
+  color: var(--tile-ink);
+  border: 0;
+}
+
+.brand-tile .category-tint {
+  display: none;
+}
+
+.brand-tile .category-index {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.brand-tile .category-name {
+  left: 16px;
+  bottom: 30px;
+  color: var(--tile-ink);
+  text-shadow: none;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 24px;
+}
+
+.brand-tile .category-count {
+  display: block;
+  position: absolute;
+  left: 16px;
+  bottom: 10px;
+  font-size: 13px;
+  color: var(--tile-ink);
+  opacity: 0.75;
+}
+
+.brand-tile:hover {
+  filter: brightness(0.97);
+}
+
+@media (max-width: 767px) {
+  /* มือถือ: เป็นเม็ดยา มีวงกลมเลขไทยด้านซ้าย แทนรูปวงกลมเดิม */
+  .shell-main .category-tile.brand-tile {
+    background: var(--surface) !important;
+    border: 1px solid var(--line);
+  }
+
+  .brand-tile .category-index {
+    position: static;
+    grid-row: 1 / span 2;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tile-bg);
+    color: var(--tile-ink);
+    opacity: 1;
+    font-size: 13px;
+  }
+
+  .shell-main .brand-tile .category-name {
+    color: var(--ink);
+    font-family: var(--font-text), sans-serif;
+    font-stretch: 100%;
+    font-weight: 600;
+  }
+
+  .brand-tile .category-count {
+    position: static;
+    color: var(--ink-3);
+    opacity: 1;
+    font-size: 12px;
+  }
+}
+
+/* ── E. เมนูข้าง: การ์ดชวนลงโปรเจค ── */
+.side-brand {
+  position: relative;
+  display: block;
+  margin: 18px 6px 8px;
+  padding: 16px 14px 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #fff;
+  text-decoration: none;
+  background-color: var(--blue);
+  background-image: url("/brand/surin-pattern.svg");
+  background-size: 260px 260px;
+}
+
+.side-brand:hover {
+  color: #fff;
+  filter: brightness(1.06);
+}
+
+.sb-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.sb-kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.sb-title {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.sb-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.shell.collapsed .side-brand {
+  display: none;
+}
+
+/* มือถือใช้เมนูลิ้นชักแยกต่างหาก ไม่ต้องโชว์การ์ดนี้ */
+@media (max-width: 1000px) {
+  .shell-side .side-brand {
+    display: none;
+  }
+}
+
+/* หัวข้อ "เลือกตามหมวดหมู่" ให้ขนาดเข้าชุดกับหัวข้ออื่นในหน้าแรก */
+.home .category-gallery .sec-head h2 {
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.2;
+}
+
+/* การ์ดปัดข้าง: เว้นระยะซ้ายเท่าขอบหน้า แม้ตอนเลื่อนแล้วดีดกลับ */
+.pf-list {
+  scroll-padding-inline: 20px;
 }
