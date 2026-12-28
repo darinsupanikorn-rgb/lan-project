@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AuthStory, { type AuthStats } from "@/components/AuthStory";
+import { BrandTicker } from "@/components/Brand";
 import { categoryCounts, listProjects, type ProjectView } from "@/lib/queries";
 
 /** โปรเจคสำหรับสไลด์ข้างฟอร์ม — ถ้าดึงไม่ได้ก็แค่ไม่โชว์สไลด์ หน้าเข้าสู่ระบบต้องใช้ได้เสมอ */
@@ -45,6 +46,8 @@ export default async function AuthFrame({
   const [showcase, stats] = await Promise.all([showcaseProjects(), storyStats()]);
   return (
     <main className={`auth-v2${stats ? " has-story" : ""}`}>
+      {/* แถบตัววิ่งสีดำ: ยาวเต็มความกว้างจอ อยู่บนสุดของหน้า */}
+      {stats && <BrandTicker />}
       <div className="auth-stage">
         <section className="auth-panel" aria-labelledby="auth-heading">
           <div className="auth-logo" aria-hidden="true">

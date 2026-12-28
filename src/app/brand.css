@@ -126,7 +126,7 @@ h3,
 
 @keyframes lan-tick {
   to {
-    transform: translateX(-50%);
+    transform: translateX(-25%);
   }
 }
 
@@ -2924,4 +2924,54 @@ body:has(.auth-v2.has-story) {
   .apps-banner {
     padding: 48px 48px 32px;
   }
+}
+
+/* ── รอบ 6: แถบตัววิ่งหน้าเข้าสู่ระบบเต็มจอ · แบนเนอร์แอปทั้งหมดชิดขอบ ── */
+.auth-v2.has-story > .brand-ticker {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  height: 40px;
+  font-size: 14px;
+}
+
+@media (min-width: 1000px) {
+  /* ฟอร์มติดจอใต้แถบตัววิ่ง */
+  .auth-v2.has-story .auth-stage {
+    height: calc(100dvh - 40px);
+    top: 0;
+  }
+
+  .auth-story {
+    padding-top: 56px;
+  }
+}
+
+.apps-banner {
+  --shell-pad: 20px;
+  margin: 0 calc(-1 * var(--shell-pad)) 0;
+  padding: 40px var(--shell-pad) 28px;
+  border-radius: 0;
+}
+
+.ab-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+@media (max-width: 767px) {
+  .apps-banner {
+    --shell-pad: 16px;
+    padding-top: 28px;
+  }
+}
+
+@media (min-width: 900px) {
+  .apps-banner {
+    padding: 64px var(--shell-pad) 36px;
+  }
+}
+
+.apps-page {
+  padding-top: 8px;
 }

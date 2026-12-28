@@ -34,9 +34,10 @@ export default async function AppsPage() {
   const anchor = (i: number) => `cat-${i + 1}`;
 
   return (
-    <main className="narrow narrow-wide apps-page">
-      {/* แบนเนอร์หัวหน้า: ชื่อ + ตัวเลขรวม + ปุ่มกระโดดไปแต่ละหมวด */}
+    <>
+      {/* แบนเนอร์หัวหน้า: เต็มความกว้าง ชิดขอบ (อยู่นอกคอลัมน์เนื้อหา) */}
       <header className="apps-banner">
+        <div className="ab-inner">
         <div className="ab-kicker">
           <span className="bhero-dot" aria-hidden="true" />
           สำรวจลาน
@@ -67,7 +68,10 @@ export default async function AppsPage() {
             ))}
           </nav>
         )}
+        </div>
       </header>
+
+      <main className="narrow narrow-wide apps-page">
 
       {projects.length === 0 && <EmptyProjects canCreate={Boolean(me)} />}
 
@@ -89,5 +93,6 @@ export default async function AppsPage() {
         </section>
       ))}
     </main>
+    </>
   );
 }

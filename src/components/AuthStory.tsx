@@ -1,5 +1,5 @@
 import AuthShowcase from "@/components/AuthShowcase";
-import { BrandTicker, thaiNum } from "@/components/Brand";
+import { thaiNum } from "@/components/Brand";
 import type { ProjectView } from "@/lib/queries";
 
 export type AuthStats = { projects: number; categories: number };
@@ -50,8 +50,6 @@ export default function AuthStory({
           </div>
         </dl>
       </section>
-
-      <BrandTicker />
 
       <section className="st-block">
         <div className="st-label">

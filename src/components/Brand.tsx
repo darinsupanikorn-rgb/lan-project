@@ -24,7 +24,8 @@ const TICKER = [
 ];
 
 export function BrandTicker({ items = TICKER }: { items?: string[] }) {
-  // วางข้อความ 2 ชุดต่อกัน แล้วเลื่อนไปครึ่งหนึ่ง = วนได้ไม่มีรอยต่อ
+  // วางข้อความ 4 ชุดต่อกัน แล้วเลื่อนไป 1 ชุด (25%) = วนได้ไม่มีรอยต่อ
+  // 4 ชุดยาวพอให้เต็มจอกว้างๆ (จอคอมใหญ่) ตลอดเวลา ไม่มีช่วงว่างท้ายแถบ
   const run = items.map((t, i) => (
     <span key={i} className="bt-item">
       {t}
@@ -34,6 +35,8 @@ export function BrandTicker({ items = TICKER }: { items?: string[] }) {
   return (
     <div className="brand-ticker" role="note" aria-label={items.join(" · ")}>
       <div className="bt-track" aria-hidden="true">
+        {run}
+        {run}
         {run}
         {run}
       </div>
