@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { optimizeMediaForServe } from "@/lib/image-optimize";
 import { visibleOwner } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
-import { CATEGORY_IMAGES } from "@/lib/categoryImages";
+import { isPackagedUploadFile } from "@/lib/categoryImages";
 import { downloadObject } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -56,9 +56,7 @@ export async function GET(
   if (!type) return new NextResponse("Not found", { status: 404 });
 
   const url = `/uploads/${name}`;
-  const packaged =
-    Object.values(CATEGORY_IMAGES).includes(url) ||
-    /^meta-(creative|edu|game|health|money|music|tools|travel)\.webp$/.test(name);
+  const packaged = isPackagedUploadFile(name);
 
   let isPublic = packaged;
   if (!packaged) {

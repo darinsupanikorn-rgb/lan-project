@@ -8,7 +8,7 @@ DECLARE
   seq regclass;
   role_name text;
 BEGIN
-  FOREACH name IN ARRAY ARRAY['ai_messages','blocks','comment_likes','comments','follows','forks','game_entries',
+  FOREACH name IN ARRAY ARRAY['ai_messages','blocks','comment_likes','comments','feedback','follows','forks','game_entries',
     'game_plays','game_sessions','game_votes','games','gc_comments','gc_likes','gc_posts','likes',
     'login_attempts','market_items','mb_rooms','mb_scores','messages','mt_goal','mt_tx','news',
     'onboarding','period_logs','profile_ratings','profile_reviews','project_links',

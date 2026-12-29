@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import { PACKAGED_UPLOAD_FILES } from "./src/lib/categoryImages";
+
+const packagedUploadPattern = PACKAGED_UPLOAD_FILES.map((f) =>
+  f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+).join("|");
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -44,12 +49,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      // ยกเว้นไฟล์รูปหมวดหมู่ของระบบใน public/uploads/ (category-*.webp, meta-*.webp)
-      // ให้เสิร์ฟตรงจาก Vercel Edge Static CDN ไม่ต้องวิ่งอ้อมเข้า Serverless Function /api/media
+      // ยกเว้นเฉพาะไฟล์รูปหมวดหมู่ของระบบที่ระบุไว้ใน PACKAGED_UPLOAD_FILES เท่านั้น
+      // (ใช้แหล่งข้อมูลเดียวกับ /api/media เพื่อไม่ให้ regex กว้างกว่าไฟล์จริง)
       beforeFiles: [
         {
-          source:
-            "/uploads/:path((?!category-[a-z0-9-]+\\.webp$|meta-(?:creative|edu|game|health|money|music|tools|travel)\\.webp$).*)",
+          source: `/uploads/:path((?!(?:${packagedUploadPattern})$).*)`,
           destination: "/api/media/:path",
         },
       ],

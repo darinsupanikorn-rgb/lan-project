@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyCronRequest } from "@/lib/cron-auth";
 import { deleteObject, listStorageObjects, storageConfigured } from "@/lib/storage";
 import { isUploadReferenced, listReferencedUploadNames } from "@/lib/upload-refs";
 
@@ -31,15 +32,10 @@ function isCandidateName(name: string): boolean {
 }
 
 export async function GET(req: Request) {
-  const secret = (process.env.CRON_SECRET ?? "").trim();
-  if (secret) {
-    if (req.headers.get("authorization") !== `Bearer ${secret}`) {
-      console.error("storage-gc abort: unauthorized (missing or wrong bearer)");
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
-  } else if (process.env.NODE_ENV === "production") {
-    console.error("storage-gc abort: CRON_SECRET not configured in production");
-    return NextResponse.json({ error: "cron secret not configured" }, { status: 401 });
+  const denied = verifyCronRequest(req);
+  if (denied) {
+    console.error("storage-gc abort: unauthorized or missing CRON_SECRET");
+    return denied;
   }
 
   if (!storageConfigured()) {

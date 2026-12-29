@@ -1,3 +1,4 @@
+import "./server-only";
 import { Pool, types, type PoolClient } from "pg";
 
 // COUNT(*) เป็น bigint → ให้ pg คืนเป็น number (โค้ดเดิมใช้ตัวเลข)
@@ -47,32 +48,142 @@ globalThis.__silaPool = pool;
 
 type Row = Record<string, unknown>;
 
-/* แปลง ? → $1, $2 … ให้ SQL เดิมใช้ได้กับ Postgres */
-function toPg(sql: string): string {
+/*
+ * แปลง ? → $1, $2 … ให้ SQL เดิมใช้ได้กับ Postgres อย่างปลอดภัย:
+ * ข้าม single-quoted literal ('...'), double-quoted identifier ("..."),
+ * dollar-quoted string ($$...$$ / $tag$...$tag$), และ SQL comment (--..., /*...*\/)
+ */
+export function toPg(sql: string): { text: string; count: number } {
+  let out = "";
+  let count = 0;
   let i = 0;
-  return sql.replace(/\?/g, () => `$${++i}`);
+  const len = sql.length;
+
+  while (i < len) {
+    const ch = sql[i];
+
+    // Single-quoted literal: '...' (พร้อม '' escape)
+    if (ch === "'") {
+      let end = i + 1;
+      while (end < len) {
+        if (sql[end] === "'") {
+          if (sql[end + 1] === "'") {
+            end += 2;
+            continue;
+          }
+          end++;
+          break;
+        }
+        end++;
+      }
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+
+    // Double-quoted identifier: "..." (พร้อม "" escape)
+    if (ch === '"') {
+      let end = i + 1;
+      while (end < len) {
+        if (sql[end] === '"') {
+          if (sql[end + 1] === '"') {
+            end += 2;
+            continue;
+          }
+          end++;
+          break;
+        }
+        end++;
+      }
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+
+    // Line comment: -- ...\n
+    if (ch === "-" && sql[i + 1] === "-") {
+      const nl = sql.indexOf("\n", i + 2);
+      if (nl === -1) {
+        out += sql.slice(i);
+        break;
+      }
+      out += sql.slice(i, nl + 1);
+      i = nl + 1;
+      continue;
+    }
+
+    // Block comment: /* ... */
+    if (ch === "/" && sql[i + 1] === "*") {
+      const close = sql.indexOf("*/", i + 2);
+      if (close === -1) {
+        out += sql.slice(i);
+        break;
+      }
+      out += sql.slice(i, close + 2);
+      i = close + 2;
+      continue;
+    }
+
+    // Dollar-quoted string: $$...$$ หรือ $tag$...$tag$
+    if (ch === "$") {
+      const m = sql.slice(i).match(/^\$([A-Za-z_][A-Za-z0-9_]*)?\$/);
+      if (m) {
+        const tag = m[0];
+        const close = sql.indexOf(tag, i + tag.length);
+        if (close === -1) {
+          out += sql.slice(i);
+          break;
+        }
+        out += sql.slice(i, close + tag.length);
+        i = close + tag.length;
+        continue;
+      }
+    }
+
+    if (ch === "?") {
+      out += `$${++count}`;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return { text: out, count };
+}
+
+function assertParamCount(expected: number, actual: number) {
+  if (expected !== actual) {
+    throw new Error(`SQL parameter count mismatch: expected ${expected}, received ${actual}`);
+  }
 }
 
 function database(client: Pool | PoolClient) {
   function prepare(sql: string) {
-    const text = toPg(sql);
+    const { text, count } = toPg(sql);
     return {
       get: async <T = Row>(...args: unknown[]): Promise<T | undefined> => {
+        assertParamCount(count, args.length);
         const r = await client.query(text, args);
         return r.rows[0] as T | undefined;
       },
       all: async <T = Row>(...args: unknown[]): Promise<T[]> => {
+        assertParamCount(count, args.length);
         const r = await client.query(text, args);
         return r.rows as T[];
       },
       run: async (...args: unknown[]) => {
+        assertParamCount(count, args.length);
         const r = await client.query(text, args);
         return { changes: r.rowCount ?? 0 };
       },
     };
   }
   async function exec(sql: string) {
-    await client.query(toPg(sql));
+    const { text, count } = toPg(sql);
+    assertParamCount(count, 0);
+    await client.query(text);
   }
   return { prepare, exec };
 }

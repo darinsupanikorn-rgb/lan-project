@@ -9,15 +9,18 @@ import PendingSubmit from "@/components/PendingSubmit";
 import { ArrowRightIcon, LockIcon, MailIcon, UserIcon } from "@/components/AuthIcons";
 import { registerAction, type RegisterFormState } from "@/app/actions";
 
+const CONFLICT_MSG =
+  "ไม่สามารถสมัครด้วยชื่อผู้ใช้หรืออีเมลนี้ได้ — ข้อมูลอาจถูกใช้งานแล้ว กรุณาตรวจสอบหรือเข้าสู่ระบบ";
+
 const ERRORS: Record<string, string> = {
-  taken: "ชื่อผู้ใช้นี้ถูกใช้แล้ว",
+  taken: CONFLICT_MSG,
   short: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร",
   mismatch: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
   invalid: "ชื่อผู้ใช้ต้องเป็น a-z, 0-9 หรือ _ ยาว 3–24 ตัว (ภาษาไทยหรือเว้นวรรคใช้ไม่ได้)",
   long: "รหัสผ่านยาวเกินไป",
   terms: "กรุณายอมรับเงื่อนไขการใช้งานก่อนสมัครสมาชิก",
   email: "รูปแบบอีเมลไม่ถูกต้อง",
-  emailTaken: "อีเมลนี้ถูกใช้กับบัญชีอื่นแล้ว",
+  emailTaken: CONFLICT_MSG,
   slow: "สมัครถี่เกินไป (ชื่อผู้ใช้ อีเมล หรือเครือข่ายนี้) — กรุณารอสักครู่แล้วลองใหม่",
 };
 

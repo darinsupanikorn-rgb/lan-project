@@ -1,3 +1,5 @@
+import "./server-only";
+
 /**
  * Supabase Storage (bucket ไพรเวท `media`) — อัปโหลด/ดึงไฟล์ผ่าน REST ด้วย service-role key
  * ใช้เมื่อมี SUPABASE_SERVICE_ROLE_KEY เท่านั้น (เช่นบน Vercel) นอกนั้นตกกลับไปไฟล์ในดิสก์ (dev)
@@ -7,7 +9,7 @@
 const BUCKET = "media";
 
 function storageBaseUrl(): string {
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "").trim();
+  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
   return url.replace(/\/$/, "");
 }
 

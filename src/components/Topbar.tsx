@@ -85,7 +85,9 @@ export default function Topbar({
           </svg>
         </button>
         <Link href="/" className="logo" aria-label="Lan Project">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="wm wm-l" src="/lan-wordmark.png" alt="ลาน." />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="wm wm-d" src="/lan-wordmark-dark.png" alt="" aria-hidden="true" />
         </Link>
 

@@ -37,19 +37,34 @@ export async function generateMetadata({
   if (!dev) return { title: `ไม่พบนักพัฒนา — ${SITE_NAME}`, robots: { index: false } };
 
   const isPublic = dev.visibility === "public" && !dev.banned;
-  const desc = isPublic
-    ? dev.bio || `ดูผลงานและโปรไฟล์ของ ${dev.name} (@${dev.username}) บน ${SITE_NAME}`
-    : undefined;
-  const ogImage = absoluteUrl(
-    isPublic ? dev.coverUrl || dev.avatarUrl || "/opengraph-image" : "/opengraph-image",
-  );
+  if (!isPublic) {
+    const privateOgImage = absoluteUrl("/opengraph-image");
+    return {
+      title: `โปรไฟล์ส่วนตัว — ${SITE_NAME}`,
+      robots: { index: false, follow: false },
+      openGraph: {
+        title: `โปรไฟล์ส่วนตัว — ${SITE_NAME}`,
+        siteName: SITE_NAME,
+        locale: "th_TH",
+        type: "profile",
+        images: [{ url: privateOgImage, alt: SITE_NAME }],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: `โปรไฟล์ส่วนตัว — ${SITE_NAME}`,
+        images: [privateOgImage],
+      },
+    };
+  }
+
+  const desc = dev.bio || `ดูผลงานและโปรไฟล์ของ ${dev.name} (@${dev.username}) บน ${SITE_NAME}`;
+  const ogImage = absoluteUrl(dev.coverUrl || dev.avatarUrl || "/opengraph-image");
   const canonicalPath = `/u/${encodeURIComponent(dev.username)}`;
 
   return {
     title: `${dev.name} (@${dev.username}) — ${SITE_NAME}`,
     description: desc,
     alternates: { canonical: canonicalPath },
-    robots: isPublic ? undefined : { index: false, follow: false },
     openGraph: {
       title: `${dev.name} (@${dev.username})`,
       description: desc,

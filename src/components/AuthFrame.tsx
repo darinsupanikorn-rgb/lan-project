@@ -51,7 +51,9 @@ export default async function AuthFrame({
       <div className="auth-stage">
         <section className="auth-panel" aria-labelledby="auth-heading">
           <div className="auth-logo" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="wm wm-l" src="/lan-wordmark.png" alt="" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="wm wm-d" src="/lan-wordmark-dark.png" alt="" />
           </div>
 

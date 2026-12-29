@@ -1,6 +1,7 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * โหมดเดโมชั่วคราว (DEMO_LOCK=1):
@@ -30,13 +31,20 @@ function isLocalHost(host: string): boolean {
   return h === "localhost" || h === "127.0.0.1" || h === "::1";
 }
 
+function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
 export function proxy(req: NextRequest) {
-  // บังคับ HTTPS บน Production (กันการเข้าผ่าน http:// ไม่เข้ารหัส)
+  // บังคับ HTTPS บน Production โดยยึด SITE_URL คงที่ (ไม่เชื่อ X-Forwarded-Host จากผู้เรียก)
   if (process.env.NODE_ENV === "production") {
     const proto = req.headers.get("x-forwarded-proto");
     const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
     if (proto === "http" && host && !isLocalHost(host)) {
-      const httpsUrl = new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${host}`);
+      const httpsUrl = new URL(req.nextUrl.pathname + req.nextUrl.search, SITE_URL);
       return NextResponse.redirect(httpsUrl, 308);
     }
   }
@@ -50,8 +58,8 @@ export function proxy(req: NextRequest) {
     ? createHmac("sha256", key).update("demo-pass").digest("hex").slice(0, 32)
     : null;
 
-  // เจ้าของเปิดด้วย ?key=... ครั้งเดียว แล้วได้ cookie ผ่านชั่วคราว
-  if (key && passValue && searchParams.get("key") === key) {
+  // เจ้าของเปิดด้วย ?key=... ครั้งเดียว แล้วได้ cookie ผ่านชั่วคราว (เทียบแบบ constant-time)
+  if (key && passValue && safeEqual(searchParams.get("key"), key)) {
     const res = NextResponse.next();
     res.cookies.set(PASS_COOKIE, passValue, {
       httpOnly: true,
@@ -63,7 +71,7 @@ export function proxy(req: NextRequest) {
     return res;
   }
 
-  const passed = !!passValue && req.cookies.get(PASS_COOKIE)?.value === passValue;
+  const passed = !!passValue && safeEqual(req.cookies.get(PASS_COOKIE)?.value, passValue);
   if (passed || ALLOW.some((re) => re.test(pathname))) {
     const res = NextResponse.next();
     if (!passed) res.headers.set("X-Robots-Tag", "noindex");
