@@ -23,6 +23,8 @@ const ERRORS: Record<string, string> = {
   claim: "ข้อความนี้อ้างการรับประกันทางกฎหมายไม่ได้ — กรุณาแก้ไขถ้อยคำแล้วลองอีกครั้ง",
   upload: "อัปโหลดไฟล์ไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง",
   slow: "ขออัปโหลดถี่เกินไป — รอสักครู่แล้วลองใหม่",
+  project_slow: "สร้างโปรเจคถี่เกินไป — จำกัด 10 โปรเจค/ชั่วโมงต่อบัญชี กรุณารอสักครู่แล้วลองใหม่",
+  cap: "บัญชีนี้สร้างโปรเจคครบเพดานสูงสุด 50 โปรเจคแล้ว — กรุณาลบโปรเจคที่ไม่ใช้ก่อนสร้างเพิ่ม",
 };
 
 /**
@@ -174,7 +176,8 @@ export default function ProjectForm({
           const result = await uploadDirect(file, kind);
           if (result.fallback) continue; // ไม่มี Storage (dev) — ส่งไฟล์ไปกับฟอร์มเหมือนเดิม
           if (result.error || !result.name) {
-            setClientErrors({ claim: ERRORS[result.error === "slow" ? "slow" : result.error === "upload" ? "upload" : field] });
+            const errKey = result.error && ERRORS[result.error] ? result.error : field;
+            setClientErrors({ claim: ERRORS[errKey] ?? ERRORS[field] });
             return;
           }
           data.delete(field);

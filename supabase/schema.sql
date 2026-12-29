@@ -231,7 +231,7 @@ revoke all on sequence public.project_links_id_seq from public, anon, authentica
 grant usage, select on sequence public.project_links_id_seq to service_role;
 
 -- ---- เพิ่ม 2026-12-19: กันยอดซ้ำ / จำกัดครั้งล็อกอินผิด / หัวใจคอมเมนต์ ----
-CREATE TABLE IF NOT EXISTS project_ping_dedupes (
+CREATE TABLE IF NOT EXISTS public.project_ping_dedupes (
   project_id text NOT NULL,
   viewer_key text NOT NULL,
   kind text NOT NULL,
@@ -239,15 +239,15 @@ CREATE TABLE IF NOT EXISTS project_ping_dedupes (
   PRIMARY KEY (project_id, viewer_key, kind, day)
 );
 
-CREATE TABLE IF NOT EXISTS login_attempts (
+CREATE TABLE IF NOT EXISTS public.login_attempts (
   id bigserial PRIMARY KEY,
   key_hash text NOT NULL,
   kind text NOT NULL,
   ts timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS login_attempts_key_ts ON login_attempts (key_hash, kind, ts);
+CREATE INDEX IF NOT EXISTS login_attempts_key_ts ON public.login_attempts (key_hash, kind, ts);
 
-CREATE TABLE IF NOT EXISTS comment_likes (
+CREATE TABLE IF NOT EXISTS public.comment_likes (
   comment_id text NOT NULL,
   user_id text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),

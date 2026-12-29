@@ -4,9 +4,16 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { db, now, transaction, uid } from "@/lib/db";
-import { createSessionForUser, hashPassword } from "@/lib/session";
+import {
+  AUTH_MARKER_COOKIE,
+  SESSION_COOKIE,
+  authMarkerCookieOptions,
+  hashPassword,
+  issueSession,
+  sessionCookieOptions,
+} from "@/lib/session";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
-import { isOverLimit, recordAttempt, sweepAttempts } from "@/lib/rate-limit-store";
+import { reserveWindowAttempts, sweepAttempts } from "@/lib/rate-limit-store";
 import { clientIp } from "@/lib/request-ip";
 import {
   GOOGLE_NEXT_COOKIE,
@@ -94,8 +101,9 @@ export async function GET(req: NextRequest) {
 
   const ip = await clientIp();
   const ipKey = attemptHash("google-cb", "", ip);
-  if (await isOverLimit(ipKey, "google-cb", CALLBACK_IP)) return fail(req);
-  await recordAttempt(ipKey, "google-cb");
+  if (!(await reserveWindowAttempts([{ keyHash: ipKey, kind: "google-cb", policy: CALLBACK_IP }]))) {
+    return fail(req);
+  }
   await sweepAttempts();
 
   const params = req.nextUrl.searchParams;
@@ -149,7 +157,10 @@ export async function GET(req: NextRequest) {
   const resolution = await resolveUser(email, payload);
   if (!resolution.ok) return fail(req);
 
-  await createSessionForUser(resolution.id);
+  const sessionToken = await issueSession(
+    resolution.id,
+    store.get(SESSION_COOKIE)?.value ?? "",
+  );
   // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด
   revalidatePath("/", "layout");
 
@@ -158,7 +169,13 @@ export async function GET(req: NextRequest) {
     .get<{ done: number }>(resolution.id);
   const target = next || (onboarding?.done === 1 ? "/" : "/welcome");
 
+  // ตั้งคุกกี้ session และล้างคุกกี้ชั่วคราวบน NextResponse เดียวกันโดยตรง
+  // เพื่อรับประกันว่า Set-Cookie ของ sila_session ไม่สูญหายตอนสร้าง manual NextResponse.redirect()
   const res = NextResponse.redirect(new URL(target, req.url));
+  res.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions());
+  // ต้องตั้ง marker คู่กับ session เสมอ (เหมือน createSessionForUser) — ไม่อย่างนั้น AuthSync ข้ามแท็บพัง/refresh วน
+  res.cookies.set(AUTH_MARKER_COOKIE, resolution.id, authMarkerCookieOptions());
+  res.cookies.set("sila_uid", "", { path: "/", maxAge: 0 });
   const opts = { ...googleCookieOptions(), maxAge: 0 };
   for (const name of [GOOGLE_STATE_COOKIE, GOOGLE_VERIFIER_COOKIE, GOOGLE_NEXT_COOKIE]) {
     res.cookies.set(name, "", opts);

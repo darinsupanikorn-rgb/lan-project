@@ -24,22 +24,26 @@ import {
   GAME_DAILY_SAVE_MAX,
   GAME_SUBMIT_IP,
   LIKE_IP,
+  MAX_PROJECTS_PER_USER,
   MESSAGE_IP,
   PROFILE_RATE_IP,
+  PROJECT_CREATE_USER,
   REGISTER_IDENTITY,
   REGISTER_IP,
   REPORT_IP,
   RESET_IP,
+  UPLOAD_IP,
+  UPLOAD_USER,
+  UPLOAD_USER_DAILY,
   attemptHash,
 } from "@/lib/rate-limit";
 import {
   allowAttempt,
-  countAttempts,
-  isOverLimit,
-  recordAttempt,
   releaseLogin,
   reserveLogin,
+  reserveWindowAttempts,
   sweepAttempts,
+  type WindowCheck,
 } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
 import { SITE_URL } from "@/lib/site";
@@ -51,14 +55,17 @@ export async function loginAction(formData: FormData) {
   const next = safeLocalPath(target);
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
 
-  // กันเดารหัสผ่าน: 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
-  // ต่อคู่ IP + ชื่อผู้ใช้, เพิ่มเพดานรวมต่อ IP (กัน spraying ข้ามชื่อผู้ใช้)
+  // กันเดารหัสผ่าน 3 ชั้น:
+  //  1) ต่อคู่ (IP + ชื่อผู้ใช้): 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
+  //  2) ต่อ IP: 20 ครั้ง/นาที (กัน password spraying ข้ามชื่อผู้ใช้)
+  //  3) ต่อชื่อผู้ใช้แบบไม่ผูก IP: 25 ครั้งที่ล้มเหลว/15 นาที (กันบอตสลับหลาย IP หรือกรณี proxy ส่ง IP ไม่ตรง)
   // การจองสิทธิ์เป็น atomic (advisory lock + insert ใน transaction) → request พร้อมกันก็ไม่เกินเพดาน
   // ข้อความ error เป็นแบบรวม ไม่บอกว่าชื่อผู้ใช้มีจริงหรือไม่
   const ip = await requestIp();
   const key = attemptHash("login", username, ip);
   const ipKey = attemptHash("login-ip", "", ip);
-  const reserved = await reserveLogin(key, ipKey);
+  const userKey = username ? attemptHash("login-user", username, "") : undefined;
+  const reserved = await reserveLogin(key, ipKey, userKey);
   if (reserved.wait > 0) {
     redirect(`/login?error=locked&wait=${reserved.wait}&next=${encodeURIComponent(next)}`);
   }
@@ -68,7 +75,7 @@ export async function loginAction(formData: FormData) {
     await sweepAttempts();
     redirect(`/login?error=credentials&next=${encodeURIComponent(next)}`);
   }
-  await releaseLogin(key, reserved.accountRowId, reserved.ipRowId);
+  await releaseLogin(key, reserved.accountRowId, reserved.ipRowId, reserved.userRowId, userKey);
   // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด (Next 16 revalidate เฉพาะแท็บที่เรียก action)
   revalidatePath("/", "layout");
   if (next) redirect(next);
@@ -104,23 +111,23 @@ export async function registerAction(
   // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับบัญชีอื่น
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
 
-  // กันสแปมสมัคร: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
-  // (นับเฉพาะครั้งที่ข้อมูลผ่านครบแล้ว) ข้อความ error เป็นแบบรวม ไม่บอกว่าอะไรซ้ำ
+  // กันสแปมสมัครแบบ atomic: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
+  // ใช้ advisory lock ใน transaction เดียวกัน กันการยิงคำขอสมัครพร้อมกันหลายครั้งทะลุเพดาน
   const ip = await requestIp();
   const ipKey = attemptHash("register", "any", ip);
   const userKey = attemptHash("register-user", username, "");
-  const emailKey = email ? attemptHash("register-email", email, "") : "";
-  const [ipBlocked, userBlocked, emailBlocked] = await Promise.all([
-    isOverLimit(ipKey, "register", REGISTER_IP),
-    isOverLimit(userKey, "register-user", REGISTER_IDENTITY),
-    emailKey ? isOverLimit(emailKey, "register-email", REGISTER_IDENTITY) : Promise.resolve(false),
-  ]);
-  if (ipBlocked || userBlocked || emailBlocked) return { error: "slow", values };
-  await Promise.all([
-    recordAttempt(ipKey, "register"),
-    recordAttempt(userKey, "register-user"),
-    ...(emailKey ? [recordAttempt(emailKey, "register-email")] : []),
-  ]);
+  const registerChecks: WindowCheck[] = [
+    { keyHash: ipKey, kind: "register", policy: REGISTER_IP },
+    { keyHash: userKey, kind: "register-user", policy: REGISTER_IDENTITY },
+  ];
+  if (email) {
+    registerChecks.push({
+      keyHash: attemptHash("register-email", email, ""),
+      kind: "register-email",
+      policy: REGISTER_IDENTITY,
+    });
+  }
+  if (!(await reserveWindowAttempts(registerChecks))) return { error: "slow", values };
 
   // ตรวจชื่อ/อีเมลซ้ำก่อนคำนวณ scrypt (1 request = 1 scrypt แพง) แล้วยังเช็คซ้ำใน transaction กัน race
   const clash = await db
@@ -237,55 +244,59 @@ export async function saveOnboardingAction(formData: FormData) {
 export async function forgotPasswordAction(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
   if (email) {
-    // กัน email bomb + ค่าใช้จ่าย Resend: 1 คำขอ/อีเมล/15 นาที และ 5 คำขอ/IP/ชั่วโมง
-    // บันทึก attempt ทุกครั้ง (แม้อีเมลไม่มีบัญชี) เพื่อไม่ให้ตัว limiter เองกลายเป็นช่องทางเช็คว่าอีเมลมีจริง
+    // กัน email bomb + ค่าใช้จ่าย Resend แบบ atomic: 1 คำขอ/อีเมล/15 นาที และ 5 คำขอ/IP/ชั่วโมง
+    // ล็อก advisory lock ทั้งคีย์อีเมลและ IP ใน transaction เดียวกัน กันการยิงถล่มพร้อมกันหลายคำขอทะลุเพดาน
     const ipKey = attemptHash("forgot-ip", "", await requestIp());
     const emailKey = attemptHash("forgot-email", email, "");
-    const [emailCount, ipCount] = await Promise.all([
-      countAttempts(emailKey, "forgot-email", FORGOT_EMAIL.windowSec),
-      countAttempts(ipKey, "forgot-ip", FORGOT_IP.windowSec),
+    const allowed = await reserveWindowAttempts([
+      { keyHash: emailKey, kind: "forgot-email", policy: FORGOT_EMAIL },
+      { keyHash: ipKey, kind: "forgot-ip", policy: FORGOT_IP },
     ]);
-    const blocked = emailCount.n >= FORGOT_EMAIL.max || ipCount.n >= FORGOT_IP.max;
-    if (!blocked) {
-      await Promise.all([
-        recordAttempt(emailKey, "forgot-email"),
-        recordAttempt(ipKey, "forgot-ip"),
-      ]);
+    if (allowed) {
       await sweepAttempts();
 
-      const user = await db
-        .prepare(
-          "SELECT id, username, (reset_expires_at > now()) AS still_valid FROM users WHERE email <> '' AND lower(email) = lower(?)",
-        )
-        .get<{ id: string; username: string; still_valid: boolean }>(email);
-      // ถ้ามีลิงก์ที่ยังไม่หมดอายุ: ไม่สร้างใหม่และไม่ส่งซ้ำ (เก็บเฉพาะ hash จึงส่งลิงก์เดิมซ้ำไม่ได้)
-      // เพื่อไม่ invalidate ลิงก์เดิมของผู้ใช้ที่ยังใช้งานได้
-      if (user && !user.still_valid) {
-        const token = randomBytes(32).toString("hex");
-        const hash = createHash("sha256").update(token).digest("hex");
-        const expires = new Date(Date.now() + 30 * 60_000).toISOString();
-        await db
-          .prepare("UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?")
-          .run(hash, expires, user.id);
+      const token = randomBytes(32).toString("hex");
+      const hash = createHash("sha256").update(token).digest("hex");
+      const expires = new Date(Date.now() + 30 * 60_000).toISOString();
 
+      // จองสิทธิ์ออกลิงก์รีเซ็ตระดับแถวแบบ atomic: อัปเดตเฉพาะเมื่อไม่มีลิงก์เดิมที่ยังไม่หมดอายุค้างอยู่
+      // เพื่อไม่ invalidate ลิงก์เดิมของผู้ใช้ และรับประกันว่าคำขอขนานจะส่งอีเมลซ้ำไม่ได้เด็ดขาด
+      const claimed = await db
+        .prepare(
+          `UPDATE users
+              SET reset_token_hash = ?, reset_expires_at = ?
+            WHERE id = (
+              SELECT u.id FROM users u
+              WHERE u.email <> '' AND lower(u.email) = lower(?)
+              ORDER BY u.created_at ASC
+              LIMIT 1
+            )
+              AND (reset_expires_at IS NULL OR reset_expires_at <= now())
+            RETURNING id, username`,
+        )
+        .get<{ id: string; username: string }>(hash, expires, email);
+
+      if (claimed) {
         if (resendConfigured()) {
-          // ใช้ origin คงที่ (NEXT_PUBLIC_SITE_URL) — ห้ามสร้างลิงก์จาก Host / X-Forwarded-Host
-          // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกกำหนดได้
+          // ใช้ origin คงที่ (SITE_URL) — ห้ามสร้างลิงก์จาก Host / X-Forwarded-Host เด็ดขาด
+          // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกปลอมได้
           const link = `${SITE_URL}/reset?token=${token}`;
           const sent = await sendEmail({
             to: email,
             subject: "รีเซ็ตรหัสผ่าน Lan Project",
             text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
           });
-          // ส่งไม่สำเร็จ → ล้าง token เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown (ไม่ทิ้งลิงก์ที่ไม่มีใครได้รับ)
+          // ส่งไม่สำเร็จ → ล้างเฉพาะ token ของรอบนี้เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown
           if (!sent) {
             await db
-              .prepare("UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?")
-              .run(user.id);
+              .prepare(
+                "UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ? AND reset_token_hash = ?",
+              )
+              .run(claimed.id, hash);
           }
         } else {
           // ยังไม่มีผู้ให้บริการอีเมล: บันทึกฝั่งเซิร์ฟเวอร์เท่านั้น (ไม่บันทึก token เด็ดขาด)
-          console.warn(`password reset requested: user=${user.username}`);
+          console.warn(`password reset requested: user=${claimed.username}`);
         }
       }
     }
@@ -295,13 +306,14 @@ export async function forgotPasswordAction(formData: FormData) {
 }
 
 export async function resetPasswordAction(formData: FormData) {
-  // จำกัดต่อ IP รวมกับฝั่ง login (RL-04): 10 ความพยายาม/15 นาที
-  const ipKey = attemptHash("reset", "", await requestIp());
-  const { n } = await countAttempts(ipKey, "reset", RESET_IP.windowSec);
-  if (n >= RESET_IP.max) redirect("/reset?error=slow");
-  await recordAttempt(ipKey, "reset");
-
   const token = String(formData.get("token") ?? "").trim();
+  // จำกัดต่อ IP แบบ atomic (RL-04): 10 ความพยายาม/15 นาที กันการยิงขนานทะลุเพดาน
+  // แนบ token เดิมกลับไปด้วยเมื่อติด limit เพื่อให้ฟอร์มยังแสดงและกรอกต่อได้ (ไม่ขึ้นว่าลิงก์ผิดปนกัน)
+  const ipKey = attemptHash("reset", "", await requestIp());
+  if (!(await reserveWindowAttempts([{ keyHash: ipKey, kind: "reset", policy: RESET_IP }]))) {
+    redirect(token ? `/reset?token=${encodeURIComponent(token)}&error=slow` : "/reset?error=slow");
+  }
+
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
   if (!/^[a-f0-9]{64}$/.test(token)) redirect("/reset?error=invalid");
@@ -850,25 +862,41 @@ const VIDEO_TYPES: Record<string, string> = {
   "video/webm": ".webm",
 };
 
-async function saveUpload(file: unknown, kind: "image" | "video"): Promise<string> {
-  if (!file || typeof file === "string") return "";
-  const f = file as File;
-  if (!f.size) return "";
-
+function isValidUploadCandidate(file: unknown, kind: "image" | "video"): file is File {
+  if (!(file instanceof File) || file.size <= 0) return false;
   const map = kind === "image" ? IMAGE_TYPES : VIDEO_TYPES;
   const max = kind === "image" ? MAX_IMAGE : MAX_VIDEO;
-  const ext = map[f.type];
-  if (!ext || f.size > max) return "";
+  return Boolean(map[file.type]) && file.size <= max;
+}
 
-  const name = `${kind}-${uid()}${ext}`;
-  const rawBuf = Buffer.from(await f.arrayBuffer());
-  if (!hasValidMediaSignature(rawBuf, f.type)) return "";
-  const buf = kind === "image" ? await optimizeImageForStorage(rawBuf, f.type) : rawBuf;
+/**
+ * จองโควต้าอัปโหลดไฟล์แบบ atomic ใช้ร่วมกันทุกช่องทาง (ตั๋ว signed URL, โปรเจค, รูปโปรไฟล์/ปก, โพสต์เครดิต):
+ * จำกัด 20 ไฟล์/ชั่วโมง และ 60 ไฟล์/วัน ต่อบัญชีผู้ใช้ + 120 ไฟล์/ชั่วโมง ต่อ IP เพื่อกันถมพื้นที่ Storage และกันเผา CPU ของ Sharp
+ */
+async function reserveUploadQuota(userId: string, ip: string): Promise<boolean> {
+  return reserveWindowAttempts([
+    { keyHash: attemptHash("upload", userId, "-"), kind: "upload", policy: UPLOAD_USER },
+    { keyHash: attemptHash("upload-day", userId, "-"), kind: "upload-day", policy: UPLOAD_USER_DAILY },
+    { keyHash: attemptHash("upload-ip", "", ip), kind: "upload-ip", policy: UPLOAD_IP },
+  ]);
+}
+
+async function saveUpload(file: unknown, kind: "image" | "video", userId?: string): Promise<string> {
+  if (!isValidUploadCandidate(file, kind)) return "";
+
+  const map = kind === "image" ? IMAGE_TYPES : VIDEO_TYPES;
+  const ext = map[file.type];
+  const name = userId
+    ? `${kind}-${uploaderTag(userId)}-${uid()}${ext}`
+    : `${kind}-${uid()}${ext}`;
+  const rawBuf = Buffer.from(await file.arrayBuffer());
+  if (!hasValidMediaSignature(rawBuf, file.type)) return "";
+  const buf = kind === "image" ? await optimizeImageForStorage(rawBuf, file.type) : rawBuf;
 
   // Storage เป็นที่เก็บหลักเมื่อตั้งค่าไว้: อัปโหลดก่อนตัดสินผล
   // (บน Vercel filesystem อ่านอย่างเดียว — การเขียนดิสก์ต้องไม่ทำให้ request พังเด็ดขาด)
   if (storageConfigured()) {
-    const ok = await uploadObject(name, buf, f.type);
+    const ok = await uploadObject(name, buf, file.type);
     if (!ok) return "";
     try {
       const dir = path.join(process.cwd(), "data", "uploads");
@@ -911,14 +939,16 @@ export async function createMediaUploadAction(
   if (!map || !ext || !Number.isFinite(size) || size <= 0 || size > max) {
     return { ok: false, error: kind === "image" ? "cover" : "video" };
   }
+  // บล็อกการออกตั๋วให้บัญชีที่ชนเพดานโปรเจคสะสมแล้ว — กันตั๋วถูกอัปไฟล์ขึ้น Storage แล้วไม่ถูกส่งมา claim (กลายเป็นที่อัปโหลดกำพร้า)
+  const projCount = await db
+    .prepare("SELECT COUNT(*) AS n FROM projects WHERE author_id = ?")
+    .get<{ n: number }>(user.id);
+  if ((projCount?.n ?? 0) >= MAX_PROJECTS_PER_USER) return { ok: false, error: "cap" };
 
-  // กันสแปมขอตั๋ว: ไม่เกิน 30 ใบ/ชั่วโมง/ผู้ใช้
-  const key = attemptHash("upload", user.id, "-");
-  const n = await db
-    .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key_hash = ? AND kind = 'upload' AND ts > now() - interval '1 hour'")
-    .get<{ n: number }>(key);
-  if ((n?.n ?? 0) >= 30) return { ok: false, error: "slow" };
-  await db.prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'upload')").run(key);
+  // กันสแปมขอตั๋วแบบ atomic (แชร์โควต้าร่วมกับ saveUpload ทุกจุด): 20 ไฟล์/ชม. และ 60 ไฟล์/วัน ต่อผู้ใช้ + 40 ไฟล์/ชม. ต่อ IP
+  if (!(await reserveUploadQuota(user.id, await requestIp()))) {
+    return { ok: false, error: "slow" };
+  }
 
   const name = `${kind}-${uploaderTag(user.id)}-${uid()}${ext}`;
   const uploadUrl = await createSignedUploadUrl(name);
@@ -1034,7 +1064,8 @@ export async function createProjectAction(
   const coverFile = formData.get("cover");
   const videoFileInput = formData.get("video");
 
-  // ไฟล์ใหม่ที่รับเข้าในคำขอนี้ — ถ้าบันทึกไม่สำเร็จต้องลบออก ไม่ให้ค้างใน Storage
+  // claim ไฟล์ที่อัปขึ้น Storage ไว้แล้วก่อนเช็ก limit สร้างโปรเจค: ไฟล์ signed-upload ที่ client อัปไปแล้ว
+  // ต้องอยู่ใน newUploads เพื่อลบคืนเมื่อโดน cap/slow — ไม่อย่างนั้นไฟล์จะค้างเป็นกำพร้าใน bucket
   const newUploads: string[] = [];
   const coverClaimed = await claimUploaded(formData.get("coverUploaded"), "image", user.id);
   if (coverClaimed) newUploads.push(coverClaimed);
@@ -1047,24 +1078,55 @@ export async function createProjectAction(
     return { error: "video", values };
   }
 
-  let cover = coverClaimed;
-  if (!cover) {
-    cover = await saveUpload(coverFile, "image");
-    if (cover) newUploads.push(cover);
-  }
-  if (coverFile instanceof File && coverFile.size > 0 && !cover) {
+  // จำกัดจำนวนโปรเจคสะสมต่อบัญชีและอัตราการสร้างโปรเจคใหม่ กันสแปมสร้างโปรเจคพร้อมไฟล์ใหญ่ถมพื้นที่เก็บไฟล์
+  const existingCount = await db
+    .prepare("SELECT COUNT(*) AS n FROM projects WHERE author_id = ?")
+    .get<{ n: number }>(user.id);
+  if ((existingCount?.n ?? 0) >= MAX_PROJECTS_PER_USER) {
     await deleteUploadsIfUnreferenced(newUploads);
-    return { error: "cover", values };
+    return { error: "cap", values };
+  }
+  // คีย์ต่อผู้ใช้ล้วน ("-" แทน IP) ตามเจตนาโควต้าต่อบัญชี กันสลับเครือข่ายหลบเพดาน
+  if (!(await allowAttempt("project-create", user.id, "-", PROJECT_CREATE_USER))) {
+    await deleteUploadsIfUnreferenced(newUploads);
+    return { error: "project_slow", values };
+  }
+  const ip = await requestIp();
+
+  let cover = coverClaimed;
+  if (!cover && coverFile instanceof File && coverFile.size > 0) {
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    cover = await saveUpload(coverFile, "image", user.id);
+    if (cover) newUploads.push(cover);
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
   }
 
   let videoFile = videoClaimed;
-  if (!videoFile) {
-    videoFile = await saveUpload(videoFileInput, "video");
+  if (!videoFile && videoFileInput instanceof File && videoFileInput.size > 0) {
+    if (!isValidUploadCandidate(videoFileInput, "video")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    videoFile = await saveUpload(videoFileInput, "video", user.id);
     if (videoFile) newUploads.push(videoFile);
-  }
-  if (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile) {
-    await deleteUploadsIfUnreferenced(newUploads);
-    return { error: "video", values };
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
   }
 
   const video = videoFile || videoUrl;
@@ -1197,9 +1259,18 @@ export async function updateProjectAction(
     return { error: "video", values };
   }
 
+  const ip = await requestIp();
   let coverUploaded = coverClaimed;
   if (!coverUploaded && coverFile instanceof File && coverFile.size > 0) {
-    coverUploaded = await saveUpload(coverFile, "image");
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    coverUploaded = await saveUpload(coverFile, "image", user.id);
     if (coverUploaded) newUploads.push(coverUploaded);
     else {
       await deleteUploadsIfUnreferenced(newUploads);
@@ -1208,7 +1279,15 @@ export async function updateProjectAction(
   }
   let videoFile = videoClaimed;
   if (!videoFile && videoFileInput instanceof File && videoFileInput.size > 0) {
-    videoFile = await saveUpload(videoFileInput, "video");
+    if (!isValidUploadCandidate(videoFileInput, "video")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    videoFile = await saveUpload(videoFileInput, "video", user.id);
     if (videoFile) newUploads.push(videoFile);
     else {
       await deleteUploadsIfUnreferenced(newUploads);
@@ -1517,17 +1596,28 @@ export async function updateProfileSettingsAction(formData: FormData) {
     }
   }
 
-  // อัปโหลดหลังตรวจช่องข้อความเสร็จ — ไฟล์ที่เพิ่งอัปจะถูกลบถ้าบันทึกไม่ผ่าน (ไม่ให้ค้างใน Storage)
+  // อัปโหลดหลังตรวจช่องข้อความเสร็จ — บังคับโควต้าอัปโหลด (reserveUploadQuota) และลบไฟล์ทันทีหากบันทึกไม่ผ่าน
+  const ip = await requestIp();
   const newUploads: string[] = [];
   let uploadedAvatar = "";
   if (avatarFile instanceof File && avatarFile.size > 0) {
-    uploadedAvatar = await saveUpload(avatarFile, "image");
+    if (!isValidUploadCandidate(avatarFile, "image")) redirect("/settings?error=avatar#profile");
+    if (!(await reserveUploadQuota(user.id, ip))) redirect("/settings?error=upload_slow#profile");
+    uploadedAvatar = await saveUpload(avatarFile, "image", user.id);
     if (!uploadedAvatar) redirect("/settings?error=avatar#profile");
     newUploads.push(uploadedAvatar);
   }
   let uploadedCover = "";
   if (coverFile instanceof File && coverFile.size > 0) {
-    uploadedCover = await saveUpload(coverFile, "image");
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      redirect("/settings?error=avatar#profile");
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      redirect("/settings?error=upload_slow#profile");
+    }
+    uploadedCover = await saveUpload(coverFile, "image", user.id);
     if (!uploadedCover) {
       await deleteUploadsIfUnreferenced(newUploads);
       redirect("/settings?error=avatar#profile");
@@ -2053,16 +2143,25 @@ export async function createProfilePostAction(formData: FormData) {
     .get<{ id: string }>(username);
   if (!target || target.id === me.id) redirect(`/u/${username}`);
 
-  if (!(await allowAttempt("profile-post", me.id, await requestIp(), COMMENT_IP))) {
-    redirect(`/u/${username}`);
+  const ip = await requestIp();
+  if (!(await allowAttempt("profile-post", me.id, ip, COMMENT_IP))) {
+    redirect(`/u/${username}?tab=credit&error=slow`);
   }
 
   const body = cleanUgcText(formData.get("body"), 600);
   const file = formData.get("image");
-  const image = await saveUpload(file, "image");
-
-  if (file instanceof File && file.size > 0 && !image) {
-    redirect(`/u/${username}?tab=credit&error=image`);
+  let image = "";
+  if (file instanceof File && file.size > 0) {
+    if (!isValidUploadCandidate(file, "image")) {
+      redirect(`/u/${username}?tab=credit&error=image`);
+    }
+    if (!(await reserveUploadQuota(me.id, ip))) {
+      redirect(`/u/${username}?tab=credit&error=slow`);
+    }
+    image = await saveUpload(file, "image", me.id);
+    if (!image) {
+      redirect(`/u/${username}?tab=credit&error=image`);
+    }
   }
   if (!body && !image) redirect(`/u/${username}?tab=credit&error=empty`);
 
