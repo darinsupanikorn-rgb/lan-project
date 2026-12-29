@@ -132,7 +132,11 @@ export async function isUploadReferenced(nameOrUrl: string): Promise<boolean> {
       )
       .get<{ ref: boolean }>(like, like, like, like, url, like, like);
     return row?.ref === true;
-  } catch {
+  } catch (e) {
+    console.error("isUploadReferenced: ref check failed — treating as referenced (fail-closed, not deleting)", {
+      name,
+      error: (e as Error)?.message ?? String(e),
+    });
     return true;
   }
 }

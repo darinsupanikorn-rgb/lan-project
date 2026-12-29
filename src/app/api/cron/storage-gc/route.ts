@@ -12,7 +12,7 @@ export const maxDuration = 60;
  *   1) list bucket ให้ครบทุกหน้า (pagination) — พังหน้าไหน = abort
  *   2) อ่าน referenced จาก DB 6 คอลัมน์ — พัง/parse ไม่ได้ = abort
  *   3) referenced = 0 → abort (กันสแกนพลาดแล้วลบทั้ง bucket)
- *   4) candidate เกินเพดาน (STORAGE_GC_MAX_DELETE, default 25) → abort
+ *   4) candidate เกินเพดาน (STORAGE_GC_MAX_DELETE, default 25) → abort (คืน candidateNames มาตรวจ แต่ลบ 0 ไฟล์)
  *
  * candidate = ชื่อขึ้นต้น image- หรือ video- · ไม่อยู่ใน referenced · เก่ากว่า 24 ชม.
  * default = dry-run · ?apply=1 = ลบจริง (เช็ก ref ซ้ำรายไฟล์ก่อนลบ)
@@ -34,13 +34,16 @@ export async function GET(req: Request) {
   const secret = (process.env.CRON_SECRET ?? "").trim();
   if (secret) {
     if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+      console.error("storage-gc abort: unauthorized (missing or wrong bearer)");
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
   } else if (process.env.NODE_ENV === "production") {
+    console.error("storage-gc abort: CRON_SECRET not configured in production");
     return NextResponse.json({ error: "cron secret not configured" }, { status: 401 });
   }
 
   if (!storageConfigured()) {
+    console.error("storage-gc abort: storage not configured");
     return NextResponse.json({ error: "storage not configured" }, { status: 503 });
   }
 
@@ -51,6 +54,7 @@ export async function GET(req: Request) {
   try {
     listed = await listStorageObjects();
   } catch (e) {
+    console.error("storage-gc abort: list bucket failed", (e as Error)?.message ?? e);
     return NextResponse.json({ error: "list failed", detail: (e as Error).message }, { status: 500 });
   }
 
@@ -59,11 +63,13 @@ export async function GET(req: Request) {
   try {
     referenced = await listReferencedUploadNames();
   } catch (e) {
+    console.error("storage-gc abort: reference scan/parse failed", (e as Error)?.message ?? e);
     return NextResponse.json({ error: "reference scan failed", detail: (e as Error).message }, { status: 500 });
   }
 
   // 3) ไม่พบการอ้างอิงเลย = สแกนพลาดแน่นอน — ไม่ลบ
   if (referenced.size === 0) {
+    console.error("storage-gc abort: referenced=0 (refusing to delete)", { listed: listed.length });
     return NextResponse.json(
       { error: "no referenced uploads found — refusing to delete", listed: listed.length },
       { status: 409 },
@@ -84,15 +90,22 @@ export async function GET(req: Request) {
     candidates.push(o);
   }
 
-  // เกินเพดาน = หยุดทันที ไม่ลบแม้แต่ไฟล์เดียว
+  // เกินเพดาน = หยุดทันที ไม่ลบแม้แต่ไฟล์เดียว (ส่ง candidateNames กลับไปให้ตรวจรายการได้ แต่ไม่ลบ)
   const cap = maxDelete();
   if (candidates.length > cap) {
+    const candidateNames = candidates.map((c) => c.name);
+    console.error("storage-gc abort: candidates exceed cap (refusing to delete)", {
+      candidates: candidates.length,
+      cap,
+      listed: listed.length,
+    });
     return NextResponse.json(
       {
         error: "candidates exceed cap — refusing to delete",
         listed: listed.length,
         referenced: referenced.size,
         candidates: candidates.length,
+        candidateNames,
         cap,
       },
       { status: 409 },
