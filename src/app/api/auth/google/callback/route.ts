@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { db, now, transaction, uid } from "@/lib/db";
-import { createSessionForUser, hashPassword } from "@/lib/session";
+import {
+  SESSION_COOKIE,
+  hashPassword,
+  issueSession,
+  sessionCookieOptions,
+} from "@/lib/session";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
 import { isOverLimit, recordAttempt, sweepAttempts } from "@/lib/rate-limit-store";
 import { clientIp } from "@/lib/request-ip";
@@ -149,7 +154,10 @@ export async function GET(req: NextRequest) {
   const resolution = await resolveUser(email, payload);
   if (!resolution.ok) return fail(req);
 
-  await createSessionForUser(resolution.id);
+  const sessionToken = await issueSession(
+    resolution.id,
+    store.get(SESSION_COOKIE)?.value ?? "",
+  );
   // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด
   revalidatePath("/", "layout");
 
@@ -158,7 +166,11 @@ export async function GET(req: NextRequest) {
     .get<{ done: number }>(resolution.id);
   const target = next || (onboarding?.done === 1 ? "/" : "/welcome");
 
+  // ตั้งคุกกี้ session และล้างคุกกี้ชั่วคราวบน NextResponse เดียวกันโดยตรง
+  // เพื่อรับประกันว่า Set-Cookie ของ sila_session ไม่สูญหายตอนสร้าง manual NextResponse.redirect()
   const res = NextResponse.redirect(new URL(target, req.url));
+  res.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions());
+  res.cookies.set("sila_uid", "", { path: "/", maxAge: 0 });
   const opts = { ...googleCookieOptions(), maxAge: 0 };
   for (const name of [GOOGLE_STATE_COOKIE, GOOGLE_VERIFIER_COOKIE, GOOGLE_NEXT_COOKIE]) {
     res.cookies.set(name, "", opts);

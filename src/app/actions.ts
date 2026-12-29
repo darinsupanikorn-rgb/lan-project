@@ -24,12 +24,17 @@ import {
   GAME_DAILY_SAVE_MAX,
   GAME_SUBMIT_IP,
   LIKE_IP,
+  MAX_PROJECTS_PER_USER,
   MESSAGE_IP,
   PROFILE_RATE_IP,
+  PROJECT_CREATE_USER,
   REGISTER_IDENTITY,
   REGISTER_IP,
   REPORT_IP,
   RESET_IP,
+  UPLOAD_IP,
+  UPLOAD_USER,
+  UPLOAD_USER_DAILY,
   attemptHash,
 } from "@/lib/rate-limit";
 import {
@@ -39,6 +44,7 @@ import {
   recordAttempt,
   releaseLogin,
   reserveLogin,
+  reserveWindowAttempts,
   sweepAttempts,
 } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
@@ -850,25 +856,41 @@ const VIDEO_TYPES: Record<string, string> = {
   "video/webm": ".webm",
 };
 
-async function saveUpload(file: unknown, kind: "image" | "video"): Promise<string> {
-  if (!file || typeof file === "string") return "";
-  const f = file as File;
-  if (!f.size) return "";
-
+function isValidUploadCandidate(file: unknown, kind: "image" | "video"): file is File {
+  if (!(file instanceof File) || file.size <= 0) return false;
   const map = kind === "image" ? IMAGE_TYPES : VIDEO_TYPES;
   const max = kind === "image" ? MAX_IMAGE : MAX_VIDEO;
-  const ext = map[f.type];
-  if (!ext || f.size > max) return "";
+  return Boolean(map[file.type]) && file.size <= max;
+}
 
-  const name = `${kind}-${uid()}${ext}`;
-  const rawBuf = Buffer.from(await f.arrayBuffer());
-  if (!hasValidMediaSignature(rawBuf, f.type)) return "";
-  const buf = kind === "image" ? await optimizeImageForStorage(rawBuf, f.type) : rawBuf;
+/**
+ * จองโควต้าอัปโหลดไฟล์แบบ atomic ใช้ร่วมกันทุกช่องทาง (ตั๋ว signed URL, โปรเจค, รูปโปรไฟล์/ปก, โพสต์เครดิต):
+ * จำกัด 20 ไฟล์/ชั่วโมง และ 60 ไฟล์/วัน ต่อบัญชีผู้ใช้ + 40 ไฟล์/ชั่วโมง ต่อ IP เพื่อกันถมพื้นที่ Storage และกันเผา CPU ของ Sharp
+ */
+async function reserveUploadQuota(userId: string, ip: string): Promise<boolean> {
+  return reserveWindowAttempts([
+    { keyHash: attemptHash("upload", userId, "-"), kind: "upload", policy: UPLOAD_USER },
+    { keyHash: attemptHash("upload-day", userId, "-"), kind: "upload-day", policy: UPLOAD_USER_DAILY },
+    { keyHash: attemptHash("upload-ip", "", ip), kind: "upload-ip", policy: UPLOAD_IP },
+  ]);
+}
+
+async function saveUpload(file: unknown, kind: "image" | "video", userId?: string): Promise<string> {
+  if (!isValidUploadCandidate(file, kind)) return "";
+
+  const map = kind === "image" ? IMAGE_TYPES : VIDEO_TYPES;
+  const ext = map[file.type];
+  const name = userId
+    ? `${kind}-${uploaderTag(userId)}-${uid()}${ext}`
+    : `${kind}-${uid()}${ext}`;
+  const rawBuf = Buffer.from(await file.arrayBuffer());
+  if (!hasValidMediaSignature(rawBuf, file.type)) return "";
+  const buf = kind === "image" ? await optimizeImageForStorage(rawBuf, file.type) : rawBuf;
 
   // Storage เป็นที่เก็บหลักเมื่อตั้งค่าไว้: อัปโหลดก่อนตัดสินผล
   // (บน Vercel filesystem อ่านอย่างเดียว — การเขียนดิสก์ต้องไม่ทำให้ request พังเด็ดขาด)
   if (storageConfigured()) {
-    const ok = await uploadObject(name, buf, f.type);
+    const ok = await uploadObject(name, buf, file.type);
     if (!ok) return "";
     try {
       const dir = path.join(process.cwd(), "data", "uploads");
@@ -912,13 +934,10 @@ export async function createMediaUploadAction(
     return { ok: false, error: kind === "image" ? "cover" : "video" };
   }
 
-  // กันสแปมขอตั๋ว: ไม่เกิน 30 ใบ/ชั่วโมง/ผู้ใช้
-  const key = attemptHash("upload", user.id, "-");
-  const n = await db
-    .prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key_hash = ? AND kind = 'upload' AND ts > now() - interval '1 hour'")
-    .get<{ n: number }>(key);
-  if ((n?.n ?? 0) >= 30) return { ok: false, error: "slow" };
-  await db.prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'upload')").run(key);
+  // กันสแปมขอตั๋วแบบ atomic (แชร์โควต้าร่วมกับ saveUpload ทุกจุด): 20 ไฟล์/ชม. และ 60 ไฟล์/วัน ต่อผู้ใช้ + 40 ไฟล์/ชม. ต่อ IP
+  if (!(await reserveUploadQuota(user.id, await requestIp()))) {
+    return { ok: false, error: "slow" };
+  }
 
   const name = `${kind}-${uploaderTag(user.id)}-${uid()}${ext}`;
   const uploadUrl = await createSignedUploadUrl(name);
@@ -1031,6 +1050,18 @@ export async function createProjectAction(
   // บังคับให้ทุกคนเขียนรายละเอียดโปรเจค (Owner สั่ง)
   if (!description) return { error: "desc", values };
 
+  // จำกัดจำนวนโปรเจคสะสมต่อบัญชีและอัตราการสร้างโปรเจคใหม่ กันสแปมสร้างโปรเจคพร้อมไฟล์ใหญ่ถมพื้นที่เก็บไฟล์
+  const existingCount = await db
+    .prepare("SELECT COUNT(*) AS n FROM projects WHERE author_id = ?")
+    .get<{ n: number }>(user.id);
+  if ((existingCount?.n ?? 0) >= MAX_PROJECTS_PER_USER) {
+    return { error: "cap", values };
+  }
+  const ip = await requestIp();
+  if (!(await allowAttempt("project-create", user.id, ip, PROJECT_CREATE_USER))) {
+    return { error: "slow", values };
+  }
+
   const coverFile = formData.get("cover");
   const videoFileInput = formData.get("video");
 
@@ -1048,23 +1079,39 @@ export async function createProjectAction(
   }
 
   let cover = coverClaimed;
-  if (!cover) {
-    cover = await saveUpload(coverFile, "image");
+  if (!cover && coverFile instanceof File && coverFile.size > 0) {
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    cover = await saveUpload(coverFile, "image", user.id);
     if (cover) newUploads.push(cover);
-  }
-  if (coverFile instanceof File && coverFile.size > 0 && !cover) {
-    await deleteUploadsIfUnreferenced(newUploads);
-    return { error: "cover", values };
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
   }
 
   let videoFile = videoClaimed;
-  if (!videoFile) {
-    videoFile = await saveUpload(videoFileInput, "video");
+  if (!videoFile && videoFileInput instanceof File && videoFileInput.size > 0) {
+    if (!isValidUploadCandidate(videoFileInput, "video")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    videoFile = await saveUpload(videoFileInput, "video", user.id);
     if (videoFile) newUploads.push(videoFile);
-  }
-  if (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile) {
-    await deleteUploadsIfUnreferenced(newUploads);
-    return { error: "video", values };
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
   }
 
   const video = videoFile || videoUrl;
@@ -1197,9 +1244,18 @@ export async function updateProjectAction(
     return { error: "video", values };
   }
 
+  const ip = await requestIp();
   let coverUploaded = coverClaimed;
   if (!coverUploaded && coverFile instanceof File && coverFile.size > 0) {
-    coverUploaded = await saveUpload(coverFile, "image");
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    coverUploaded = await saveUpload(coverFile, "image", user.id);
     if (coverUploaded) newUploads.push(coverUploaded);
     else {
       await deleteUploadsIfUnreferenced(newUploads);
@@ -1208,7 +1264,15 @@ export async function updateProjectAction(
   }
   let videoFile = videoClaimed;
   if (!videoFile && videoFileInput instanceof File && videoFileInput.size > 0) {
-    videoFile = await saveUpload(videoFileInput, "video");
+    if (!isValidUploadCandidate(videoFileInput, "video")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "slow", values };
+    }
+    videoFile = await saveUpload(videoFileInput, "video", user.id);
     if (videoFile) newUploads.push(videoFile);
     else {
       await deleteUploadsIfUnreferenced(newUploads);
@@ -1517,17 +1581,28 @@ export async function updateProfileSettingsAction(formData: FormData) {
     }
   }
 
-  // อัปโหลดหลังตรวจช่องข้อความเสร็จ — ไฟล์ที่เพิ่งอัปจะถูกลบถ้าบันทึกไม่ผ่าน (ไม่ให้ค้างใน Storage)
+  // อัปโหลดหลังตรวจช่องข้อความเสร็จ — บังคับโควต้าอัปโหลด (reserveUploadQuota) และลบไฟล์ทันทีหากบันทึกไม่ผ่าน
+  const ip = await requestIp();
   const newUploads: string[] = [];
   let uploadedAvatar = "";
   if (avatarFile instanceof File && avatarFile.size > 0) {
-    uploadedAvatar = await saveUpload(avatarFile, "image");
+    if (!isValidUploadCandidate(avatarFile, "image")) redirect("/settings?error=avatar#profile");
+    if (!(await reserveUploadQuota(user.id, ip))) redirect("/settings?error=upload_slow#profile");
+    uploadedAvatar = await saveUpload(avatarFile, "image", user.id);
     if (!uploadedAvatar) redirect("/settings?error=avatar#profile");
     newUploads.push(uploadedAvatar);
   }
   let uploadedCover = "";
   if (coverFile instanceof File && coverFile.size > 0) {
-    uploadedCover = await saveUpload(coverFile, "image");
+    if (!isValidUploadCandidate(coverFile, "image")) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      redirect("/settings?error=avatar#profile");
+    }
+    if (!(await reserveUploadQuota(user.id, ip))) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      redirect("/settings?error=upload_slow#profile");
+    }
+    uploadedCover = await saveUpload(coverFile, "image", user.id);
     if (!uploadedCover) {
       await deleteUploadsIfUnreferenced(newUploads);
       redirect("/settings?error=avatar#profile");
@@ -2053,16 +2128,25 @@ export async function createProfilePostAction(formData: FormData) {
     .get<{ id: string }>(username);
   if (!target || target.id === me.id) redirect(`/u/${username}`);
 
-  if (!(await allowAttempt("profile-post", me.id, await requestIp(), COMMENT_IP))) {
+  const ip = await requestIp();
+  if (!(await allowAttempt("profile-post", me.id, ip, COMMENT_IP))) {
     redirect(`/u/${username}`);
   }
 
   const body = cleanUgcText(formData.get("body"), 600);
   const file = formData.get("image");
-  const image = await saveUpload(file, "image");
-
-  if (file instanceof File && file.size > 0 && !image) {
-    redirect(`/u/${username}?tab=credit&error=image`);
+  let image = "";
+  if (file instanceof File && file.size > 0) {
+    if (!isValidUploadCandidate(file, "image")) {
+      redirect(`/u/${username}?tab=credit&error=image`);
+    }
+    if (!(await reserveUploadQuota(me.id, ip))) {
+      redirect(`/u/${username}?tab=credit&error=slow`);
+    }
+    image = await saveUpload(file, "image", me.id);
+    if (!image) {
+      redirect(`/u/${username}?tab=credit&error=image`);
+    }
   }
   if (!body && !image) redirect(`/u/${username}?tab=credit&error=empty`);
 

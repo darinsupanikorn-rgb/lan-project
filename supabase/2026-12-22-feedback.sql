@@ -17,9 +17,20 @@ create table if not exists public.feedback (
 
 create index if not exists idx_feedback_created_at on public.feedback (created_at desc);
 
--- แอปใช้ server-side SQL (role เจ้าของตาราง) เท่านั้น: ปิด Data API เหมือนตารางอื่น
+-- แอปใช้ server-side SQL (role เจ้าของตาราง) เท่านั้น: ปิด Data API ทั้งระดับตารางและคอลัมน์เหมือนตารางอื่น
 alter table public.feedback enable row level security;
 revoke all on table public.feedback from public, anon, authenticated;
+DO $$
+DECLARE
+  cols text;
+BEGIN
+  SELECT string_agg(quote_ident(attname), ',') INTO cols
+  FROM pg_attribute
+  WHERE attrelid = 'public.feedback'::regclass AND attnum > 0 AND NOT attisdropped;
+  IF cols IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL (%s) ON TABLE public.feedback FROM PUBLIC, anon, authenticated', cols);
+  END IF;
+END $$;
 grant all on table public.feedback to service_role;
 
 COMMIT;
