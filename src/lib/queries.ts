@@ -412,10 +412,18 @@ type ProjectRow = {
 export const visibleOwner = `(u.visibility = 'public' OR u.id = viewer.id OR
   (u.visibility = 'followers' AND EXISTS (SELECT FROM follows WHERE following_id=u.id AND follower_id=viewer.id)))`;
 const visibleProjects = `(SELECT pr.* FROM projects pr JOIN users u ON u.id=pr.author_id
-  CROSS JOIN (SELECT ?::text AS id) viewer WHERE ${visibleOwner}
-  AND (coalesce(pr.moderation_status, 'approved') = 'approved' OR pr.author_id = viewer.id
-    OR EXISTS (SELECT 1 FROM users au WHERE au.id = viewer.id AND (au.role = 'admin' OR au.username IN (${adminSqlList()})))))`;
-const PROJECT_SELECT = `
+  CROSS JOIN (
+    SELECT v.id,
+      (v.id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM users au WHERE au.id = v.id AND (au.role = 'admin' OR au.username IN (${adminSqlList()}))
+      )) AS is_admin
+    FROM (SELECT ?::text AS id) v
+  ) viewer
+  WHERE ${visibleOwner}
+    AND (coalesce(pr.moderation_status, 'approved') = 'approved' OR pr.author_id = viewer.id OR viewer.is_admin))`;
+
+/** สำหรับดึงโปรเจคเดี่ยว (getProject / getProjectById) — ใช้ Index Probe ตรงเฉพาะ 1 โปรเจค */
+const SINGLE_PROJECT_SELECT = `
   SELECT p.*,
     (SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) AS likes,
     (SELECT COUNT(*) FROM comments c WHERE c.project_id = p.id) AS comments,
@@ -423,8 +431,19 @@ const PROJECT_SELECT = `
   FROM ${visibleProjects} p
 `;
 
-const POPULARITY = `(SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) * 3
-  + (SELECT COUNT(*) FROM comments c WHERE c.project_id = p.id) * 2`;
+/** สำหรับดึงหลายโปรเจคและเรียงตามยอดนิยม — รวมยอดด้วย LEFT JOIN รอบเดียว ไม่ต้องรัน Subquery ซ้ำทุกแถวใน SELECT และ ORDER BY */
+const PROJECT_SELECT = `
+  SELECT p.*,
+    COALESCE(lc.cnt, 0)::int AS likes,
+    COALESCE(cc.cnt, 0)::int AS comments,
+    COALESCE(fc.cnt, 0)::int AS forks
+  FROM ${visibleProjects} p
+  LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM likes GROUP BY project_id) lc ON lc.project_id = p.id
+  LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM comments GROUP BY project_id) cc ON cc.project_id = p.id
+  LEFT JOIN (SELECT project_id, COUNT(*)::int AS cnt FROM forks GROUP BY project_id) fc ON fc.project_id = p.id
+`;
+
+const POPULARITY = `(COALESCE(lc.cnt, 0) * 3 + COALESCE(cc.cnt, 0) * 2)`;
 
 function sanitizeProjectLinks(
   rows: { kind: string; label: string | null; href: string | null }[],
@@ -666,13 +685,106 @@ export function selectWithTieredAuthorCap(
   return picked;
 }
 
+const PUBLIC_CATALOG_MAX = 300;
+
+/**
+ * แคชรายการโปรเจคสาธารณะที่อนุมัติแล้ว (พร้อมผู้เขียนและลิงก์) ไว้ 60 วินาที
+ * เพื่อให้ทั้งผู้เยี่ยมชมและผู้ใช้ที่ล็อกอินเรียงตาม "ยอดนิยม" / "มาใหม่" ได้ทันทีโดยไม่ต้องสแกนและ Hydrate ผู้เขียนใหม่ทุกครั้ง
+ * (ถูกสั่งล้างทันทีผ่าน updateTag('projects' | 'home-feed') เมื่อมีการไลก์ ฟอร์ก คอมเมนต์ แก้โปรเจค หรือเปลี่ยนความเป็นส่วนตัว)
+ */
+const loadCachedPublicCatalog = unstable_cache(
+  async (): Promise<ProjectView[]> => {
+    const rows = await db
+      .prepare(
+        `${PROJECT_SELECT} ORDER BY p.pinned DESC, ${POPULARITY} DESC, p.published_at DESC LIMIT ?`,
+      )
+      .all<ProjectRow>(null, PUBLIC_CATALOG_MAX);
+    return toProjects(rows, null);
+  },
+  ["public-projects-catalog-v1"],
+  { revalidate: 60, tags: ["projects", "home-feed"] },
+);
+
+function comparePopular(a: ProjectView, b: ProjectView): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  const scoreA = a.likes * 3 + a.comments * 2;
+  const scoreB = b.likes * 3 + b.comments * 2;
+  if (scoreB !== scoreA) return scoreB - scoreA;
+  return a.published < b.published ? 1 : a.published > b.published ? -1 : 0;
+}
+
+function compareNewest(a: ProjectView, b: ProjectView): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  return a.published < b.published ? 1 : a.published > b.published ? -1 : 0;
+}
+
+/** ดึงเฉพาะโปรเจคที่ไม่ใช่ public+approved แต่ผู้ชมที่ล็อกอินมีสิทธิ์เห็น (ปกติ 0 แถว → ใช้ SINGLE_PROJECT_SELECT เพื่อไม่สแกน GROUP BY ของทั้งตาราง) */
+async function viewerPrivateDeltaProjects(viewerId: string): Promise<ProjectView[]> {
+  const rows = await db
+    .prepare(
+      `${SINGLE_PROJECT_SELECT}
+       WHERE coalesce(p.moderation_status, 'approved') <> 'approved'
+          OR EXISTS (SELECT 1 FROM users u2 WHERE u2.id = p.author_id AND u2.visibility <> 'public')
+       ORDER BY p.pinned DESC, p.published_at DESC
+       LIMIT 100`,
+    )
+    .all<ProjectRow>(viewerId);
+  if (!rows.length) return [];
+  return toProjects(rows, null);
+}
+
+/** ทับสถานะ liked / forked ของผู้ใช้ที่ล็อกอินด้วย PK lookup เบา ๆ เฉพาะโปรเจคที่จะแสดงผล */
+async function overlayViewerState(
+  projects: ProjectView[],
+  viewerId?: string | null,
+): Promise<ProjectView[]> {
+  if (!viewerId || !projects.length) return projects;
+  const ids = projects.map((p) => p.id);
+  const [likedRows, forkedRows] = await Promise.all([
+    db
+      .prepare("SELECT project_id FROM likes WHERE user_id = ? AND project_id = ANY(?)")
+      .all<{ project_id: string }>(viewerId, ids),
+    db
+      .prepare("SELECT project_id FROM forks WHERE user_id = ? AND project_id = ANY(?)")
+      .all<{ project_id: string }>(viewerId, ids),
+  ]);
+  const liked = new Set(likedRows.map((r) => r.project_id));
+  const forked = new Set(forkedRows.map((r) => r.project_id));
+  return projects.map((p) => ({
+    ...p,
+    liked: liked.has(p.id),
+    forked: forked.has(p.id),
+  }));
+}
+
+async function getCatalogForViewer(
+  viewerId: string | null | undefined,
+  order: "popular" | "new",
+): Promise<ProjectView[]> {
+  const [publicList, deltaList] = await Promise.all([
+    loadCachedPublicCatalog(),
+    viewerId ? viewerPrivateDeltaProjects(viewerId) : Promise.resolve([]),
+  ]);
+
+  if (!deltaList.length && order === "popular") {
+    return publicList;
+  }
+
+  const byId = new Map<string, ProjectView>();
+  for (const p of publicList) byId.set(p.id, p);
+  for (const p of deltaList) byId.set(p.id, p);
+  const merged = Array.from(byId.values());
+  merged.sort(order === "new" ? compareNewest : comparePopular);
+  return merged;
+}
+
 export async function getProject(slug: string, viewerId?: string | null): Promise<ProjectView | null> {
-  const row = await db.prepare(`${PROJECT_SELECT} WHERE p.slug = ?`).get<ProjectRow>(viewerId ?? null, slug);
+  const row = await db.prepare(`${SINGLE_PROJECT_SELECT} WHERE p.slug = ?`).get<ProjectRow>(viewerId ?? null, slug);
   return row ? toProject(row, viewerId) : null;
 }
 
 export async function getProjectById(id: string, viewerId?: string | null): Promise<ProjectView | null> {
-  const row = await db.prepare(`${PROJECT_SELECT} WHERE p.id = ?`).get<ProjectRow>(viewerId ?? null, id);
+  const row = await db.prepare(`${SINGLE_PROJECT_SELECT} WHERE p.id = ?`).get<ProjectRow>(viewerId ?? null, id);
   return row ? toProject(row, viewerId) : null;
 }
 
@@ -686,6 +798,23 @@ export async function listProjects(
   } = {},
 ): Promise<ProjectView[]> {
   const { order = "popular", limit = 50, viewerId, maxPerAuthor, qualityGate } = opts;
+
+  if (limit <= 250) {
+    const catalog = await getCatalogForViewer(viewerId, order);
+    // กรณีฐานข้อมูลมีโปรเจคสาธารณะยังไม่ทะลุเพดานแคช ใช้ชุดข้อมูลจากแคช + delta ได้ทันทีโดยผลลัพธ์ตรงกับ SQL 100%
+    if (catalog.length < PUBLIC_CATALOG_MAX) {
+      const selected =
+        !maxPerAuthor && !qualityGate
+          ? catalog.slice(0, limit)
+          : selectWithTieredAuthorCap(catalog, {
+              limit,
+              maxPerAuthor: maxPerAuthor ?? limit,
+              mode: qualityGate ?? "shelf",
+            });
+      return overlayViewerState(selected, viewerId);
+    }
+  }
+
   const orderBy =
     order === "new"
       ? "p.pinned DESC, p.published_at DESC"
@@ -1032,13 +1161,25 @@ export async function getOnboarding(userId: string): Promise<OnboardingView | nu
   };
 }
 
-/** แนะนำโปรเจคตามหมวดที่ตรงกับความสนใจ (พร้อม Author Cap ไม่เกิน 2 ชิ้นต่อคนใน Tier แรก) */
+/** แนะนำโปรเจคตามหมวดที่ตรงกับความสนใจ (ใช้แคช catalog ร่วมกันแล้วทับสถานะ liked/forked ของผู้ชม) */
 export async function recommendedProjects(
   categories: string[],
   viewerId?: string | null,
   limit = 6,
 ): Promise<ProjectView[]> {
   if (!categories.length) return [];
+  const catSet = new Set(categories);
+  const catalog = await getCatalogForViewer(viewerId, "popular");
+  if (catalog.length < PUBLIC_CATALOG_MAX) {
+    const filtered = catalog.filter((p) => catSet.has(p.category));
+    const selected = selectWithTieredAuthorCap(filtered, {
+      limit,
+      maxPerAuthor: 2,
+      mode: "shelf",
+    });
+    return overlayViewerState(selected, viewerId);
+  }
+
   const rows = await db
     .prepare(
       `${PROJECT_SELECT} WHERE p.category = ANY(?)
@@ -1539,10 +1680,12 @@ export async function currentGame(viewerId?: string | null): Promise<GameView> {
   const [rows, featured] = await Promise.all([
     db
       .prepare(
-        `SELECT user_id, wins, score, note, updated_at
-         FROM game_plays
-         WHERE game_id = ?
-         ORDER BY wins DESC, score DESC, updated_at ASC
+        `SELECT gp.user_id, gp.wins, gp.score, gp.note, gp.updated_at
+         FROM game_plays gp
+         JOIN users u ON u.id = gp.user_id
+         WHERE gp.game_id = ?
+           AND coalesce(u.banned, 0) = 0
+         ORDER BY gp.wins DESC, gp.score DESC, gp.updated_at ASC
          LIMIT 50`,
       )
       .all<{ user_id: string; wins: number; score: number; note: string | null; updated_at: string }>(

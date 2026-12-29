@@ -1,6 +1,12 @@
 import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  VISITOR_COOKIE,
+  createSignedVisitorId,
+  verifySignedVisitorId,
+  visitorCookieOptions,
+} from "@/lib/visitor-id";
 
 /**
  * โหมดเดโมชั่วคราว (DEMO_LOCK=1):
@@ -26,8 +32,21 @@ const ALLOW: RegExp[] = [
 const PASS_COOKIE = "sila_demo_pass";
 
 function isLocalHost(host: string): boolean {
-  const h = host.split(":")[0].toLowerCase();
+  const h = host.replace(/^\[([^\]]+)\](?::\d+)?$/, "$1").split(":")[0].toLowerCase();
   return h === "localhost" || h === "127.0.0.1" || h === "::1";
+}
+
+/** ออกคุกกี้ sila_vid แบบเซ็น HMAC เฉพาะตอนเปิดหน้าเว็บด้วย GET (สคริปต์ยิง POST ตรงจะไม่มีคุกกี้นี้) */
+function ensureVisitorCookie(req: NextRequest, res: NextResponse): NextResponse {
+  if (req.method !== "GET") return res;
+  if (req.headers.get("next-router-prefetch") || req.headers.get("purpose") === "prefetch") {
+    return res;
+  }
+  const existing = req.cookies.get(VISITOR_COOKIE)?.value;
+  if (!verifySignedVisitorId(existing)) {
+    res.cookies.set(VISITOR_COOKIE, createSignedVisitorId(), visitorCookieOptions());
+  }
+  return res;
 }
 
 export function proxy(req: NextRequest) {
@@ -41,7 +60,9 @@ export function proxy(req: NextRequest) {
     }
   }
 
-  if (process.env.DEMO_LOCK !== "1") return NextResponse.next();
+  if (process.env.DEMO_LOCK !== "1") {
+    return ensureVisitorCookie(req, NextResponse.next());
+  }
 
   const { pathname, searchParams } = req.nextUrl;
   const key = process.env.DEMO_LOCK_KEY;
@@ -60,14 +81,14 @@ export function proxy(req: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 12,
     });
-    return res;
+    return ensureVisitorCookie(req, res);
   }
 
   const passed = !!passValue && req.cookies.get(PASS_COOKIE)?.value === passValue;
   if (passed || ALLOW.some((re) => re.test(pathname))) {
     const res = NextResponse.next();
     if (!passed) res.headers.set("X-Robots-Tag", "noindex");
-    return res;
+    return ensureVisitorCookie(req, res);
   }
 
   const res = NextResponse.rewrite(new URL("/locked", req.url));

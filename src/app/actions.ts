@@ -25,6 +25,7 @@ import {
   GAME_SUBMIT_IP,
   LIKE_IP,
   MESSAGE_IP,
+  PING_IP,
   PROFILE_RATE_IP,
   REGISTER_IDENTITY,
   REGISTER_IP,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
 import { SITE_URL } from "@/lib/site";
+import { VISITOR_COOKIE, verifySignedVisitorId } from "@/lib/visitor-id";
 
 /* ---------------- auth ---------------- */
 
@@ -360,6 +362,7 @@ export async function toggleLikeAction(projectId: string, slug: string) {
   });
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
@@ -389,6 +392,7 @@ export async function toggleForkAction(projectId: string, slug: string) {
   });
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath(`/u/${user.username}`);
@@ -565,7 +569,7 @@ export async function submitGameResultAction(formData: FormData) {
     const cap = GAME_SCORE_CAPS[sess.slug] ?? DEFAULT_GAME_SCORE_CAP;
     if (score > cap) redirect("/game?error=cap");
 
-    // ต้องมีหลักฐานว่าผู้เล่นเปิดเข้าเล่นเกมจริงในรอบ 24 ชม. (ผ่าน /api/game/play หรือเปิดหน้า /play, /p ของเกมนั้น)
+    // ต้องมีหลักฐานว่าผู้เล่นเปิดเข้าเล่นเกมจริงในรอบ 24 ชม. (ผ่าน /api/game/play หรือเข้าเล่น /play/* ที่มี kind = 'play' เท่านั้น — แค่เปิดดูหน้า /p/* ไม่นับ)
     const engaged = await tx
       .prepare(
         `SELECT 1 AS x
@@ -574,10 +578,10 @@ export async function submitGameResultAction(formData: FormData) {
            WHERE key_hash = ? AND kind = 'game-open' AND ts > now() - interval '24 hours'
          ) OR EXISTS (
            SELECT 1 FROM project_ping_dedupes
-           WHERE project_id = ? AND viewer_key = ? AND day >= current_date - 1
+           WHERE project_id = ? AND viewer_key = ? AND kind = 'play' AND day >= (?::date - 1)
          )`,
       )
-      .get(openKey, sess.project_id, `u:${user.id}`);
+      .get(openKey, sess.project_id, `u:${user.id}`, bkkDay);
     if (!engaged) redirect("/game?error=toosoon");
 
     // จำกัดโควต้าส่งผลสำเร็จไม่เกิน 3 ครั้งต่อวัน (ตัวเลือกที่ 2: รองรับเกมภายนอกแต่กันปั๊มรัว)
@@ -662,6 +666,7 @@ export async function addCommentAction(formData: FormData) {
   ).run(uid(), projectId, user.id, parentId, body, now());
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
   revalidatePath("/notifications");
@@ -706,6 +711,9 @@ export async function deleteCommentAction(formData: FormData) {
     }
   });
 
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath(`/p/${slug}`);
 }
 
@@ -799,6 +807,8 @@ export async function updateProfileAction(formData: FormData) {
     "UPDATE users SET name = ?, bio = ?, skills = ?, links = ? WHERE id = ?",
   ).run(name || user.name, bio, JSON.stringify(skills), JSON.stringify(links), user.id);
 
+  updateTag("home-feed");
+  updateTag("projects");
   revalidatePath(`/u/${user.username}`);
   revalidatePath("/settings");
   redirect(`/u/${user.username}`);
@@ -1606,6 +1616,7 @@ export async function updateProfileSettingsAction(formData: FormData) {
   await deleteUploadsIfUnreferenced(removedUploads);
 
   updateTag("home-feed");
+  updateTag("projects");
   revalidatePath("/settings");
   revalidatePath(`/u/${username}`);
   redirect("/settings?saved=profile#profile");
@@ -1706,6 +1717,8 @@ export async function updatePrivacyAction(formData: FormData) {
     user.id,
   );
 
+  updateTag("home-feed");
+  updateTag("projects");
   revalidatePath("/settings");
   revalidatePath(`/u/${user.username}`);
   redirect("/settings?saved=privacy#privacy");
@@ -1729,6 +1742,9 @@ export async function deleteAccountAction(formData: FormData) {
   await clearSession();
   // ลบไฟล์อัปโหลดหลัง commit — ผ่าน ref check 6 คอลัมน์ (ไฟล์ที่แถวอื่นยังอ้างถึงจะไม่ถูกลบ)
   await deleteUploadsIfUnreferenced(uploads);
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath("/");
   redirect("/");
 }
@@ -1853,51 +1869,106 @@ export async function markNotificationsSeenAction() {
   revalidatePath("/");
 }
 
-/** คีย์ผู้ชมสำหรับกันนับซ้ำ: ผู้ใช้ที่ล็อกอินใช้ id, ผู้เยี่ยมชมใช้คุกกี้ถาวร */
-async function viewerKey(): Promise<string> {
-  const store = await cookies();
-  let vid = store.get("sila_vid")?.value;
-  if (!vid || !/^[a-f0-9-]{20,}$/.test(vid)) {
-    vid = uid();
-    store.set("sila_vid", vid, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
-  }
-  return vid;
-}
-
 /**
- * นับยอดเข้าชม/เล่น แบบไม่ซ้ำ: 1 ครั้งต่อ (โปรเจค, ผู้ดู, วัน)
- * เจ้าของเปิดดูเองหรือกดรีเฟรชไม่ทำตัวเลขเพิ่ม
+ * นับยอดเข้าชม/เล่น แบบกันปั๊ม (1 ครั้งต่อโปรเจค ต่อผู้ชม ต่อวันตามเวลาไทย):
+ * - เจ้าของโปรเจคและบัญชีที่ถูกระงับไม่ถูกนับ
+ * - โปรเจคต้องได้รับการอนุมัติแล้วและผู้ชมต้องมีสิทธิ์มองเห็นจริง (กันยิงสุ่ม slug โปรเจคส่วนตัว/รอตรวจ)
+ * - ผู้เยี่ยมชมที่ไม่ได้ล็อกอิน: ต้องมีคุกกี้ sila_vid ที่เซ็น HMAC จากตอนเปิดหน้า GET ก่อนเท่านั้น
+ *   (ไม่สร้างคุกกี้ใหม่ใน POST เพื่อสกัดสคริปต์/curl ที่ไม่ถือคุกกี้หรือปลอมคุกกี้)
+ *   และกันนับซ้ำคู่กันทั้งตาม IP hash (`ip:...`) และคุกกี้ที่เซ็นแล้ว (`c:...`)
+ *   ทำให้ทั้งการลบคุกกี้/เปิดโหมดไม่ระบุตัวตน และการสลับเครือข่ายในเบราว์เซอร์เดิมไม่สามารถปั่นยอดซ้ำได้
+ * - จำกัดอัตราการยิงรวมต่อ IP (`PING_IP`) กันบอตกวาดปั่นทุกโปรเจค
  */
 async function pingOnce(slug: string, kind: "view" | "play") {
-  const proj = await db
-    .prepare("SELECT id, author_id FROM projects WHERE slug = ?")
-    .get<{ id: string; author_id: string }>(slug);
-  if (!proj) return;
+  const cleanSlug = String(slug ?? "").trim();
+  if (!cleanSlug || cleanSlug.length > 100) return;
 
   const user = await getCurrentUser();
+  if (user?.banned) return;
+
+  let guestCookieKey = "";
+  if (!user) {
+    const store = await cookies();
+    const verified = verifySignedVisitorId(store.get(VISITOR_COOKIE)?.value);
+    if (!verified) return;
+    guestCookieKey = `c:${verified.id}`;
+  }
+
+  const proj = await db
+    .prepare(
+      `SELECT p.id, p.author_id
+       FROM projects p
+       JOIN users u ON u.id = p.author_id
+       WHERE p.slug = ?
+         AND coalesce(p.moderation_status, 'approved') = 'approved'
+         AND coalesce(u.banned, 0) = 0
+         AND (
+           u.visibility = 'public'
+           OR (?::text IS NOT NULL AND u.visibility = 'followers' AND EXISTS (
+             SELECT 1 FROM follows f WHERE f.following_id = u.id AND f.follower_id = ?::text
+           ))
+         )`,
+    )
+    .get<{ id: string; author_id: string }>(cleanSlug, user?.id ?? null, user?.id ?? null);
+  if (!proj) return;
   if (user && user.id === proj.author_id) return;
 
-  const key = user ? `u:${user.id}` : `a:${await viewerKey()}`;
-  const day = new Date().toISOString().slice(0, 10);
+  const ip = await requestIp();
+  if (!(await allowAttempt("project-ping", kind, ip, PING_IP))) return;
 
-  const ins = await db
-    .prepare(
-      `INSERT INTO project_ping_dedupes (project_id, viewer_key, kind, day)
-       VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-    )
-    .run(proj.id, key, kind, day);
-  if (!ins.changes) return; // วันนี้ของคนนี้ นับไปแล้ว
-
+  const ipKey = `ip:${createHash("sha256").update(`ping-ip|${ip}`).digest("hex").slice(0, 32)}`;
+  const day = bangkokDayKey();
   const col = kind === "view" ? "views" : "plays";
-  await db
-    .prepare(`UPDATE projects SET ${col} = COALESCE(${col}, 0) + 1 WHERE id = ?`)
-    .run(proj.id);
+
+  await transaction(async (tx) => {
+    await tx
+      .prepare("SELECT pg_advisory_xact_lock(hashtext(?))")
+      .get(`ping:${proj.id}:${kind}:${ipKey}`);
+
+    if (user) {
+      const userKey = `u:${user.id}`;
+      const ins = await tx
+        .prepare(
+          `INSERT INTO project_ping_dedupes (project_id, viewer_key, kind, day)
+           VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        )
+        .run(proj.id, userKey, kind, day);
+      if (!ins.changes) return;
+      // บันทึก ipKey คู่ไว้ด้วย กันการล็อกเอาต์ออกมาปั่นยอดซ้ำในฐานะผู้เยี่ยมชมจาก IP เดิม
+      await tx
+        .prepare(
+          `INSERT INTO project_ping_dedupes (project_id, viewer_key, kind, day)
+           VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        )
+        .run(proj.id, ipKey, kind, day);
+      await tx
+        .prepare(`UPDATE projects SET ${col} = COALESCE(${col}, 0) + 1 WHERE id = ?`)
+        .run(proj.id);
+      return;
+    }
+
+    const alreadyCounted = await tx
+      .prepare(
+        `SELECT 1 AS x
+         FROM project_ping_dedupes
+         WHERE project_id = ? AND kind = ? AND day = ? AND viewer_key IN (?, ?)
+         LIMIT 1`,
+      )
+      .get(proj.id, kind, day, ipKey, guestCookieKey);
+
+    await tx
+      .prepare(
+        `INSERT INTO project_ping_dedupes (project_id, viewer_key, kind, day)
+         VALUES (?, ?, ?, ?), (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+      )
+      .run(proj.id, ipKey, kind, day, proj.id, guestCookieKey, kind, day);
+
+    if (alreadyCounted) return;
+
+    await tx
+      .prepare(`UPDATE projects SET ${col} = COALESCE(${col}, 0) + 1 WHERE id = ?`)
+      .run(proj.id);
+  });
 }
 
 export async function pingProjectViewAction(slug: string) {
