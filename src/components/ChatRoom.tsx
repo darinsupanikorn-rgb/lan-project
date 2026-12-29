@@ -44,10 +44,13 @@ export default function ChatRoom({
   to,
   initial,
   other,
+  starters,
 }: {
   to: string;
   initial: ChatMessage[];
   other: OtherAvatar;
+  /** ข้อความตั้งต้นให้แตะ ตอนยังไม่มีข้อความ */
+  starters?: string[];
 }) {
   const [serverMsgs, setServerMsgs] = useState<ChatMessage[]>(initial);
   const [pending, setPending] = useState<ChatMessage[]>([]);
@@ -127,12 +130,35 @@ export default function ChatRoom({
   return (
     <>
       <div className="chat-thread" ref={threadRef}>
-        {messages.length === 0 && <p className="empty chat-empty">ยังไม่มีข้อความ — เริ่มทักได้เลย</p>}
+        {messages.length === 0 && (
+          <div className="cr-start">
+            <Avatar user={other} className="cx-av" />
+            <p>{starters ? "มีอะไรให้แอดมินช่วย?" : "เริ่มทักได้เลย"}</p>
+            {starters?.map((t) => (
+              <button
+                type="button"
+                key={t}
+                onClick={() => {
+                  if (!inputRef.current) return;
+                  inputRef.current.value = `${t}: `;
+                  inputRef.current.focus();
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
 
         {messages.map((m, i) => {
           const prev = messages[i - 1];
           const newDay = !prev || dayKey(new Date(prev.at)) !== dayKey(new Date(m.at));
-          const showAvatar = !m.mine && (newDay || Boolean(prev?.mine));
+          const next = messages[i + 1];
+          // ข้อความติดกันของคนเดียวกันภายใน 5 นาที = กลุ่มเดียว บอกเวลาครั้งเดียวท้ายกลุ่ม
+          const joins = (a?: ChatMessage, b?: ChatMessage) =>
+            Boolean(a && b && a.mine === b.mine && dayKey(new Date(a.at)) === dayKey(new Date(b.at)) && Date.parse(b.at) - Date.parse(a.at) < 300_000);
+          const first = !joins(prev, m);
+          const last = !joins(m, next);
           return (
             <Fragment key={m.id}>
               {newDay && (
@@ -140,18 +166,20 @@ export default function ChatRoom({
                   <span>{dayLabel(m.at)}</span>
                 </div>
               )}
-              <div className={`bubble-line ${m.mine ? "mine" : ""}`}>
+              <div className={`bubble-line ${m.mine ? "mine" : ""} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!m.mine &&
-                  (showAvatar ? (
-                    <Avatar user={other} className="av chat-av" />
+                  (first ? (
+                    <Avatar user={other} className="cx-av chat-av" />
                   ) : (
                     <span className="chat-av-ghost" aria-hidden="true" />
                   ))}
                 <div className="bubble-wrap">
                   <div className="chat-bubble">{m.body}</div>
-                  <span className="bubble-time">
-                    {m.id.startsWith("tmp-") ? "กำลังส่ง…" : timeHM(m.at)}
-                  </span>
+                  {(last || m.id.startsWith("tmp-")) && (
+                    <span className="bubble-time">
+                      {m.id.startsWith("tmp-") ? "กำลังส่ง…" : timeHM(m.at)}
+                    </span>
+                  )}
                 </div>
               </div>
             </Fragment>
@@ -165,7 +193,8 @@ export default function ChatRoom({
           name="body"
           required
           maxLength={1000}
-          placeholder="ข้อความ"
+          placeholder="พิมพ์ข้อความ"
+          aria-label="พิมพ์ข้อความ"
           autoComplete="off"
           enterKeyHint="send"
         />

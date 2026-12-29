@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { logoutAction } from "@/app/actions";
 import Avatar from "@/components/Avatar";
 import BottomNav from "@/components/BottomNav";
@@ -93,6 +93,41 @@ const icons: Record<string, React.ReactNode> = {
     </>
   ),
 };
+
+/** ไอคอนชุดของเมนูสไลด์ (เส้นหนากว่าเมนูข้างบนจอคอมเล็กน้อย) */
+const DRAWER_PATHS: Record<string, ReactNode> = {
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  next: <path d="m9 6 6 6-6 6" />,
+  spark: <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z" />,
+  user: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1.2-3.5 4-5.5 7-5.5s5.8 2 7 5.5" /></>,
+  chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  bookmark: <path d="M6 4h12v16l-6-4-6 4Z" />,
+  bell: <><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 19a2 2 0 0 0 4 0" /></>,
+  chat: <path d="M4 5h16v11H9l-5 4Z" />,
+  shield: <path d="M12 3l7 3v5.2c0 4.4-3 7.6-7 8.8-4-1.2-7-4.4-7-8.8V6z" />,
+  grid: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" />
+      <rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z" />
+    </>
+  ),
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5M12 17h.01" /></>,
+  logout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
+};
+
+function DrawerIcon({ name }: { name: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DRAWER_PATHS[name]}
+    </svg>
+  );
+}
 
 function Icon({ name }: { name: string }) {
   return (
@@ -222,6 +257,21 @@ export default function AppShell({
     },
   ];
 
+  // เมนูสไลด์มือถือ: ของที่ใช้บ่อยเท่านั้น ให้จบในจอเดียว (งานแอดมินรวมเป็นปุ่มเดียว สลับหน้าต่อได้ในนั้น)
+  const drawerGroups: typeof groups = [
+    { title: "", items: [{ href: "/ai", icon: "spark", label: "ผู้ช่วย AI" }] },
+    ...groups.filter((g) => g.title === "ของฉัน"),
+    {
+      title: "ทั่วไป",
+      items: [
+        ...(isAdmin ? [{ href: "/admin", icon: "shield", label: "แอดมิน" }] : []),
+        { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
+        { href: "/settings", icon: "gear", label: "ตั้งค่า" },
+        { href: "/help", icon: "help", label: "ช่วยเหลือ" },
+      ],
+    },
+  ];
+
   return (
     <div className={`shell ${collapsed ? "collapsed" : ""} ${isAuthPage ? "shell-auth" : ""}`}>
       <aside className="shell-side">
@@ -305,81 +355,57 @@ export default function AppShell({
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
-      <aside
-        className={`mobile-drawer ${drawerOpen ? "open" : ""}`}
-        aria-label="เมนู"
-        aria-hidden={!drawerOpen}
-      >
-        <div className="drawer-head">
-          <span>เมนู</span>
-          <button
-            type="button"
-            className="drawer-close"
-            aria-label="ปิดเมนู"
-            onClick={() => setDrawerOpen(false)}
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+      <aside className={`dw ${drawerOpen ? "open" : ""}`} aria-label="เมนู" aria-hidden={!drawerOpen}>
+        <div className="dw-head">
+          <Link href="/" className="dw-logo" onClick={() => setDrawerOpen(false)}>ลาน<i>.</i></Link>
+          <button type="button" className="dw-close" aria-label="ปิดเมนู" onClick={() => setDrawerOpen(false)}>
+            <DrawerIcon name="close" />
           </button>
         </div>
 
-        {user ? (
-          <Link href={`/u/${user.username}`} className="side-user" onClick={() => setDrawerOpen(false)}>
-            <Avatar user={user} />
-            <span className="side-user-meta">
-              <span className="side-user-name">{user.name}</span>
-              <span className="side-user-handle">@{user.username}</span>
+        <Link href={user ? `/u/${user.username}` : "/login"} className="dw-card" onClick={() => setDrawerOpen(false)}>
+          <span className="dw-cover" aria-hidden="true"><i /></span>
+          <span className="dw-me">
+            {user ? <Avatar user={user} className="dw-av" /> : <span className="dw-av"><DrawerIcon name="user" /></span>}
+            <span className="dw-name">
+              <b>{user ? user.name : "ยังไม่เข้าสู่ระบบ"}</b>
+              <small>{user ? `@${user.username}` : "แตะเพื่อเข้าสู่ระบบ"}</small>
             </span>
-          </Link>
-        ) : (
-          <Link href="/login" className="side-user" onClick={() => setDrawerOpen(false)}>
-            <span className="av" style={{ "--av-a": "#1a6ef5", "--av-b": "#0f9d58" } as React.CSSProperties}>
-              ?
-            </span>
-            <span className="side-user-meta">
-              <span className="side-user-name">ยังไม่เข้าสู่ระบบ</span>
-              <span className="side-user-handle">คลิกเพื่อเข้าสู่ระบบ</span>
-            </span>
-          </Link>
-        )}
+            <DrawerIcon name="next" />
+          </span>
+        </Link>
 
-        <nav>
-          {/* ผู้ช่วย AI: บนมือถือย้ายจากหัวเว็บมาไว้ในเมนูนี้ (หัวเว็บจะได้ไม่แน่น) */}
-          <div className="side-group">
-            <Link href="/ai" className={`side-link ${pathname === "/ai" ? "on" : ""}`} onClick={() => setDrawerOpen(false)}>
-              <Icon name="spark" />
-              <span className="side-label">ผู้ช่วย AI</span>
-            </Link>
-          </div>
-          {groups.map((g) => (
-            <div className="side-group" key={`drawer-${g.title}`}>
-              <div className="side-group-title">{g.title}</div>
+        <nav className="dw-nav">
+          {drawerGroups.map((g) => (
+            <div key={`dw-${g.title}`}>
+              {g.title && <p>{g.title}</p>}
               {g.items.map((item) => (
                 <Link
-                  key={`drawer-${g.title}-${item.label}`}
+                  key={item.href}
                   href={item.href}
-                  className={`side-link ${pathname === item.href ? "on" : ""}`}
+                  className={`dw-link ${item.href === "/ai" ? "is-ai" : ""}`}
+                  aria-current={pathname === item.href ? "page" : undefined}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  <Icon name={item.icon} />
-                  <span className="side-label">{item.label}</span>
-                  {item.badge ? <span className="side-badge">{item.badge}</span> : null}
+                  <DrawerIcon name={item.icon} />
+                  {item.label}
+                  {item.badge ? <span className="dw-badge">{item.badge > 99 ? "99+" : item.badge}</span> : null}
                 </Link>
               ))}
             </div>
           ))}
+          {user && (
+            <form action={logoutAction}>
+              <button className="dw-link" type="submit"><DrawerIcon name="logout" />ออกจากระบบ</button>
+            </form>
+          )}
         </nav>
 
-        <div className="side-bottom">
-          {user ? (
-            <form action={logoutAction}>
-              <button className="side-link" type="submit" aria-label="ออกจากระบบ">
-                <Icon name="logout" />
-                <span className="side-label">ออกจากระบบ</span>
-              </button>
-            </form>
-          ) : null}
+        <div className="dw-foot">
+          <Link href="/about" onClick={() => setDrawerOpen(false)}>เกี่ยวกับเรา</Link>
+          <Link href="/terms" onClick={() => setDrawerOpen(false)}>เงื่อนไขการใช้งาน</Link>
+          <Link href="/privacy" onClick={() => setDrawerOpen(false)}>ความเป็นส่วนตัว</Link>
+          <Link href="/feedback" onClick={() => setDrawerOpen(false)}>ส่งความคิดเห็น</Link>
         </div>
       </aside>
 

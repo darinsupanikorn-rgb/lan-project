@@ -23,6 +23,7 @@ export type AdminStats = {
   content: {
     projects: number;
     pending: number;
+    openReports: number;
     comments: number;
     likes: number;
     gamePlayers: number;
@@ -170,6 +171,10 @@ export async function getAdminStats(): Promise<AdminStats> {
         `SELECT
            (SELECT count(*) FROM projects) AS projects,
            (SELECT count(*) FROM projects WHERE coalesce(moderation_status, 'approved') = 'pending') AS pending,
+           (SELECT count(DISTINCT (r.target_type, r.target_id)) FROM reports r
+              WHERE r.status = 'open'
+                AND (EXISTS (SELECT 1 FROM users u WHERE r.target_type = 'user' AND u.id = r.target_id)
+                  OR EXISTS (SELECT 1 FROM projects p WHERE r.target_type = 'project' AND p.id = r.target_id))) AS open_reports,
            (SELECT count(*) FROM comments) AS comments,
            (SELECT count(*) FROM likes) AS likes,
            (SELECT count(*) FROM game_plays) AS game_players,
@@ -177,7 +182,7 @@ export async function getAdminStats(): Promise<AdminStats> {
            (SELECT count(DISTINCT user_id) FROM sila_private.sessions WHERE expires_at > now()) AS active_users`,
       )
       .get<{
-        projects: number; pending: number; comments: number; likes: number;
+        projects: number; pending: number; open_reports: number; comments: number; likes: number;
         game_players: number; active_sessions: number; active_users: number;
       }>(),
     db
@@ -249,7 +254,7 @@ export async function getAdminStats(): Promise<AdminStats> {
   const dayDates = Array.from({ length: 30 }, (_, i) => new Date(nowMs - (29 - i) * DAY_MS));
   const daily = dayDates.map((d) => countsByDay.get(dayKey(d)) ?? 0);
   const dayLabels = dayDates.map((d) =>
-    new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric" }).format(d),
+    new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" }).format(d),
   );
   const last7 = daily.slice(-7).reduce((a, b) => a + b, 0);
   const prev7 = daily.slice(-14, -7).reduce((a, b) => a + b, 0);
@@ -275,6 +280,7 @@ export async function getAdminStats(): Promise<AdminStats> {
     content: {
       projects: contentRow?.projects ?? 0,
       pending: contentRow?.pending ?? 0,
+      openReports: contentRow?.open_reports ?? 0,
       comments: contentRow?.comments ?? 0,
       likes: contentRow?.likes ?? 0,
       gamePlayers: contentRow?.game_players ?? 0,

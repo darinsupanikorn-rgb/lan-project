@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import {
   createMediaUploadAction,
   createProjectAction,
@@ -47,6 +47,14 @@ async function uploadDirect(file: File, kind: "image" | "video"): Promise<{ name
   }
 }
 
+const STEPS = ["แอปนี้คืออะไร", "เล่าเพิ่มอีกนิด", "ใส่รูปและลิงก์", "ดูก่อนเผยแพร่"] as const;
+const LAST = STEPS.length - 1;
+/** error จากเซิร์ฟเวอร์/ฟอร์ม → ขั้นที่ต้องกลับไปแก้ */
+const ERROR_STEP: Record<string, number> = {
+  title: 0, tagline: 0, missing: 0, claim: 0, description: 1, desc: 1,
+  liveUrl: 2, repoUrl: 2, videoUrl: 2, cover: 2, video: 2, url: 2, videourl: 2, upload: 2, slow: 2,
+};
+
 const GRADIENTS: { key: string; label: string }[] = [
   { key: "g1", label: "น้ำเงินเข้ม" },
   { key: "g2", label: "เขียวทะเล" },
@@ -85,6 +93,21 @@ export default function ProjectForm({
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
 
+  const [step, setStep] = useState(0);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  const movedAt = useRef(0);
+  useEffect(() => {
+    if (!moved.current) return;
+    headRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [step]);
+  function goTo(n: number) {
+    moved.current = true;
+    movedAt.current = Date.now();
+    setStep(n);
+  }
+
   const [title, setTitle] = useState(initial.title);
   const [tagline, setTagline] = useState(initial.tagline);
   const [problem, setProblem] = useState(initial.problem);
@@ -99,6 +122,8 @@ export default function ProjectForm({
   const [catMode, setCatMode] = useState<"list" | "custom">(customInitial ? "custom" : "list");
   const [category, setCategory] = useState(initial.category || "เครื่องมือ");
   const [customCategory, setCustomCategory] = useState(customInitial ? initial.category : "");
+  const [allCats, setAllCats] = useState(false);
+  const shownCats = allCats ? categories : categories.filter((c, i) => i < 6 || c === category);
   const finalCategory = catMode === "custom" ? customCategory : category;
 
   const [coverPreview, setCoverPreview] = useState("");
@@ -110,6 +135,7 @@ export default function ProjectForm({
   if (state?.values && state.values !== syncedValues) {
     const v = state.values;
     setSyncedValues(v);
+    if (state.error) setStep(ERROR_STEP[state.error] ?? 0);
     setTitle(v.title);
     setTagline(v.tagline);
     setDescription(v.description);
@@ -142,8 +168,11 @@ export default function ProjectForm({
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  /** ตรวจเฉพาะช่องของขั้นที่ระบุ (ไม่ระบุ = ตรวจทั้งฟอร์มก่อนส่ง) */
+  function validate(only?: number) {
     const errs: Record<string, string> = {};
+    if (!title.trim()) errs.title = "ใส่ชื่อโปรเจคก่อน";
+    if (!tagline.trim()) errs.tagline = "บอกสั้น ๆ ว่าทำอะไรได้บ้าง";
     if (!description.trim()) errs.description = ERRORS.desc;
     if (liveUrl && !isValidProjectUrl(liveUrl)) errs.liveUrl = ERRORS.url;
     if (repoUrl && !isValidProjectUrl(repoUrl)) errs.repoUrl = ERRORS.url;
@@ -152,12 +181,33 @@ export default function ProjectForm({
     if (hasIllegalGuaranteeClaim(title, tagline, description, problem, finalCategory)) {
       errs.claim = ERRORS.claim;
     }
-    if (Object.keys(errs).length > 0) {
+    const found = Object.entries(errs).filter(([k]) => only === undefined || ERROR_STEP[k] === only);
+    setClientErrors(Object.fromEntries(found));
+    return found.map(([k]) => ERROR_STEP[k]);
+  }
+
+  function next() {
+    if (validate(step).length === 0) goTo(step + 1);
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // กด Enter กลางทาง = ไปขั้นถัดไป ไม่ใช่ส่งฟอร์ม
+    if (mode === "create" && step < LAST) {
       e.preventDefault();
-      setClientErrors(errs);
+      next();
       return;
     }
-    setClientErrors({});
+    // แตะ "ถัดไป" ซ้ำเร็ว ๆ ต้องไม่กลายเป็นกดเผยแพร่
+    if (mode === "create" && Date.now() - movedAt.current < 600) {
+      e.preventDefault();
+      return;
+    }
+    const bad = validate();
+    if (bad.length > 0) {
+      e.preventDefault();
+      goTo(Math.min(...bad));
+      return;
+    }
 
     // มีไฟล์แนบ → อัปตรงขึ้น Storage ก่อน แล้วค่อยส่งฟอร์มพร้อมชื่อไฟล์ (ไม่ส่งตัวไฟล์ผ่านเซิร์ฟเวอร์)
     const form = e.currentTarget;
@@ -176,6 +226,7 @@ export default function ProjectForm({
           const result = await uploadDirect(file, kind);
           if (result.fallback) continue; // ไม่มี Storage (dev) — ส่งไฟล์ไปกับฟอร์มเหมือนเดิม
           if (result.error || !result.name) {
+            goTo(2);
             const errKey = result.error && ERRORS[result.error] ? result.error : field;
             setClientErrors({ claim: ERRORS[errKey] ?? ERRORS[field] });
             return;
@@ -239,12 +290,22 @@ export default function ProjectForm({
     <>
       {topError && <div className="alert bad" role="alert">{topError}</div>}
 
-      <form className="form" action={formAction} onSubmit={handleSubmit} noValidate>
+      <form className="form pf" action={formAction} onSubmit={handleSubmit} noValidate>
         {mode === "edit" && slug && <input type="hidden" name="slug" value={slug} />}
 
+        <div className="pf-head">
+          <div className="pf-bar" aria-hidden="true">
+            {STEPS.map((t, i) => <i key={t} className={i <= step ? "on" : undefined} />)}
+          </div>
+          <p>ขั้นที่ {step + 1} จาก {STEPS.length}</p>
+          <h2 ref={headRef} tabIndex={-1}>{STEPS[step]}</h2>
+        </div>
+
+        <div className="pf-step" hidden={step !== 0}>
         <label className="field">
           <span className="field-label">ชื่อโปรเจค *</span>
           <input name="title" required maxLength={80} placeholder="เช่น ติวเตอร์ AI" value={title} onChange={(e) => setTitle(e.target.value)} />
+          {clientErrors.title && <p className="field-error">{clientErrors.title}</p>}
         </label>
 
         <label className="field">
@@ -257,6 +318,7 @@ export default function ProjectForm({
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
           />
+          {clientErrors.tagline && <p className="field-error">{clientErrors.tagline}</p>}
         </label>
 
         <label className="field">
@@ -270,53 +332,92 @@ export default function ProjectForm({
           />
         </label>
 
+        </div>
+        <div className="pf-step" hidden={step !== 1}>
         <label className="field">
-          <span className="field-label">รายละเอียด</span>
+          <span className="field-label">รายละเอียด *</span>
           <textarea name="description" rows={5} maxLength={2000} aria-required="true" placeholder="เล่าเพิ่มเติม…" value={description} onChange={(e) => setDescription(e.target.value)} />
-          <span className="field-note">จำเป็น — บอกว่าโปรเจคทำอะไร ช่วยใคร และใช้ยังไง</span>
+          <span className="field-note">บอกว่าช่วยใคร และใช้ยังไง</span>
           {clientErrors.description && <p className="field-error">{clientErrors.description}</p>}
         </label>
 
-        <div className="field-row">
-          <div className="field">
-            <span className="field-label">หมวดหมู่</span>
-            <select
-              value={catMode === "custom" ? "__custom__" : category}
-              onChange={(e) => {
-                if (e.target.value === "__custom__") setCatMode("custom");
-                else {
-                  setCatMode("list");
-                  setCategory(e.target.value);
-                }
-              }}
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-              <option value="__custom__">อื่น ๆ (พิมพ์หมวดใหม่)</option>
-            </select>
-            {catMode === "custom" ? (
-              <input
-                name="category"
-                maxLength={40}
-                placeholder="พิมพ์ชื่อหมวดใหม่"
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
-              />
-            ) : (
-              <input type="hidden" name="category" value={category} />
+        <div className="field" role="group" aria-label="หมวดหมู่">
+          <span className="field-label">หมวดหมู่</span>
+          <div className="pf-chips">
+            {shownCats.map((c) => (
+              <button key={c} type="button" aria-pressed={catMode === "list" && category === c} onClick={() => { setCatMode("list"); setCategory(c); }}>{c}</button>
+            ))}
+            {!allCats && categories.length > shownCats.length && (
+              <button type="button" onClick={() => setAllCats(true)}>ดูทั้งหมด</button>
             )}
+            <button type="button" aria-pressed={catMode === "custom"} onClick={() => setCatMode("custom")}>+ หมวดใหม่</button>
           </div>
-
-          <label className="field">
-            <span className="field-label">สถานะ</span>
-            <select name="status" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="live">ใช้งานได้แล้ว</option>
-              <option value="building">กำลังพัฒนา</option>
-              <option value="idea">แนวคิด</option>
-            </select>
-          </label>
+          {catMode === "custom" ? (
+            <input name="category" maxLength={40} aria-label="ชื่อหมวดใหม่" placeholder="พิมพ์ชื่อหมวดใหม่" value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} />
+          ) : (
+            <input type="hidden" name="category" value={category} />
+          )}
         </div>
+
+        <div className="field" role="radiogroup" aria-label="สถานะ">
+          <span className="field-label">สถานะ</span>
+          <div className="pf-seg">
+            {([["live", "ใช้งานได้แล้ว"], ["building", "กำลังพัฒนา"], ["idea", "แนวคิด"]] as const).map(([v, l]) => (
+              <label key={v}>
+                <input type="radio" name="status" value={v} checked={status === v} onChange={() => setStatus(v)} />
+                <span>{l}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        </div>
+        <div className="pf-step" hidden={step !== 2}>
+        <label className="field">
+          <span className="field-label">ภาพปก</span>
+          <input className="pf-file" type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" onChange={onCoverChange} />
+          <span className="pf-drop">
+            {coverPreview || existingCoverUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={coverPreview || existingCoverUrl} alt="ภาพปกที่เลือก" />
+            ) : (
+              <>
+                <b>แตะเพื่อเลือกภาพหน้าจอแอป</b>
+                <small>PNG, JPG, WebP หรือ GIF ไม่เกิน 4 MB</small>
+              </>
+            )}
+          </span>
+        </label>
+
+        <div className="field">
+          <span className="field-label">ลิงก์ใช้งานจริง</span>
+          <input name="liveUrl" type="text" inputMode="url" placeholder="https://… หรือ /demos/…" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} />
+          {clientErrors.liveUrl && <p className="field-error">{clientErrors.liveUrl}</p>}
+        </div>
+
+        <details className="pf-more" open={mode === "edit" || Boolean(clientErrors.videoUrl || clientErrors.repoUrl)}>
+          <summary>เพิ่มเติม <small>วิดีโอ ลิงก์โค้ด เทคโนโลยี สีปก</small></summary>
+          <label className="field">
+            <span className="field-label">วิดีโอ (ไม่เกิน 12 MB)</span>
+            <input type="file" name="video" accept="video/mp4,video/webm" />
+          </label>
+
+        <div className="field">
+          <span className="field-label">หรือลิงก์วิดีโอ (YouTube / Loom)</span>
+          <input name="videoUrl" type="text" inputMode="url" placeholder="https://youtube.com/watch?v=..." value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
+          {clientErrors.videoUrl && <p className="field-error">{clientErrors.videoUrl}</p>}
+        </div>
+
+        <div className="field">
+          <span className="field-label">ลิงก์โค้ด (ถ้ามี)</span>
+          <input name="repoUrl" type="text" inputMode="url" placeholder="https://github.com/…" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
+          {clientErrors.repoUrl && <p className="field-error">{clientErrors.repoUrl}</p>}
+        </div>
+
+        <label className="field">
+          <span className="field-label">เทคโนโลยี (คั่นด้วย comma)</span>
+          <input name="tech" placeholder="Next.js, Supabase, Tailwind" value={tech} onChange={(e) => setTech(e.target.value)} />
+        </label>
 
         <div className="field">
           <span className="field-label">สีภาพปก</span>
@@ -337,57 +438,32 @@ export default function ProjectForm({
           </div>
         </div>
 
-        <div className="field-row">
-          <label className="field">
-            <span className="field-label">ภาพปก (≤ 4 MB)</span>
-            <input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" onChange={onCoverChange} />
-          </label>
-          <label className="field">
-            <span className="field-label">วิดีโอ (≤ 12 MB)</span>
-            <input type="file" name="video" accept="video/mp4,video/webm" />
-          </label>
+        </details>
         </div>
 
-        <div className="field">
-          <span className="field-label">หรือลิงก์วิดีโอ (YouTube / Loom)</span>
-          <input name="videoUrl" type="text" inputMode="url" placeholder="https://youtube.com/watch?v=..." value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
-          {clientErrors.videoUrl && <p className="field-error">{clientErrors.videoUrl}</p>}
-        </div>
-
-        <div className="field">
-          <span className="field-label">ลิงก์ใช้งานจริง</span>
-          <input name="liveUrl" type="text" inputMode="url" placeholder="https://… หรือ /demos/…" value={liveUrl} onChange={(e) => setLiveUrl(e.target.value)} />
-          {clientErrors.liveUrl && <p className="field-error">{clientErrors.liveUrl}</p>}
-        </div>
-
-        <div className="field">
-          <span className="field-label">ลิงก์โค้ด (ถ้ามี)</span>
-          <input name="repoUrl" type="text" inputMode="url" placeholder="https://github.com/…" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
-          {clientErrors.repoUrl && <p className="field-error">{clientErrors.repoUrl}</p>}
-        </div>
-
-        <label className="field">
-          <span className="field-label">เทคโนโลยี (คั่นด้วย comma)</span>
-          <input name="tech" placeholder="Next.js, Supabase, Tailwind" value={tech} onChange={(e) => setTech(e.target.value)} />
-        </label>
-
-        {uploading || isPending ? (
-          <button type="button" className="btn primary" disabled>
-            {uploading ? "กำลังอัปโหลดไฟล์…" : "กำลังบันทึก…"}
-          </button>
-        ) : (
-          <PendingSubmit pendingLabel="กำลังบันทึก…">
-            {mode === "edit" ? "บันทึกการแก้ไข" : "เผยแพร่โปรเจค"}
-          </PendingSubmit>
-        )}
-      </form>
-
-      <section className="project-preview" aria-label="ตัวอย่างการแสดงผล">
-        <h3>ตัวอย่างที่จะแสดง</h3>
-        <div style={{ maxWidth: 360 }}>
+        <div className="pf-step pf-review" hidden={step !== LAST}>
           <ProjectCard project={previewProject} />
+          {mode === "create" && <p>กดเผยแพร่แล้ว ทีมงานจะตรวจก่อน จากนั้นคนอื่นถึงจะเห็น</p>}
         </div>
-      </section>
+
+        <div className="pf-nav">
+          {step > 0 && (
+            <button type="button" className="btn soft" onClick={() => goTo(step - 1)} disabled={uploading || isPending}>ย้อนกลับ</button>
+          )}
+          {step < LAST && (
+            <button key="next" type={mode === "create" ? "submit" : "button"} className={`btn ${mode === "edit" ? "soft" : "primary"}`} onClick={mode === "create" ? undefined : next}>ถัดไป</button>
+          )}
+          {(step === LAST || mode === "edit") && (uploading || isPending ? (
+            <button type="button" className="btn primary" disabled>
+              {uploading ? "กำลังอัปโหลดไฟล์…" : "กำลังบันทึก…"}
+            </button>
+          ) : (
+            <PendingSubmit key="send" pendingLabel="กำลังบันทึก…">
+              {mode === "edit" ? "บันทึก" : "เผยแพร่โปรเจค"}
+            </PendingSubmit>
+          ))}
+        </div>
+      </form>
     </>
   );
 }

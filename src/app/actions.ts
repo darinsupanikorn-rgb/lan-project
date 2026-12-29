@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById } from "@/lib/queries";
-import { isAdminUser } from "@/lib/admin";
+import { isAdminUser, getContactAdmin } from "@/lib/admin";
 import { hasIllegalGuaranteeClaim, isUploadFilePath, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
@@ -1492,6 +1492,41 @@ export async function adminResolveUserReportAction(formData: FormData) {
   redirect("/admin/moderation");
 }
 
+/**
+ * แอดมินตัดสินรายงานโปรเจค:
+ * - flag: ซ่อนโปรเจคและส่งกลับให้เจ้าของแก้ แล้วปิดรายงานที่ค้างทั้งหมดของโปรเจคนั้น
+ * - dismiss: ปิดรายงานโดยไม่แตะโปรเจค
+ */
+export async function adminResolveProjectReportAction(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const projectId = String(formData.get("projectId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!projectId || !["flag", "dismiss"].includes(decision)) redirect("/admin/moderation");
+
+  const proj = await db.prepare("SELECT slug FROM projects WHERE id = ?").get<{ slug: string }>(projectId);
+  if (!proj) redirect("/admin/moderation");
+
+  await transaction(async (tx) => {
+    if (decision === "flag") {
+      await tx.prepare("UPDATE projects SET moderation_status = 'flagged' WHERE id = ?").run(projectId);
+    }
+    await tx
+      .prepare("UPDATE reports SET status = ? WHERE target_type = 'project' AND target_id = ? AND status = 'open'")
+      .run(decision === "flag" ? "resolved" : "dismissed", projectId);
+  });
+
+  if (decision === "flag") {
+    updateTag("home-feed");
+    updateTag("projects");
+    updateTag("ranks");
+    revalidatePath("/");
+    revalidatePath(`/p/${proj.slug}`);
+  }
+  revalidatePath("/admin/moderation");
+  redirect("/admin/moderation");
+}
+
 /* ---------------- chat ---------------- */
 
 export async function sendMessageAction(formData: FormData) {
@@ -1508,6 +1543,8 @@ export async function sendMessageAction(formData: FormData) {
 
   // ตรวจเงื่อนไข (มีตัวตน/ไม่ใช่ตัวเอง/ไม่บล็อก/ผู้ส่งติดตามคู่สนทนา) + บันทึก ในคำสั่งเดียว
   // ทักได้ทุกคน แต่ต้องติดตามคู่สนทนาก่อน (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
+  // ยกเว้น 2 กรณี: ทักแอดมินผู้รับเรื่อง และแอดมินคนนั้นตอบกลับคนที่ทักมาก่อน
+  const adminId = (await getContactAdmin())?.id ?? "";
   const inserted = await db
     .prepare(
       `INSERT INTO messages (id, from_id, to_id, body, created_at)
@@ -1520,9 +1557,16 @@ export async function sendMessageAction(formData: FormData) {
            WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
               OR (b.blocker_id = u.id AND b.blocked_id = ?)
          )
-         AND EXISTS (
-           SELECT 1 FROM follows f
-           WHERE f.follower_id = ? AND f.following_id = u.id
+         AND (
+           u.id = ?
+           OR EXISTS (
+             SELECT 1 FROM follows f
+             WHERE f.follower_id = ? AND f.following_id = u.id
+           )
+           OR EXISTS (
+             SELECT 1 FROM messages m
+             WHERE m.from_id = u.id AND m.to_id = ? AND m.to_id = ?
+           )
          )
        RETURNING id`,
     )
@@ -1535,7 +1579,10 @@ export async function sendMessageAction(formData: FormData) {
       user.id,
       user.id,
       user.id,
+      adminId,
       user.id,
+      user.id,
+      adminId,
     );
   if (!inserted) return;
 }

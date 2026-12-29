@@ -52,6 +52,35 @@ export async function isAdminSessionUser(
   return isAdminUser({ username: user.username, role: user.role, email: row?.email });
 }
 
+/**
+ * แอดมินที่รับข้อความจากปุ่ม "ติดต่อแอดมิน":
+ * บัญชีที่อีเมลตรงกับ env CONTACT_ADMIN_EMAIL → คนแรกใน ADMIN_USERNAMES → ADMIN_EMAILS → role='admin'
+ * คืนเฉพาะ id/username (ห้ามส่งอีเมลแอดมินออกไปหน้าเว็บ)
+ */
+export async function getContactAdmin(): Promise<{ id: string; username: string } | null> {
+  const { db } = await import("./db");
+  const names = (process.env.ADMIN_USERNAMES ?? "").trim() ? adminUsernames() : [];
+  const find = (where: string, value: string) =>
+    db
+      .prepare(`SELECT id, username FROM users WHERE ${where} AND COALESCE(banned, 0) = 0 ORDER BY created_at LIMIT 1`)
+      .get<{ id: string; username: string }>(value);
+
+  const contact = (process.env.CONTACT_ADMIN_EMAIL ?? "").trim().toLowerCase();
+  if (contact) {
+    const row = await find("lower(email) = ?", contact);
+    if (row) return row;
+  }
+  for (const n of names) {
+    const row = await find("lower(username) = ?", n);
+    if (row) return row;
+  }
+  for (const e of adminEmails()) {
+    const row = await find("lower(email) = ?", e);
+    if (row) return row;
+  }
+  return (await find("role = ?", "admin")) ?? (names.length ? null : ((await find("lower(username) = ?", "solodev")) ?? null));
+}
+
 /** รายการชื่อแอดมินแบบ SQL literal (ผ่านการกรอง regex แล้ว ปลอดภัยต่อการฝังในสตริง SQL) */
 export function adminSqlList(): string {
   return adminUsernames().map((n) => `'${n}'`).join(",");

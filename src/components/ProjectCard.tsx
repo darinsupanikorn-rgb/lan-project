@@ -14,8 +14,9 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
     <article className="card project-card" data-reveal suppressHydrationWarning>
       <Link href={`/p/${project.slug}`} aria-label={project.title}>
         <div className={`cover ${project.gradient}`}>
-          <span className={`badge ${badge.className}`}>{badge.label}</span>
-          {project.moderationStatus !== "approved" && (
+          {project.moderationStatus === "approved" ? (
+            <span className={`badge ${badge.className}`}>{badge.label}</span>
+          ) : (
             <span className="badge modpending">
               {project.moderationStatus === "rejected"
                 ? "ถูกปฏิเสธ"
