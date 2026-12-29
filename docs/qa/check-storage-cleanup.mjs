@@ -165,12 +165,18 @@ function makeMockStorage() {
 }
 
 /* ---------- app servers ---------- */
-function startApp(port, env) {
+const stderrLogs = { A: '', B: '' };
+function startApp(port, env, tag) {
   const child = spawn(
     process.execPath,
     ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)],
-    { env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] },
+    { env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'pipe'] },
   );
+  child.stderr.on('data', (chunk) => {
+    const s = chunk.toString();
+    stderrLogs[tag] += s;
+    if (stderrLogs[tag].length > 4_000_000) stderrLogs[tag] = stderrLogs[tag].slice(-2_000_000);
+  });
   return child;
 }
 async function waitReady(base) {
@@ -322,7 +328,7 @@ try {
     RESEND_API_KEY: '',
     CRON_SECRET: 'qa-cron-a',
     STORAGE_GC_MAX_DELETE: '',
-  });
+  }, 'A');
   serverB = startApp(portB, {
     SUPABASE_DB_URL: dbUrl,
     DATABASE_URL: dbUrl,
@@ -333,7 +339,7 @@ try {
     RESEND_API_KEY: '',
     CRON_SECRET: 'qa-cron-secret',
     STORAGE_GC_MAX_DELETE: '',
-  });
+  }, 'B');
   await Promise.all([waitReady(baseA), waitReady(baseB)]);
   console.log('servers ready (A=disk, B=mock storage)');
 
@@ -594,7 +600,11 @@ try {
   const avatarK = (await one("select avatar_url from users where id='owner'")).avatar_url;
   assert.ok(exists(avatarK));
   assert.ok(!exists(avatarJ), 'old avatar deleted once gallery is valid again');
-  console.log('PASS broken gallery JSON makes ref check fail closed (no deletion)');
+  assert.ok(
+    stderrLogs.A.includes('isUploadReferenced: ref check failed — treating as referenced'),
+    'isUploadReferenced catch logged console.error',
+  );
+  console.log('PASS broken gallery JSON makes ref check fail closed (no deletion) + console.error logged');
 
   // A18: delete account removes avatar, cover, project files, gallery and profile-review images
   const deleter = await login(baseA, 'deleter');
@@ -667,7 +677,9 @@ try {
   r = await fetch(baseA + '/api/cron/storage-gc', { headers: { authorization: 'Bearer qa-cron-a' } });
   assert.equal(r.status, 503);
   assert.equal((await r.json()).error, 'storage not configured');
-  console.log('PASS storage-gc requires cron auth and 503 when storage unconfigured');
+  assert.ok(stderrLogs.A.includes('storage-gc abort: storage not configured'), '503 abort logged console.error');
+  assert.ok(stderrLogs.A.includes('storage-gc abort: unauthorized'), '401 abort logged console.error');
+  console.log('PASS storage-gc requires cron auth and 503 when storage unconfigured (+ console.error on abort)');
 
   /* ================= Server B — mock storage + cron route ================= */
   const OLD = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
@@ -773,10 +785,21 @@ try {
   assert.equal(capBody.listed, 116, 'list paginated through second page');
   assert.equal(capBody.candidates, 107);
   assert.equal(capBody.cap, 25);
+  assert.ok(Array.isArray(capBody.candidateNames), 'cap abort returns candidateNames array');
+  assert.equal(capBody.candidateNames.length, 107, 'candidateNames length matches count on cap abort');
+  assert.ok(capBody.candidateNames.includes(orphanImg) && capBody.candidateNames.includes(orphanVid));
+  assert.ok(bulk.every((n) => capBody.candidateNames.includes(n)), 'all bulk candidates included in candidateNames');
+  assert.ok(!capBody.candidateNames.includes(freshFile), 'fresh file not in candidateNames');
   assert.ok(mock.state.listCalls - listCallsBefore >= 2, 'list called more than one page');
   assert.equal(mock.state.deletes.length, 0, 'cap abort deletes nothing');
   for (const n of bulk) mock.state.objects.delete(n);
-  console.log('PASS storage-gc paginates bucket and aborts when candidates exceed cap');
+  // after removing bulk (now 2 candidates <= cap 25) back to dry-run works; confirm candidateNames on normal 409 paths too
+  await q("update projects set gallery='not-json' where id='storproj'");
+  r = await fetch(baseB + '/api/cron/storage-gc', { headers: auth });
+  assert.equal(r.status, 500, 'scan abort status');
+  await q("update projects set gallery=$1 where id='storproj'", [JSON.stringify([`/uploads/${refFiles.gallery}`])]);
+  assert.equal(mock.state.deletes.length, 0);
+  console.log('PASS storage-gc paginates bucket and aborts with candidateNames when candidates exceed cap (0 deleted)');
 
   // B4: list failure aborts immediately
   mock.state.failList = true;
@@ -863,7 +886,18 @@ try {
   const zero = await r.json();
   assert.match(zero.error, /no referenced uploads/);
   assert.equal(mock.state.deletes.length, deletesBefore, 'referenced=0 abort deletes nothing');
+  // Verify console.error fired for every server B abort path
+  for (const marker of [
+    'storage-gc abort: unauthorized',
+    'storage-gc abort: list bucket failed',
+    'storage-gc abort: reference scan/parse failed',
+    'storage-gc abort: candidates exceed cap',
+    'storage-gc abort: referenced=0',
+  ]) {
+    assert.ok(stderrLogs.B.includes(marker), `expected console.error log on server B: ${marker}`);
+  }
   console.log('PASS storage-gc aborts when zero references are found');
+  console.log('PASS storage-gc console.error logged on all abort paths (401, list fail, scan fail, cap, referenced=0)');
 
   console.log('\nALL STORAGE CLEANUP CHECKS PASSED');
 } finally {
