@@ -3,6 +3,7 @@ import {
   LOGIN_COUNT_WINDOW_SEC,
   LOGIN_IP,
   LOGIN_POLICY,
+  LOGIN_USER,
   attemptHash,
   cooldownRemaining,
   windowRemaining,
@@ -86,27 +87,51 @@ export async function sweepAttempts(): Promise<void> {
   await db.prepare("DELETE FROM login_attempts WHERE ts < now() - interval '1 day'").run();
 }
 
-export type LoginReservation = { wait: number; accountRowId: number | null; ipRowId: number | null };
+export type LoginReservation = {
+  wait: number;
+  accountRowId: number | null;
+  ipRowId: number | null;
+  userRowId: number | null;
+};
 
 /**
- * จองสิทธิ์ลองล็อกอินแบบ atomic: check + insert ใน transaction เดียวโดยถือ advisory lock ต่อ IP
- * → request พร้อมกันจาก IP เดียวกันถูก serialize ทำให้จำนวนครั้งที่ได้ลองจริงไม่เกินเพดาน
- * (advisory lock เป็นของ Postgres อยู่แล้ว ใช้กับ connection pool/pooler ได้ ไม่เพิ่ม dependency)
+ * จองสิทธิ์ลองล็อกอินแบบ atomic: check + insert ใน transaction เดียวโดยถือ advisory lock
+ * ต่อทั้ง IP และชื่อผู้ใช้ (เรียงลำดับคีย์คงที่เพื่อป้องกัน deadlock 100%)
+ * → request พร้อมกันทั้งจาก IP เดียวกันและจากหลาย IP ที่ยิงใส่บัญชีเดียวกันถูก serialize
  *
  * แถวที่จองจะถูกนับเป็น "ความล้มเหลว" จนกว่าจะปลดด้วย releaseLogin() เมื่อล็อกอินสำเร็จ
  * ถ้า process ตายกลางทางแถวจะค้างอยู่ = fail closed (ล็อกเพิ่ม ไม่ใช่ปลดล็อก)
  */
-export async function reserveLogin(accountKey: string, ipKey: string): Promise<LoginReservation> {
+export async function reserveLogin(
+  accountKey: string,
+  ipKey: string,
+  userKey?: string,
+): Promise<LoginReservation> {
   return transaction(async tx => {
-    await tx.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").get(ipKey);
+    const lockKeys = userKey && userKey !== ipKey ? [ipKey, userKey].sort() : [ipKey];
+    for (const lockKey of lockKeys) {
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").get(lockKey);
+    }
 
     const account = await countOn(tx, accountKey, "login", LOGIN_COUNT_WINDOW_SEC);
     const accountWait = cooldownRemaining(account.n, account.ageSec, LOGIN_POLICY);
-    if (accountWait > 0) return { wait: accountWait, accountRowId: null, ipRowId: null };
+    if (accountWait > 0) {
+      return { wait: accountWait, accountRowId: null, ipRowId: null, userRowId: null };
+    }
 
     const ip = await countOn(tx, ipKey, "login-ip", LOGIN_IP.windowSec);
     const ipWait = windowRemaining(ip.n, ip.oldestAgeSec, LOGIN_IP);
-    if (ipWait > 0) return { wait: ipWait, accountRowId: null, ipRowId: null };
+    if (ipWait > 0) {
+      return { wait: ipWait, accountRowId: null, ipRowId: null, userRowId: null };
+    }
+
+    if (userKey) {
+      const user = await countOn(tx, userKey, "login-user", LOGIN_USER.windowSec);
+      const userWait = windowRemaining(user.n, user.oldestAgeSec, LOGIN_USER);
+      if (userWait > 0) {
+        return { wait: userWait, accountRowId: null, ipRowId: null, userRowId: null };
+      }
+    }
 
     const accountRow = await tx
       .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'login') RETURNING id")
@@ -114,15 +139,26 @@ export async function reserveLogin(accountKey: string, ipKey: string): Promise<L
     const ipRow = await tx
       .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'login-ip') RETURNING id")
       .get<{ id: number }>(ipKey);
-    return { wait: 0, accountRowId: accountRow?.id ?? null, ipRowId: ipRow?.id ?? null };
+    const userRow = userKey
+      ? await tx
+          .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, 'login-user') RETURNING id")
+          .get<{ id: number }>(userKey)
+      : null;
+    return {
+      wait: 0,
+      accountRowId: accountRow?.id ?? null,
+      ipRowId: ipRow?.id ?? null,
+      userRowId: userRow?.id ?? null,
+    };
   });
 }
 
-/** ปลดการจองเมื่อล็อกอินสำเร็จ: ล้างความล้มเหลวเดิมของคู่ (IP+username) และคืนสิทธิ์ IP ของครั้งนี้ */
+/** ปลดการจองเมื่อล็อกอินสำเร็จ: ล้างความล้มเหลวเดิมของคู่ (IP+username) และคืนสิทธิ์ของครั้งนี้ */
 export async function releaseLogin(
   accountKey: string,
   accountRowId: number | null,
   ipRowId: number | null,
+  userRowId: number | null = null,
 ): Promise<void> {
   if (accountRowId !== null) {
     await db
@@ -131,5 +167,8 @@ export async function releaseLogin(
   }
   if (ipRowId !== null) {
     await db.prepare("DELETE FROM login_attempts WHERE id = ?").run(ipRowId);
+  }
+  if (userRowId !== null) {
+    await db.prepare("DELETE FROM login_attempts WHERE id = ?").run(userRowId);
   }
 }

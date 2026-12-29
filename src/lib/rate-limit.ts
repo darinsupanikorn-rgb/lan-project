@@ -21,6 +21,8 @@ export const LOGIN_POLICY: BackoffPolicy = { threshold: 5, baseSec: 60, capSec: 
 export const LOGIN_COUNT_WINDOW_SEC = 24 * 60 * 60;
 /** login ต่อ IP: 20 ครั้ง/นาที กัน password spraying ข้ามชื่อผู้ใช้ + กัน scrypt เป็นภาระ CPU */
 export const LOGIN_IP: WindowPolicy = { max: 20, windowSec: 60 };
+/** login ต่อชื่อผู้ใช้ (ไม่ผูก IP): 25 ครั้งที่ล้มเหลว/15 นาที กันบอตสลับ IP หรือกรณี proxy ส่ง IP ไม่ตรง */
+export const LOGIN_USER: WindowPolicy = { max: 25, windowSec: 15 * 60 };
 
 /** register: 5 บัญชี/ชั่วโมง ต่อ IP */
 export const REGISTER_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
