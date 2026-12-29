@@ -52,8 +52,40 @@ export async function recordAttempt(keyHash: string, kind: string): Promise<void
   await db.prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, ?)").run(keyHash, kind);
 }
 
+export type WindowCheck = {
+  keyHash: string;
+  kind: string;
+  policy: WindowPolicy;
+};
+
 /**
- * ตัวกันสแปมแบบทั่วไป (check-then-record — ไม่ atomic เหมือน reserveLogin):
+ * จองโควต้าแบบ atomic สำหรับ rate limit แบบหน้าต่างเวลา (รองรับหลายคีย์พร้อมกัน เช่น IP + username + email):
+ * - ล็อก pg_advisory_xact_lock ทุกคีย์ตามลำดับตัวอักษร (กัน deadlock 100%)
+ * - ตรวจทุกคีย์ใน transaction เดียวกัน หากคีย์ใดเต็มแล้วจะคืน false ทันทีโดยไม่บันทึกแถวเพิ่ม
+ * - หากผ่านทุกคีย์จึง INSERT บันทึกทุกคีย์พร้อมกัน ป้องกันการยิงคำขอพร้อมกันหลายครั้ง (concurrent burst) ทะลุเพดาน
+ */
+export async function reserveWindowAttempts(checks: WindowCheck[]): Promise<boolean> {
+  if (checks.length === 0) return true;
+  const lockKeys = Array.from(new Set(checks.map((c) => c.keyHash))).sort();
+  return transaction(async (tx) => {
+    for (const lockKey of lockKeys) {
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").get(lockKey);
+    }
+    for (const { keyHash, kind, policy } of checks) {
+      const { n } = await countOn(tx, keyHash, kind, policy.windowSec);
+      if (n >= policy.max) return false;
+    }
+    for (const { keyHash, kind } of checks) {
+      await tx
+        .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, ?)")
+        .run(keyHash, kind);
+    }
+    return true;
+  });
+}
+
+/**
+ * ตัวกันสแปมแบบ atomic ต่อ 1 คีย์:
  * คืน true = ผ่านและบันทึกครั้งนี้แล้ว, false = เกินเพดานในหน้าต่างเวลา
  */
 export async function allowAttempt(
@@ -63,19 +95,7 @@ export async function allowAttempt(
   policy: WindowPolicy,
 ): Promise<boolean> {
   const key = attemptHash(kind, id, ip);
-  // เช็ก + บันทึกในคำสั่งเดียว (ลด round-trip จาก 2 → 1 ต่อการกระทำ)
-  const inserted = await db
-    .prepare(
-      `INSERT INTO login_attempts (key_hash, kind)
-       SELECT ?, ?
-       WHERE (
-         SELECT count(*) FROM login_attempts
-         WHERE key_hash = ? AND kind = ? AND ts > now() - make_interval(secs => ?)
-       ) < ?
-       RETURNING id`,
-    )
-    .get<{ id: number }>(key, kind, key, kind, policy.windowSec, policy.max);
-  return Boolean(inserted);
+  return reserveWindowAttempts([{ keyHash: key, kind, policy }]);
 }
 
 export async function clearAttempts(keyHash: string, kind: string): Promise<void> {

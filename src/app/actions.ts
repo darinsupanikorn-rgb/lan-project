@@ -34,12 +34,11 @@ import {
 } from "@/lib/rate-limit";
 import {
   allowAttempt,
-  countAttempts,
-  isOverLimit,
-  recordAttempt,
   releaseLogin,
   reserveLogin,
+  reserveWindowAttempts,
   sweepAttempts,
+  type WindowCheck,
 } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
 import { SITE_URL } from "@/lib/site";
@@ -107,23 +106,23 @@ export async function registerAction(
   // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับบัญชีอื่น
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
 
-  // กันสแปมสมัคร: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
-  // (นับเฉพาะครั้งที่ข้อมูลผ่านครบแล้ว) ข้อความ error เป็นแบบรวม ไม่บอกว่าอะไรซ้ำ
+  // กันสแปมสมัครแบบ atomic: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
+  // ใช้ advisory lock ใน transaction เดียวกัน กันการยิงคำขอสมัครพร้อมกันหลายครั้งทะลุเพดาน
   const ip = await requestIp();
   const ipKey = attemptHash("register", "any", ip);
   const userKey = attemptHash("register-user", username, "");
-  const emailKey = email ? attemptHash("register-email", email, "") : "";
-  const [ipBlocked, userBlocked, emailBlocked] = await Promise.all([
-    isOverLimit(ipKey, "register", REGISTER_IP),
-    isOverLimit(userKey, "register-user", REGISTER_IDENTITY),
-    emailKey ? isOverLimit(emailKey, "register-email", REGISTER_IDENTITY) : Promise.resolve(false),
-  ]);
-  if (ipBlocked || userBlocked || emailBlocked) return { error: "slow", values };
-  await Promise.all([
-    recordAttempt(ipKey, "register"),
-    recordAttempt(userKey, "register-user"),
-    ...(emailKey ? [recordAttempt(emailKey, "register-email")] : []),
-  ]);
+  const registerChecks: WindowCheck[] = [
+    { keyHash: ipKey, kind: "register", policy: REGISTER_IP },
+    { keyHash: userKey, kind: "register-user", policy: REGISTER_IDENTITY },
+  ];
+  if (email) {
+    registerChecks.push({
+      keyHash: attemptHash("register-email", email, ""),
+      kind: "register-email",
+      policy: REGISTER_IDENTITY,
+    });
+  }
+  if (!(await reserveWindowAttempts(registerChecks))) return { error: "slow", values };
 
   // ตรวจชื่อ/อีเมลซ้ำก่อนคำนวณ scrypt (1 request = 1 scrypt แพง) แล้วยังเช็คซ้ำใน transaction กัน race
   const clash = await db
@@ -240,55 +239,55 @@ export async function saveOnboardingAction(formData: FormData) {
 export async function forgotPasswordAction(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
   if (email) {
-    // กัน email bomb + ค่าใช้จ่าย Resend: 1 คำขอ/อีเมล/15 นาที และ 5 คำขอ/IP/ชั่วโมง
-    // บันทึก attempt ทุกครั้ง (แม้อีเมลไม่มีบัญชี) เพื่อไม่ให้ตัว limiter เองกลายเป็นช่องทางเช็คว่าอีเมลมีจริง
+    // กัน email bomb + ค่าใช้จ่าย Resend แบบ atomic: 1 คำขอ/อีเมล/15 นาที และ 5 คำขอ/IP/ชั่วโมง
+    // ล็อก advisory lock ทั้งคีย์อีเมลและ IP ใน transaction เดียวกัน กันการยิงถล่มพร้อมกันหลายคำขอทะลุเพดาน
     const ipKey = attemptHash("forgot-ip", "", await requestIp());
     const emailKey = attemptHash("forgot-email", email, "");
-    const [emailCount, ipCount] = await Promise.all([
-      countAttempts(emailKey, "forgot-email", FORGOT_EMAIL.windowSec),
-      countAttempts(ipKey, "forgot-ip", FORGOT_IP.windowSec),
+    const allowed = await reserveWindowAttempts([
+      { keyHash: emailKey, kind: "forgot-email", policy: FORGOT_EMAIL },
+      { keyHash: ipKey, kind: "forgot-ip", policy: FORGOT_IP },
     ]);
-    const blocked = emailCount.n >= FORGOT_EMAIL.max || ipCount.n >= FORGOT_IP.max;
-    if (!blocked) {
-      await Promise.all([
-        recordAttempt(emailKey, "forgot-email"),
-        recordAttempt(ipKey, "forgot-ip"),
-      ]);
+    if (allowed) {
       await sweepAttempts();
 
-      const user = await db
-        .prepare(
-          "SELECT id, username, (reset_expires_at > now()) AS still_valid FROM users WHERE email <> '' AND lower(email) = lower(?)",
-        )
-        .get<{ id: string; username: string; still_valid: boolean }>(email);
-      // ถ้ามีลิงก์ที่ยังไม่หมดอายุ: ไม่สร้างใหม่และไม่ส่งซ้ำ (เก็บเฉพาะ hash จึงส่งลิงก์เดิมซ้ำไม่ได้)
-      // เพื่อไม่ invalidate ลิงก์เดิมของผู้ใช้ที่ยังใช้งานได้
-      if (user && !user.still_valid) {
-        const token = randomBytes(32).toString("hex");
-        const hash = createHash("sha256").update(token).digest("hex");
-        const expires = new Date(Date.now() + 30 * 60_000).toISOString();
-        await db
-          .prepare("UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?")
-          .run(hash, expires, user.id);
+      const token = randomBytes(32).toString("hex");
+      const hash = createHash("sha256").update(token).digest("hex");
+      const expires = new Date(Date.now() + 30 * 60_000).toISOString();
 
+      // จองสิทธิ์ออกลิงก์รีเซ็ตระดับแถวแบบ atomic: อัปเดตเฉพาะเมื่อไม่มีลิงก์เดิมที่ยังไม่หมดอายุค้างอยู่
+      // เพื่อไม่ invalidate ลิงก์เดิมของผู้ใช้ และรับประกันว่าคำขอขนานจะส่งอีเมลซ้ำไม่ได้เด็ดขาด
+      const claimed = await db
+        .prepare(
+          `UPDATE users
+              SET reset_token_hash = ?, reset_expires_at = ?
+            WHERE email <> ''
+              AND lower(email) = lower(?)
+              AND (reset_expires_at IS NULL OR reset_expires_at <= now())
+            RETURNING id, username`,
+        )
+        .get<{ id: string; username: string }>(hash, expires, email);
+
+      if (claimed) {
         if (resendConfigured()) {
-          // ใช้ origin คงที่ (NEXT_PUBLIC_SITE_URL) — ห้ามสร้างลิงก์จาก Host / X-Forwarded-Host
-          // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกกำหนดได้
+          // ใช้ origin คงที่ (SITE_URL) — ห้ามสร้างลิงก์จาก Host / X-Forwarded-Host เด็ดขาด
+          // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกปลอมได้
           const link = `${SITE_URL}/reset?token=${token}`;
           const sent = await sendEmail({
             to: email,
             subject: "รีเซ็ตรหัสผ่าน Lan Project",
             text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
           });
-          // ส่งไม่สำเร็จ → ล้าง token เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown (ไม่ทิ้งลิงก์ที่ไม่มีใครได้รับ)
+          // ส่งไม่สำเร็จ → ล้างเฉพาะ token ของรอบนี้เพื่อให้ขอลิงก์ใหม่ได้หลังพ้น cooldown
           if (!sent) {
             await db
-              .prepare("UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?")
-              .run(user.id);
+              .prepare(
+                "UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ? AND reset_token_hash = ?",
+              )
+              .run(claimed.id, hash);
           }
         } else {
           // ยังไม่มีผู้ให้บริการอีเมล: บันทึกฝั่งเซิร์ฟเวอร์เท่านั้น (ไม่บันทึก token เด็ดขาด)
-          console.warn(`password reset requested: user=${user.username}`);
+          console.warn(`password reset requested: user=${claimed.username}`);
         }
       }
     }
@@ -298,11 +297,11 @@ export async function forgotPasswordAction(formData: FormData) {
 }
 
 export async function resetPasswordAction(formData: FormData) {
-  // จำกัดต่อ IP รวมกับฝั่ง login (RL-04): 10 ความพยายาม/15 นาที
+  // จำกัดต่อ IP แบบ atomic (RL-04): 10 ความพยายาม/15 นาที กันการยิงขนานทะลุเพดาน
   const ipKey = attemptHash("reset", "", await requestIp());
-  const { n } = await countAttempts(ipKey, "reset", RESET_IP.windowSec);
-  if (n >= RESET_IP.max) redirect("/reset?error=slow");
-  await recordAttempt(ipKey, "reset");
+  if (!(await reserveWindowAttempts([{ keyHash: ipKey, kind: "reset", policy: RESET_IP }]))) {
+    redirect("/reset?error=slow");
+  }
 
   const token = String(formData.get("token") ?? "").trim();
   const password = String(formData.get("password") ?? "");

@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, now, transaction, uid } from "@/lib/db";
 import { createSessionForUser, hashPassword } from "@/lib/session";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
-import { isOverLimit, recordAttempt, sweepAttempts } from "@/lib/rate-limit-store";
+import { reserveWindowAttempts, sweepAttempts } from "@/lib/rate-limit-store";
 import { clientIp } from "@/lib/request-ip";
 import { sanitizeNext } from "@/lib/google-oauth";
 import {
@@ -97,8 +97,9 @@ export async function GET(req: NextRequest) {
 
   const ip = await clientIp();
   const ipKey = attemptHash("github-cb", "", ip);
-  if (await isOverLimit(ipKey, "github-cb", CALLBACK_IP)) return fail(req);
-  await recordAttempt(ipKey, "github-cb");
+  if (!(await reserveWindowAttempts([{ keyHash: ipKey, kind: "github-cb", policy: CALLBACK_IP }]))) {
+    return fail(req);
+  }
   await sweepAttempts();
 
   const params = req.nextUrl.searchParams;
