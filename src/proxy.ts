@@ -26,24 +26,77 @@ const ALLOW: RegExp[] = [
 const PASS_COOKIE = "sila_demo_pass";
 
 function isLocalHost(host: string): boolean {
-  const h = host.split(":")[0].toLowerCase();
-  return h === "localhost" || h === "127.0.0.1" || h === "::1";
+  const t = host.trim().toLowerCase();
+  if (t.startsWith("[")) {
+    const close = t.indexOf("]");
+    return close > 0 && t.slice(1, close) === "::1";
+  }
+  // bracketless IPv6 มี ':' มากกว่า 1 ตัว; IPv4 + port มี ':' แค่ 1 ตัว
+  if (t.split(":").length > 2) return t === "::1";
+  const h = t.split(":")[0];
+  return h === "localhost" || h === "127.0.0.1";
+}
+
+/**
+ * สร้าง Content-Security-Policy แบบ Nonce ต่อคำขอ:
+ * - ตัด 'unsafe-inline' และ 'unsafe-eval' ออกจาก script-src บน Production
+ * - Next.js 16 จะอ่าน nonce จาก Content-Security-Policy ของ request headers ไปใส่ใน <script> ของ framework อัตโนมัติ
+ * - ใส่ 'wasm-unsafe-eval' เพื่อให้ WASM ของเกมคณิต (mathQuestions.ts) compile ได้โดยไม่ต้องเปิด eval ของ JS
+ * - หน้า /demos/* เป็นไฟล์ HTML static ที่แยกไฟล์ .js ออกมาแล้ว อนุญาต 'self' และ cdnjs (ส่งออก PDF)
+ *   แต่ยังใส่ 'nonce-...' ไว้ด้วย เพราะ route นี้ถูกใช้แม้ตอน rewrite ไปหน้า /locked หรือ 404 ซึ่งเป็น Next HTML ที่ต้องมี nonce
+ */
+function buildCsp(nonce: string, pathname: string, isLocal: boolean): string {
+  const isProd = process.env.NODE_ENV === "production";
+  const isDev = process.env.NODE_ENV === "development";
+  const scriptSrc = pathname.startsWith("/demos/")
+    ? `script-src 'self' 'nonce-${nonce}' https://cdnjs.cloudflare.com 'wasm-unsafe-eval'`
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`;
+
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob: https:",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(isProd && !isLocal ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
 }
 
 export function proxy(req: NextRequest) {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+  const local = isLocalHost(host || req.nextUrl.hostname);
+
   // บังคับ HTTPS บน Production (กันการเข้าผ่าน http:// ไม่เข้ารหัส)
   if (process.env.NODE_ENV === "production") {
     const proto = req.headers.get("x-forwarded-proto");
-    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
-    if (proto === "http" && host && !isLocalHost(host)) {
+    if (proto === "http" && host && !local) {
       const httpsUrl = new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${host}`);
       return NextResponse.redirect(httpsUrl, 308);
     }
   }
 
-  if (process.env.DEMO_LOCK !== "1") return NextResponse.next();
-
   const { pathname, searchParams } = req.nextUrl;
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp(nonce, pathname, local);
+
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  if (process.env.DEMO_LOCK !== "1") {
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("Content-Security-Policy", csp);
+    return res;
+  }
+
   const key = process.env.DEMO_LOCK_KEY;
   // cookie ต้องเซ็นด้วยคีย์ ไม่ใช่ค่าคงที่ (กันการปลอม Cookie ง่าย ๆ)
   const passValue = key
@@ -52,7 +105,8 @@ export function proxy(req: NextRequest) {
 
   // เจ้าของเปิดด้วย ?key=... ครั้งเดียว แล้วได้ cookie ผ่านชั่วคราว
   if (key && passValue && searchParams.get("key") === key) {
-    const res = NextResponse.next();
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("Content-Security-Policy", csp);
     res.cookies.set(PASS_COOKIE, passValue, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -65,12 +119,16 @@ export function proxy(req: NextRequest) {
 
   const passed = !!passValue && req.cookies.get(PASS_COOKIE)?.value === passValue;
   if (passed || ALLOW.some((re) => re.test(pathname))) {
-    const res = NextResponse.next();
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("Content-Security-Policy", csp);
     if (!passed) res.headers.set("X-Robots-Tag", "noindex");
     return res;
   }
 
-  const res = NextResponse.rewrite(new URL("/locked", req.url));
+  const res = NextResponse.rewrite(new URL("/locked", req.url), {
+    request: { headers: requestHeaders },
+  });
+  res.headers.set("Content-Security-Policy", csp);
   res.headers.set("X-Robots-Tag", "noindex");
   return res;
 }

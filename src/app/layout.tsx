@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
@@ -85,6 +86,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const user = await getCurrentUser();
   const [unreadChat, unreadNotif, isAdmin] = user
     ? await Promise.all([
@@ -104,7 +106,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
         <Splash />
