@@ -10,7 +10,7 @@ import {
 } from "@/app/actions";
 import PendingSubmit from "@/components/PendingSubmit";
 import ProjectCard from "@/components/ProjectCard";
-import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
+import { hasIllegalGuaranteeClaim, isUploadFilePath, isValidProjectUrl } from "@/lib/links";
 import type { ProjectView } from "@/lib/queries";
 
 const ERRORS: Record<string, string> = {
@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   missing: "กรอกชื่อโปรเจคและคำอธิบายสั้นให้ครบ",
   desc: "กรุณาเขียนรายละเอียดโปรเจค",
   url: "ลิงก์ไม่ถูกต้อง — ใช้ลิงก์สาธารณะ (http/https) หรือ path ในเว็บที่เริ่มด้วย / เท่านั้น ลิงก์ localhost และ IP ส่วนตัวใช้ไม่ได้",
+  videourl: "ช่องลิงก์วิดีโอใช้ path /uploads/ ไม่ได้ — กรุณาอัปโหลดไฟล์วิดีโอผ่านช่องอัปโหลดแทน",
   claim: "ข้อความนี้อ้างการรับประกันทางกฎหมายไม่ได้ — กรุณาแก้ไขถ้อยคำแล้วลองอีกครั้ง",
   upload: "อัปโหลดไฟล์ไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง",
   slow: "ขออัปโหลดถี่เกินไป — รอสักครู่แล้วลองใหม่",
@@ -144,7 +145,8 @@ export default function ProjectForm({
     if (!description.trim()) errs.description = ERRORS.desc;
     if (liveUrl && !isValidProjectUrl(liveUrl)) errs.liveUrl = ERRORS.url;
     if (repoUrl && !isValidProjectUrl(repoUrl)) errs.repoUrl = ERRORS.url;
-    if (videoUrl && !isValidProjectUrl(videoUrl)) errs.videoUrl = ERRORS.url;
+    if (videoUrl && isUploadFilePath(videoUrl)) errs.videoUrl = ERRORS.videourl;
+    else if (videoUrl && !isValidProjectUrl(videoUrl)) errs.videoUrl = ERRORS.url;
     if (hasIllegalGuaranteeClaim(title, tagline, description, problem, finalCategory)) {
       errs.claim = ERRORS.claim;
     }

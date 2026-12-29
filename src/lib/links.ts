@@ -103,6 +103,23 @@ export function isValidProjectUrl(raw: string): boolean {
 }
 
 /**
+ * path ไฟล์อัปโหลดภายใน (/uploads/...) — สงวนไว้ให้ช่องอัปโหลดเท่านั้น
+ * ช่อง URL ที่ผู้ใช้พิมพ์เอง (เช่น videoUrl) ห้ามรับค่านี้ เพราะระบบถือว่า "เจ้าของไฟล์"
+ * ตาม URL ที่เก็บใน DB (canAccess) และไฟล์จะถูกลบตามแถวเมื่อโปรเจคถูกลบ
+ */
+export function isUploadFilePath(raw: string): boolean {
+  const value = raw.trim();
+  if (!value.startsWith("/")) return false;
+  try {
+    // normalize path (เช่น /p/../uploads/x, backslash, %2e%2e) ก่อนเทียบ
+    const pathname = new URL(value, "https://local.invalid").pathname.toLowerCase();
+    return pathname === "/uploads" || pathname.startsWith("/uploads/");
+  } catch {
+    return /^\/uploads(\/|$)/i.test(value);
+  }
+}
+
+/**
  * ทำความสะอาด URL ตอนอ่านจาก DB (Defense-in-Depth):
  * - path ภายในที่ปลอดภัย → คืนค่าเดิม
  * - ข้อมูลเก่าที่เป็น http:// สาธารณะ → ยกระดับเป็น https:// อัตโนมัติ

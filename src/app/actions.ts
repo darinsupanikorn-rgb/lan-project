@@ -7,12 +7,13 @@ import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { ensureCurrentGame, getProjectById } from "@/lib/queries";
 import { isAdminUser } from "@/lib/admin";
-import { hasIllegalGuaranteeClaim, isValidProjectUrl } from "@/lib/links";
+import { hasIllegalGuaranteeClaim, isUploadFilePath, isValidProjectUrl } from "@/lib/links";
 import { optimizeImageForStorage } from "@/lib/image-optimize";
 import { cleanUgcText, hasValidMediaSignature } from "@/lib/sanitize";
 import { safeLocalPath } from "@/lib/safe-path";
 import { resendConfigured, sendEmail } from "@/lib/email";
 import { createSignedUploadUrl, deleteObject, objectSize, storageConfigured, uploadObject } from "@/lib/storage";
+import { deleteUploadIfUnreferenced, deleteUploadsIfUnreferenced, galleryUrls } from "@/lib/upload-refs";
 import { clearSession, getCurrentUser, getCurrentUserLite, hashPassword, login, proveCurrentPassword } from "@/lib/session";
 import {
   AI_ASK_IP,
@@ -969,19 +970,6 @@ function slugify(input: string): string {
   return base || `project-${Date.now().toString(36)}`;
 }
 
-/** ลบไฟล์ที่อัปโหลดไว้เอง (เฉพาะ /uploads/ ของโปรเจคนี้) — best-effort */
-async function removeUploadFile(url: string) {
-  if (!url.startsWith("/uploads/")) return;
-  const name = path.basename(url);
-  // ไฟล์ของผู้ใช้อยู่ใน Storage (บน Vercel) — เดิมลบแค่ในดิสก์ ไฟล์จึงค้างใน Storage ตลอด
-  if (/^(image|video)-/.test(name)) await deleteObject(name);
-  try {
-    fs.unlinkSync(path.join(process.cwd(), "data", "uploads", name));
-  } catch {
-    /* ไม่มีไฟล์อยู่แล้ว — ไม่ต้องทำอะไร */
-  }
-}
-
 export type ProjectFormValues = {
   title: string;
   tagline: string;
@@ -1032,6 +1020,10 @@ export async function createProjectAction(
   if (!isValidProjectUrl(liveUrl) || !isValidProjectUrl(repoUrl) || !isValidProjectUrl(videoUrl)) {
     return { error: "url", values };
   }
+  // ช่อง videoUrl รับได้เฉพาะลิงก์ภายนอก — ห้าม /uploads/... (ไฟล์อัปโหลดต้องผ่านช่องอัปโหลดเท่านั้น)
+  if (isUploadFilePath(videoUrl)) {
+    return { error: "videourl", values };
+  }
   if (hasIllegalGuaranteeClaim(title, tagline, description, problem, category)) {
     return { error: "claim", values };
   }
@@ -1042,59 +1034,86 @@ export async function createProjectAction(
   const coverFile = formData.get("cover");
   const videoFileInput = formData.get("video");
 
+  // ไฟล์ใหม่ที่รับเข้าในคำขอนี้ — ถ้าบันทึกไม่สำเร็จต้องลบออก ไม่ให้ค้างใน Storage
+  const newUploads: string[] = [];
   const coverClaimed = await claimUploaded(formData.get("coverUploaded"), "image", user.id);
+  if (coverClaimed) newUploads.push(coverClaimed);
+  if (coverClaimed === null) return { error: "cover", values };
+
   const videoClaimed = await claimUploaded(formData.get("videoUploaded"), "video", user.id);
-  const cover = coverClaimed || await saveUpload(coverFile, "image");
-  const videoFile = videoClaimed || await saveUpload(videoFileInput, "video");
+  if (videoClaimed) newUploads.push(videoClaimed);
+  if (videoClaimed === null) {
+    await deleteUploadsIfUnreferenced(newUploads);
+    return { error: "video", values };
+  }
 
-  const coverRejected =
-    coverClaimed === null || (coverFile instanceof File && coverFile.size > 0 && !cover);
-  const videoRejected =
-    videoClaimed === null || (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile);
+  let cover = coverClaimed;
+  if (!cover) {
+    cover = await saveUpload(coverFile, "image");
+    if (cover) newUploads.push(cover);
+  }
+  if (coverFile instanceof File && coverFile.size > 0 && !cover) {
+    await deleteUploadsIfUnreferenced(newUploads);
+    return { error: "cover", values };
+  }
 
-  if (coverRejected) return { error: "cover", values };
-  if (videoRejected) return { error: "video", values };
+  let videoFile = videoClaimed;
+  if (!videoFile) {
+    videoFile = await saveUpload(videoFileInput, "video");
+    if (videoFile) newUploads.push(videoFile);
+  }
+  if (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile) {
+    await deleteUploadsIfUnreferenced(newUploads);
+    return { error: "video", values };
+  }
 
   const video = videoFile || videoUrl;
 
-  let slug = slugify(title);
-  let clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
-  while (clash) {
-    slug = `${slugify(title)}-${uid().slice(0, 6)}`;
-    clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+  let slug = "";
+  try {
+    slug = slugify(title);
+    let clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+    while (clash) {
+      slug = `${slugify(title)}-${uid().slice(0, 6)}`;
+      clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+    }
+
+    const id = uid();
+    const ts = now();
+
+    await db.prepare(
+      `INSERT INTO projects (id, slug, author_id, title, tagline, description, problem, category,
+        status, free, emoji, gradient, published_at, updated_at, pinned, tech, features,
+        cover_url, video_url, gallery, moderation_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, 0, ?, '[]', ?, ?, '[]', 'pending')`,
+    ).run(
+      id,
+      slug,
+      user.id,
+      title,
+      tagline,
+      description,
+      problem,
+      category,
+      status,
+      gradient,
+      ts,
+      ts,
+      JSON.stringify(tech),
+      cover,
+      video,
+    );
+
+    const linkStmt = await db.prepare(
+      "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
+    );
+    if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
+    if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
+  } catch (err) {
+    // บันทึกไม่สำเร็จ — ลบไฟล์ใหม่ที่เพิ่งรับเข้า (ถ้ายังไม่มีแถวอ้างถึง)
+    await deleteUploadsIfUnreferenced(newUploads);
+    throw err;
   }
-
-  const id = uid();
-  const ts = now();
-
-  await db.prepare(
-    `INSERT INTO projects (id, slug, author_id, title, tagline, description, problem, category,
-      status, free, emoji, gradient, published_at, updated_at, pinned, tech, features,
-      cover_url, video_url, gallery, moderation_status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, 0, ?, '[]', ?, ?, '[]', 'pending')`,
-  ).run(
-    id,
-    slug,
-    user.id,
-    title,
-    tagline,
-    description,
-    problem,
-    category,
-    status,
-    gradient,
-    ts,
-    ts,
-    JSON.stringify(tech),
-    cover,
-    video,
-  );
-
-  const linkStmt = await db.prepare(
-    "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
-  );
-  if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
-  if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
 
   updateTag("home-feed");
   updateTag("projects");
@@ -1152,6 +1171,10 @@ export async function updateProjectAction(
   if (!isValidProjectUrl(liveUrl) || !isValidProjectUrl(repoUrl) || !isValidProjectUrl(videoUrl)) {
     return { error: "url", values };
   }
+  // ช่อง videoUrl รับได้เฉพาะลิงก์ภายนอก — ห้าม /uploads/... (ไฟล์อัปโหลดต้องผ่านช่องอัปโหลดเท่านั้น)
+  if (isUploadFilePath(videoUrl)) {
+    return { error: "videourl", values };
+  }
   if (hasIllegalGuaranteeClaim(title, tagline, description, problem, category)) {
     return { error: "claim", values };
   }
@@ -1161,14 +1184,37 @@ export async function updateProjectAction(
 
   const coverFile = formData.get("cover");
   const videoFileInput = formData.get("video");
+  // ไฟล์ใหม่ที่รับเข้าในคำขอนี้ — ถ้าบันทึกไม่สำเร็จต้องลบออก ไม่ให้ค้างใน Storage
+  const newUploads: string[] = [];
   const coverClaimed = await claimUploaded(formData.get("coverUploaded"), "image", user.id);
-  const videoClaimed = await claimUploaded(formData.get("videoUploaded"), "video", user.id);
+  if (coverClaimed) newUploads.push(coverClaimed);
   if (coverClaimed === null) return { error: "cover", values };
-  if (videoClaimed === null) return { error: "video", values };
-  const coverUploaded = coverClaimed || await saveUpload(coverFile, "image");
-  const videoFile = videoClaimed || await saveUpload(videoFileInput, "video");
-  if (coverFile instanceof File && coverFile.size > 0 && !coverUploaded) return { error: "cover", values };
-  if (videoFileInput instanceof File && videoFileInput.size > 0 && !videoFile) return { error: "video", values };
+
+  const videoClaimed = await claimUploaded(formData.get("videoUploaded"), "video", user.id);
+  if (videoClaimed) newUploads.push(videoClaimed);
+  if (videoClaimed === null) {
+    await deleteUploadsIfUnreferenced(newUploads);
+    return { error: "video", values };
+  }
+
+  let coverUploaded = coverClaimed;
+  if (!coverUploaded && coverFile instanceof File && coverFile.size > 0) {
+    coverUploaded = await saveUpload(coverFile, "image");
+    if (coverUploaded) newUploads.push(coverUploaded);
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "cover", values };
+    }
+  }
+  let videoFile = videoClaimed;
+  if (!videoFile && videoFileInput instanceof File && videoFileInput.size > 0) {
+    videoFile = await saveUpload(videoFileInput, "video");
+    if (videoFile) newUploads.push(videoFile);
+    else {
+      await deleteUploadsIfUnreferenced(newUploads);
+      return { error: "video", values };
+    }
+  }
 
   const cover = coverUploaded || existing.cover_url || "";
   const video = videoFile || videoUrl || existing.video_url || "";
@@ -1192,26 +1238,35 @@ export async function updateProjectAction(
     video !== (existing.video_url || "");
   const wasApproved = (existing.moderation_status ?? "approved") === "approved";
   const moderationStatus = wasApproved && !contentChanged ? "approved" : "pending";
-  await transaction(async (tx) => {
-  await tx.prepare(
-    `UPDATE projects SET title = ?, tagline = ?, description = ?, problem = ?, category = ?,
-       status = ?, gradient = ?, tech = ?, cover_url = ?, video_url = ?, updated_at = ?, moderation_status = ?
-     WHERE id = ? AND author_id = ?`,
-  ).run(
-    title, tagline, description, problem, category, status, gradient,
-    JSON.stringify(tech), cover, video, now(), moderationStatus, existing.id, user.id,
-  );
+  try {
+    await transaction(async (tx) => {
+      await tx.prepare(
+        `UPDATE projects SET title = ?, tagline = ?, description = ?, problem = ?, category = ?,
+           status = ?, gradient = ?, tech = ?, cover_url = ?, video_url = ?, updated_at = ?, moderation_status = ?
+         WHERE id = ? AND author_id = ?`,
+      ).run(
+        title, tagline, description, problem, category, status, gradient,
+        JSON.stringify(tech), cover, video, now(), moderationStatus, existing.id, user.id,
+      );
 
-  await tx.prepare("DELETE FROM project_links WHERE project_id = ?").run(existing.id);
-  const linkStmt = tx.prepare(
-    "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
-  );
-  if (liveUrl) await linkStmt.run(existing.id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
-  if (repoUrl) await linkStmt.run(existing.id, "repo", "ดูโค้ด ↗", repoUrl);
-  });
+      await tx.prepare("DELETE FROM project_links WHERE project_id = ?").run(existing.id);
+      const linkStmt = tx.prepare(
+        "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
+      );
+      if (liveUrl) await linkStmt.run(existing.id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
+      if (repoUrl) await linkStmt.run(existing.id, "repo", "ดูโค้ด ↗", repoUrl);
+    });
+  } catch (err) {
+    // บันทึกไม่สำเร็จ — ลบไฟล์ใหม่ที่เพิ่งรับเข้า (ถ้ายังไม่มีแถวอ้างถึง)
+    await deleteUploadsIfUnreferenced(newUploads);
+    throw err;
+  }
 
-  if (coverUploaded && existing.cover_url && existing.cover_url !== cover) await removeUploadFile(existing.cover_url);
-  if ((videoFile || videoUrl) && existing.video_url && existing.video_url !== video) await removeUploadFile(existing.video_url);
+  // ลบไฟล์เก่าหลัง commit เท่านั้น — เช็ก ref ทั้ง 6 คอลัมน์ก่อนลบ (ไฟล์ที่ยังถูกอ้างถึงจะไม่ถูกลบ)
+  const oldUploads: string[] = [];
+  if (coverUploaded && existing.cover_url && existing.cover_url !== cover) oldUploads.push(existing.cover_url);
+  if ((videoFile || videoUrl) && existing.video_url && existing.video_url !== video) oldUploads.push(existing.video_url);
+  await deleteUploadsIfUnreferenced(oldUploads);
 
   updateTag("home-feed");
   updateTag("projects");
@@ -1228,16 +1283,14 @@ export async function deleteProjectAction(formData: FormData) {
   if (user.banned) redirect("/login?banned=1");
   const slug = String(formData.get("slug") ?? "");
 
-  let coverUrl = "";
-  let videoUrl = "";
+  let uploadUrls: string[] = [];
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) redirect(`/p/${slug}?error=wrongpass`);
     const proj = await tx
-      .prepare("SELECT id, cover_url, video_url FROM projects WHERE slug = ? AND author_id = ?")
-      .get<{ id: string; cover_url: string; video_url: string }>(slug, user.id);
+      .prepare("SELECT id, cover_url, video_url, gallery FROM projects WHERE slug = ? AND author_id = ?")
+      .get<{ id: string; cover_url: string; video_url: string; gallery: string | null }>(slug, user.id);
     if (!proj) return;
-    coverUrl = proj.cover_url || "";
-    videoUrl = proj.video_url || "";
+    uploadUrls = [proj.cover_url || "", proj.video_url || "", ...galleryUrls(proj.gallery)];
     // ลบแถวลูกที่อ้างโปรเจคนี้ก่อน (FK ใน DB จริงเป็น NO ACTION) — เรียงลูกก่อนแม่
     await tx.prepare(
       `DELETE FROM game_votes
@@ -1257,8 +1310,8 @@ export async function deleteProjectAction(formData: FormData) {
     await tx.prepare("DELETE FROM projects WHERE slug = ? AND author_id = ?").run(slug, user.id);
   });
 
-  await removeUploadFile(coverUrl);
-  await removeUploadFile(videoUrl);
+  // ลบไฟล์หลัง commit เท่านั้น — ผ่าน ref check 6 คอลัมน์ (ไฟล์ที่ถูกแถวอื่นอ้างถึงจะไม่ถูกลบ)
+  await deleteUploadsIfUnreferenced(uploadUrls);
 
   updateTag("home-feed");
   updateTag("projects");
@@ -1422,23 +1475,10 @@ export async function updateProfileSettingsAction(formData: FormData) {
   const ageRaw = Number(formData.get("age") ?? 0);
   const age = Number.isFinite(ageRaw) ? Math.min(100, Math.max(0, Math.round(ageRaw))) : 0;
 
-  // รูปโปรไฟล์: อัปโหลดใหม่ > ลบรูป > คงรูปเดิม
   const avatarFile = formData.get("avatarFile");
-  const uploaded = await saveUpload(avatarFile, "image");
-  if (avatarFile instanceof File && avatarFile.size > 0 && !uploaded) {
-    redirect("/settings?error=avatar#profile");
-  }
-  const removeAvatar = formData.get("removeAvatar") ? true : false;
-  const avatarUrl = uploaded || (removeAvatar ? "" : user.avatarUrl);
-
-  // รูปหน้าปก: อัปโหลดใหม่ > ลบรูป > คงรูปเดิม
   const coverFile = formData.get("coverFile");
-  const coverUploaded = await saveUpload(coverFile, "image");
-  if (coverFile instanceof File && coverFile.size > 0 && !coverUploaded) {
-    redirect("/settings?error=avatar#profile");
-  }
+  const removeAvatar = formData.get("removeAvatar") ? true : false;
   const removeCover = formData.get("removeCover") ? true : false;
-  const coverUrl = coverUploaded || (removeCover ? "" : user.coverUrl);
 
   // ชื่อผู้ใช้: เปลี่ยนได้ 1 ครั้งใน 30 วัน
   const usernameRaw = String(formData.get("username") ?? "")
@@ -1477,8 +1517,27 @@ export async function updateProfileSettingsAction(formData: FormData) {
     }
   }
 
+  // อัปโหลดหลังตรวจช่องข้อความเสร็จ — ไฟล์ที่เพิ่งอัปจะถูกลบถ้าบันทึกไม่ผ่าน (ไม่ให้ค้างใน Storage)
+  const newUploads: string[] = [];
+  let uploadedAvatar = "";
+  if (avatarFile instanceof File && avatarFile.size > 0) {
+    uploadedAvatar = await saveUpload(avatarFile, "image");
+    if (!uploadedAvatar) redirect("/settings?error=avatar#profile");
+    newUploads.push(uploadedAvatar);
+  }
+  let uploadedCover = "";
+  if (coverFile instanceof File && coverFile.size > 0) {
+    uploadedCover = await saveUpload(coverFile, "image");
+    if (!uploadedCover) {
+      await deleteUploadsIfUnreferenced(newUploads);
+      redirect("/settings?error=avatar#profile");
+    }
+    newUploads.push(uploadedCover);
+  }
+
+  let removedUploads: string[] = [];
   try {
-    await transaction(async (tx) => {
+    removedUploads = await transaction(async (tx) => {
       await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`user:${username}`);
       if (safeEmail) {
         await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`email:${safeEmail.toLowerCase()}`);
@@ -1493,6 +1552,15 @@ export async function updateProfileSettingsAction(formData: FormData) {
         .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
         .get(username, user.id);
       if (userClash) redirect("/settings?error=username_taken#profile");
+
+      // อ่านรูปเดิมจาก DB ใน transaction (ไม่เชื่อค่าใน session ที่อาจเก่า/มี 2 แท็บชนกัน)
+      const current = await tx
+        .prepare("SELECT avatar_url, cover_url FROM users WHERE id = ? FOR UPDATE")
+        .get<{ avatar_url: string | null; cover_url: string | null }>(user.id);
+      const oldAvatar = (current?.avatar_url ?? "").trim();
+      const oldCover = (current?.cover_url ?? "").trim();
+      const avatarUrl = uploadedAvatar || (removeAvatar ? "" : oldAvatar);
+      const coverUrl = uploadedCover || (removeCover ? "" : oldCover);
 
       await tx.prepare(
         `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
@@ -1517,14 +1585,25 @@ export async function updateProfileSettingsAction(formData: FormData) {
         usernameChangedAt,
         user.id,
       );
+
+      // รูปเก่าที่ถูกแทน/ลบ — จะลบไฟล์จริงหลัง commit เท่านั้น
+      const toRemove: string[] = [];
+      if (oldAvatar && oldAvatar !== avatarUrl) toRemove.push(oldAvatar);
+      if (oldCover && oldCover !== coverUrl) toRemove.push(oldCover);
+      return toRemove;
     });
   } catch (err) {
+    // บันทึกไม่สำเร็จ (รวม redirect ที่ออกจาก transaction) — ลบไฟล์ใหม่ที่เพิ่งอัป
+    await deleteUploadsIfUnreferenced(newUploads);
     const e = err as { code?: string; message?: string };
     if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) {
       redirect("/settings?error=username_taken#profile");
     }
     throw err;
   }
+
+  // ลบรูปเก่าหลัง commit — ผ่าน ref check 6 คอลัมน์ (ไฟล์ที่ยังถูกแถวอื่นอ้างถึงจะไม่ถูกลบ)
+  await deleteUploadsIfUnreferenced(removedUploads);
 
   updateTag("home-feed");
   revalidatePath("/settings");
@@ -1640,21 +1719,46 @@ export async function deleteAccountAction(formData: FormData) {
   const confirm = String(formData.get("confirm") ?? "");
   if (confirm !== user.username) redirect("/settings?error=confirm#danger");
 
+  let uploads: string[] = [];
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) {
       redirect("/settings?error=wrongpass#danger");
     }
-    await deleteAccountData(tx, user.id);
+    uploads = await deleteAccountData(tx, user.id);
   });
   await clearSession();
+  // ลบไฟล์อัปโหลดหลัง commit — ผ่าน ref check 6 คอลัมน์ (ไฟล์ที่แถวอื่นยังอ้างถึงจะไม่ถูกลบ)
+  await deleteUploadsIfUnreferenced(uploads);
   revalidatePath("/");
   redirect("/");
 }
 
-async function deleteAccountData(db: typeof import("@/lib/db").db, del: string) {
+async function deleteAccountData(db: typeof import("@/lib/db").db, del: string): Promise<string[]> {
   const myProjects = "SELECT id FROM projects WHERE author_id = ?";
   const myGames = `SELECT id FROM games WHERE project_id IN (${myProjects})`;
   const myEntries = "SELECT id FROM game_entries WHERE user_id = ?";
+
+  // เก็บ URL ไฟล์อัปโหลดที่จะกำพร้าไว้ก่อนลบแถว (ลบไฟล์จริงหลัง commit เท่านั้น)
+  const uploads: string[] = [];
+  const me = await db
+    .prepare("SELECT avatar_url, cover_url FROM users WHERE id = ?")
+    .get<{ avatar_url: string | null; cover_url: string | null }>(del);
+  if (me?.avatar_url) uploads.push(me.avatar_url);
+  if (me?.cover_url) uploads.push(me.cover_url);
+  const myProjectFiles = await db
+    .prepare("SELECT cover_url, video_url, gallery FROM projects WHERE author_id = ?")
+    .all<{ cover_url: string | null; video_url: string | null; gallery: string | null }>(del);
+  for (const p of myProjectFiles) {
+    if (p.cover_url) uploads.push(p.cover_url);
+    if (p.video_url) uploads.push(p.video_url);
+    uploads.push(...galleryUrls(p.gallery));
+  }
+  const reviewFiles = await db
+    .prepare(
+      "SELECT image_url FROM profile_reviews WHERE (author_id = ? OR target_id = ?) AND image_url IS NOT NULL AND image_url <> ''",
+    )
+    .all<{ image_url: string | null }>(del, del);
+  for (const r of reviewFiles) if (r.image_url) uploads.push(r.image_url);
 
   // ลบข้อมูลที่ไม่ใช่ของเราแต่อ้างถึงโปรเจค/เกมของเราก่อน
   await db
@@ -1726,6 +1830,7 @@ async function deleteAccountData(db: typeof import("@/lib/db").db, del: string) 
     .run(`u:${del}`, del);
   await db.prepare("DELETE FROM projects WHERE author_id = ?").run(del);
   await db.prepare("DELETE FROM users WHERE id = ?").run(del);
+  return uploads;
 }
 
 export async function setThemePreferenceAction(theme: string) {
@@ -1961,12 +2066,18 @@ export async function createProfilePostAction(formData: FormData) {
   }
   if (!body && !image) redirect(`/u/${username}?tab=credit&error=empty`);
 
-  await db
-    .prepare(
-      `INSERT INTO profile_reviews (id, target_id, author_id, stars, body, image_url, created_at)
-       VALUES (?, ?, ?, 5, ?, ?, ?)`,
-    )
-    .run(uid(), target.id, me.id, body, image, now());
+  try {
+    await db
+      .prepare(
+        `INSERT INTO profile_reviews (id, target_id, author_id, stars, body, image_url, created_at)
+         VALUES (?, ?, ?, 5, ?, ?, ?)`,
+      )
+      .run(uid(), target.id, me.id, body, image, now());
+  } catch (err) {
+    // บันทึกไม่สำเร็จ — ลบรูปที่เพิ่งอัป (ถ้ายังไม่มีแถวอ้างถึง)
+    await deleteUploadIfUnreferenced(image);
+    throw err;
+  }
 
   revalidatePath(`/u/${username}`);
   redirect(`/u/${username}?tab=credit`);
@@ -1979,7 +2090,12 @@ export async function deleteProfilePostAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const username = String(formData.get("username") ?? "");
 
+  const post = await db
+    .prepare("SELECT image_url FROM profile_reviews WHERE id = ? AND author_id = ?")
+    .get<{ image_url: string | null }>(id, me.id);
   await db.prepare("DELETE FROM profile_reviews WHERE id = ? AND author_id = ?").run(id, me.id);
+  // ลบไฟล์หลังลบแถวสำเร็จ — ผ่าน ref check (ไฟล์ที่แถวอื่นยังใช้ร่วมอยู่ต้องไม่ลบ)
+  if (post?.image_url) await deleteUploadIfUnreferenced(post.image_url);
   revalidatePath(`/u/${username}`);
   redirect(`/u/${username}?tab=credit`);
 }
