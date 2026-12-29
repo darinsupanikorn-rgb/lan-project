@@ -15,9 +15,10 @@ const KINDS = [
 export default async function FeedbackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sent?: string; error?: string; from?: string }>;
+  searchParams: Promise<{ sent?: string; error?: string; from?: string; to?: string }>;
 }) {
-  const { sent, error, from } = await searchParams;
+  const { sent, error, from, to } = await searchParams;
+  const toAdmin = to === "admin";
   const safeFrom = safeLocalPath(from);
 
   if (sent) {
@@ -43,9 +44,16 @@ export default async function FeedbackPage({
 
   return (
     <main className="narrow">
-      <h1 className="page-title">ส่งความคิดเห็น</h1>
+      <h1 className="page-title">{toAdmin ? "ติดต่อแอดมิน" : "ส่งความคิดเห็น"}</h1>
       <p className="page-sub">
-        เจอปัญหา อะไรติดขัด หรืออยากให้ปรับอะไร บอกเราได้เลย — ส่งได้ทั้งสมาชิกและผู้เยี่ยมชม
+        {toAdmin ? (
+          <>
+            ฝากเรื่องไว้ได้เลย ไม่ต้องมีบัญชี ถ้าอยากให้ตอบกลับ ใส่ช่องทางติดต่อด้วย หรือ{" "}
+            <Link href="/login?next=/contact">เข้าสู่ระบบเพื่อแชท</Link>
+          </>
+        ) : (
+          "เจอปัญหา อะไรติดขัด หรืออยากให้ปรับอะไร บอกเราได้เลย — ส่งได้ทั้งสมาชิกและผู้เยี่ยมชม"
+        )}
       </p>
 
       {error === "missing" && <div className="alert bad">พิมพ์ข้อความก่อนส่งนะ</div>}
@@ -59,7 +67,7 @@ export default async function FeedbackPage({
           <div className="radio-col">
             {KINDS.map((k) => (
               <label className="radio-row" key={k.value}>
-                <input type="radio" name="kind" value={k.value} required />
+                <input type="radio" name="kind" value={k.value} defaultChecked={toAdmin && k.value === "other"} required />
                 <span>
                   <strong>{k.label}</strong>
                 </span>

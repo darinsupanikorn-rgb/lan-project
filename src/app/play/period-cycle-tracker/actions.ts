@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { cleanUgcText } from "@/lib/sanitize";
+import { isRealDay } from "@/lib/day";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -18,7 +19,7 @@ export async function addPeriodAction(formData: FormData) {
   if (!(await allowAttempt("play-write", me.id, await clientIp(), PLAY_WRITE_IP))) return;
 
   const start = String(formData.get("start") ?? "").trim().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return;
+  if (!isRealDay(start)) return;
 
   const note = cleanUgcText(formData.get("note"), 80, { singleLine: true });
 

@@ -185,7 +185,8 @@ export async function registerAction(
 
   const userId = await login(username, password);
   if (userId) revalidatePath("/", "layout");
-  redirect(userId ? "/welcome" : "/login");
+  // สมัครระหว่างทำอะไรค้างอยู่ (เช่น กรอกโปรเจค) → พากลับไปทำต่อ ไม่บังคับตอบแบบสอบถามก่อน
+  redirect(userId ? safeLocalPath(String(formData.get("next") ?? "")) || "/welcome" : "/login");
 }
 
 /* ---------------- แบบสอบถามตอนเข้าแอป ---------------- */

@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: {
   return <AuthFrame
     mode="login"
     title="ยินดีต้อนรับกลับ"
-    subtitle="เข้าสู่ระบบเพื่อกลับไปยัง space ของคุณ"
+    subtitle="ไม่มีบัญชีก็ใช้ลานได้ เข้าสู่ระบบเมื่ออยากลงแอปหรือคุยกับคนอื่น"
     next={next}
   >
     {error === "locked" ? (
@@ -87,6 +87,6 @@ export default async function LoginPage({ searchParams }: {
     </div>
 
     <p className="auth-note">บัญชีทดลองที่ยังไม่มีรหัสผ่าน กรุณาติดต่อผู้ดูแลเพื่อยืนยันเจ้าของบัญชี</p>
-    <Link href="/" className="auth-back-home">← กลับหน้าแรก</Link>
+    <Link href="/" className="auth-back-home">ใช้ต่อโดยไม่เข้าสู่ระบบ</Link>
   </AuthFrame>;
 }

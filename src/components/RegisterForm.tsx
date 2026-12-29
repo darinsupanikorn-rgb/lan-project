@@ -72,6 +72,7 @@ export default function RegisterForm({ githubHref, next }: { githubHref?: string
       )}
 
       <form className="form auth-form" action={formAction} onSubmit={handleSubmit}>
+        <input type="hidden" name="next" value={next ?? ""} />
         <div className="field">
           <label className="field-label" htmlFor="reg-username">ชื่อผู้ใช้</label>
           <div className="auth-input">

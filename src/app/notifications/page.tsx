@@ -1,5 +1,5 @@
+import GuestGate from "@/components/GuestGate";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { notificationsFor } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 import { timeAgo } from "@/lib/format";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const me = await getCurrentUser();
-  if (!me) redirect("/login?next=/notifications");
+  if (!me) return <GuestGate title="การแจ้งเตือน" text="ที่นี่จะบอกเมื่อมีคนถูกใจ คอมเมนต์ หรือติดตามคุณ" next="/notifications" />;
 
   const items = await notificationsFor(me.id);
 

@@ -332,7 +332,7 @@ export default function AppShell({
         </nav>
 
         {/* การ์ดเอกลักษณ์ท้ายเมนู: ชวนคนที่มีทางแก้มาลงโปรเจค */}
-        <Link href={user ? "/new" : "/login"} className="side-brand">
+        <Link href="/new" className="side-brand">
           <span className="sb-kicker">มีทางแก้?</span>
           <span className="sb-title">ลงโปรเจคฟรี ให้คนที่เจอปัญหาเจอคุณ</span>
           <span className="sb-note">เขียนเอง หรือให้ AI ช่วย — ลานไม่ถาม</span>

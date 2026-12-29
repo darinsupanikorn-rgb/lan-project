@@ -31,11 +31,11 @@ export default function LoginRequiredModal() {
         className="login-modal-card"
         role="dialog"
         aria-modal="true"
-        aria-label="เข้าสู่ระบบเพื่อใช้ฟีเจอร์นี้"
+        aria-label="ต้องเข้าสู่ระบบ"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2>เข้าสู่ระบบเพื่อใช้ฟีเจอร์นี้</h2>
-        <p>กดถูกใจ ติดตาม รีโพสต์ หรือแสดงความคิดเห็นได้ทันทีหลังเข้าสู่ระบบ</p>
+        <h2>อันนี้ต้องมีบัญชี</h2>
+        <p>ถูกใจ ติดตาม และคอมเมนต์ ต้องรู้ว่าใครเป็นคนกด ส่วนอย่างอื่นใช้ต่อได้เลย</p>
         <div className="login-modal-actions">
           <Link
             className="btn primary"
@@ -45,7 +45,7 @@ export default function LoginRequiredModal() {
             เข้าสู่ระบบ
           </Link>
           <button className="btn ghost" type="button" onClick={() => setNext(null)}>
-            ปิด
+            ดูต่อ ไม่เข้าสู่ระบบ
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { cleanUgcText } from "@/lib/sanitize";
+import { isRealDay } from "@/lib/day";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -21,7 +22,8 @@ export async function addStudyTaskAction(formData: FormData) {
   if (!title) return;
 
   const subject = cleanUgcText(formData.get("subject"), 40, { singleLine: true });
-  const due = String(formData.get("due") ?? "").trim().slice(0, 10);
+  const dueRaw = String(formData.get("due") ?? "").trim();
+  const due = isRealDay(dueRaw) ? dueRaw : "";
   const minsRaw = Number(formData.get("minutes") ?? 30);
   const minutes = Number.isFinite(minsRaw) ? Math.min(600, Math.max(5, Math.round(minsRaw))) : 30;
 

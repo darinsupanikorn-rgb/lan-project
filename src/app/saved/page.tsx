@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import GuestGate from "@/components/GuestGate";
 import ProjectCard from "@/components/ProjectCard";
 import { savedProjects } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SavedPage() {
   const me = await getCurrentUser();
-  if (!me) redirect("/login?next=/saved");
+  if (!me) return <GuestGate title="บันทึกไว้" text="เข้าสู่ระบบแล้วกดหัวใจที่แอปไหน แอปนั้นจะมาอยู่ที่นี่" next="/saved" />;
 
   const projects = await savedProjects(me.id);
 

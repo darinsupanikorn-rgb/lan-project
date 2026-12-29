@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import {
   createMediaUploadAction,
@@ -52,6 +53,7 @@ const LAST = STEPS.length - 1;
 /** error จากเซิร์ฟเวอร์/ฟอร์ม → ขั้นที่ต้องกลับไปแก้ */
 const ERROR_STEP: Record<string, number> = {
   title: 0, tagline: 0, missing: 0, claim: 0, description: 1, desc: 1,
+  cap: LAST, project_slow: LAST,
   liveUrl: 2, repoUrl: 2, videoUrl: 2, cover: 2, video: 2, url: 2, videourl: 2, upload: 2, slow: 2,
 };
 
@@ -65,6 +67,37 @@ const GRADIENTS: { key: string; label: string }[] = [
   { key: "g7", label: "น้ำเงินเทา" },
   { key: "g8", label: "ฟ้าเขียวทะเล" },
 ];
+
+const DRAFT_KEY = "lan-project-draft";
+type Draft = ProjectFormValues & { hadFile: boolean };
+
+function keepDraft(draft: Draft): boolean {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, at: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** อ่านแล้วลบทันที — ร่างใช้ครั้งเดียว และทิ้งถ้าเกิน 1 วัน (กันคนอื่นที่ใช้เครื่องเดียวกันเจอ) */
+function takeDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    localStorage.removeItem(DRAFT_KEY);
+    const d = JSON.parse(raw ?? "null") as Record<string, unknown> | null;
+    if (!d || typeof d.at !== "number" || Date.now() - d.at > 86_400_000) return null;
+    const text = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
+    return {
+      title: text("title"), tagline: text("tagline"), description: text("description"), problem: text("problem"),
+      category: text("category") || "เครื่องมือ", status: text("status") || "live", gradient: text("gradient") || "g1",
+      liveUrl: text("liveUrl"), repoUrl: text("repoUrl"), videoUrl: text("videoUrl"), tech: text("tech"),
+      hadFile: d.hadFile === true,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export type ProjectFormUser = {
   username: string;
@@ -86,8 +119,10 @@ export default function ProjectForm({
   initial: ProjectFormValues;
   existingCoverUrl?: string;
   categories: string[];
-  currentUser: ProjectFormUser;
+  /** ไม่มี = ผู้เยี่ยมชม: กรอกได้ครบทุกขั้น แล้วค่อยเข้าสู่ระบบตอนเผยแพร่ */
+  currentUser: ProjectFormUser | null;
 }) {
+  const router = useRouter();
   const action = mode === "edit" ? updateProjectAction : createProjectAction;
   const [state, formAction, isPending] = useActionState<ProjectFormState, FormData>(action, null);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -155,6 +190,35 @@ export default function ProjectForm({
     }
   }
 
+  /* ── ร่างในเครื่อง: เก็บเฉพาะข้อความ (ไฟล์ต้องเลือกใหม่) ─────────────── */
+  const [restored, setRestored] = useState<"" | "text" | "file">("");
+  useEffect(() => {
+    if (mode !== "create" || !currentUser) return;
+    const draft = takeDraft();
+    if (!draft) return;
+    // อ่าน localStorage ได้หลัง hydrate เท่านั้น จึงต้องตั้งค่าในนี้
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setTitle(draft.title);
+    setTagline(draft.tagline);
+    setProblem(draft.problem);
+    setDescription(draft.description);
+    setStatus(draft.status);
+    setGradient(draft.gradient);
+    setLiveUrl(draft.liveUrl);
+    setRepoUrl(draft.repoUrl);
+    setVideoUrl(draft.videoUrl);
+    setTech(draft.tech);
+    if (categories.includes(draft.category)) setCategory(draft.category);
+    else {
+      setCatMode("custom");
+      setCustomCategory(draft.category);
+    }
+    setStep(draft.hadFile ? 2 : LAST);
+    setRestored(draft.hadFile ? "file" : "text");
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- คืนร่างครั้งเดียวตอนเปิดหน้า
+  }, []);
+
   function onCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current);
@@ -209,9 +273,22 @@ export default function ProjectForm({
       return;
     }
 
-    // มีไฟล์แนบ → อัปตรงขึ้น Storage ก่อน แล้วค่อยส่งฟอร์มพร้อมชื่อไฟล์ (ไม่ส่งตัวไฟล์ผ่านเซิร์ฟเวอร์)
     const form = e.currentTarget;
     const data = new FormData(form);
+
+    if (!currentUser) {
+      e.preventDefault();
+      const hadFile = ["cover", "video"].some((f) => (data.get(f) as File | null)?.size);
+      const kept = keepDraft({
+        title, tagline, description, problem, category: finalCategory, status, gradient,
+        liveUrl, repoUrl, videoUrl, tech, hadFile,
+      });
+      if (kept) router.push("/login?next=/new");
+      else setClientErrors({ claim: "เบราว์เซอร์นี้เก็บร่างไม่ได้ เข้าสู่ระบบก่อนแล้วค่อยกรอกนะ ไม่งั้นข้อความจะหาย" });
+      return;
+    }
+
+    // มีไฟล์แนบ → อัปตรงขึ้น Storage ก่อน แล้วค่อยส่งฟอร์มพร้อมชื่อไฟล์ (ไม่ส่งตัวไฟล์ผ่านเซิร์ฟเวอร์)
     const files = (["cover", "video"] as const)
       .map((field) => ({ field, file: data.get(field) }))
       .filter((x): x is { field: "cover" | "video"; file: File } => x.file instanceof File && x.file.size > 0);
@@ -252,7 +329,7 @@ export default function ProjectForm({
     id: "preview",
     slug: "preview",
     author: {
-      ...currentUser,
+      ...(currentUser ?? { username: "", name: "คุณ", initial: "ค", avatar: ["#2251e8", "#12a065"] }),
       avatarUrl: "",
       coverUrl: "",
     } as ProjectView["author"],
@@ -289,6 +366,11 @@ export default function ProjectForm({
   return (
     <>
       {topError && <div className="alert bad" role="alert">{topError}</div>}
+      {restored && !topError && (
+        <div className="alert ok" role="status">
+          {restored === "file" ? "ที่กรอกไว้ยังอยู่ครบ เหลือเลือกรูปหรือวิดีโออีกครั้ง" : "ที่กรอกไว้ยังอยู่ครบ ตรวจแล้วกดเผยแพร่ได้เลย"}
+        </div>
+      )}
 
       <form className="form pf" action={formAction} onSubmit={handleSubmit} noValidate>
         {mode === "edit" && slug && <input type="hidden" name="slug" value={slug} />}
@@ -442,8 +524,14 @@ export default function ProjectForm({
         </div>
 
         <div className="pf-step pf-review" hidden={step !== LAST}>
-          <ProjectCard project={previewProject} />
-          {mode === "create" && <p>กดเผยแพร่แล้ว ทีมงานจะตรวจก่อน จากนั้นคนอื่นถึงจะเห็น</p>}
+          <ProjectCard project={previewProject} preview />
+          {mode === "create" && (
+            <p>
+              {currentUser
+                ? "กดเผยแพร่แล้ว ทีมงานจะตรวจก่อน จากนั้นคนอื่นถึงจะเห็น"
+                : "ขั้นสุดท้ายต้องเข้าสู่ระบบ จะได้รู้ว่าเป็นผลงานใคร ที่กรอกไว้ไม่หาย"}
+            </p>
+          )}
         </div>
 
         <div className="pf-nav">
@@ -459,7 +547,7 @@ export default function ProjectForm({
             </button>
           ) : (
             <PendingSubmit key="send" pendingLabel="กำลังบันทึก…">
-              {mode === "edit" ? "บันทึก" : "เผยแพร่โปรเจค"}
+              {mode === "edit" ? "บันทึก" : currentUser ? "เผยแพร่โปรเจค" : "เข้าสู่ระบบแล้วเผยแพร่"}
             </PendingSubmit>
           ))}
         </div>
