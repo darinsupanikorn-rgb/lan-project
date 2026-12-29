@@ -53,6 +53,8 @@ export const REPORT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
 export const FEEDBACK_IP: WindowPolicy = { max: 10, windowSec: 60 * 60 };
 /** ถูกใจ (โปรเจค/คอมเมนต์): 120 ครั้ง/ชั่วโมง ต่อ IP */
 export const LIKE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+/** นับยอดเข้าชม/เข้าเล่นโปรเจค: 300 ครั้ง/ชั่วโมง ต่อ IP ต่อประเภทสำหรับผู้ชมใหม่ (refresh ซ้ำไม่หัก เพื่อรับเครือข่ายโรงเรียน/CGNAT) */
+export const PING_IP: WindowPolicy = { max: 300, windowSec: 60 * 60 };
 /** เขียนข้อมูลในมินิเกม (โพสต์/ตลาด/ตารางเรียน/จองห้อง): 120 ครั้ง/ชั่วโมง ต่อ IP */
 export const PLAY_WRITE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
 /** บันทึกผลมินิเกมประจำสัปดาห์: 6 ความพยายาม/ชั่วโมง ต่อผู้ใช้+IP และจำกัดบันทึกสำเร็จ 3 ครั้ง/วัน */

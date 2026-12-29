@@ -1,6 +1,12 @@
 import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  VISITOR_COOKIE,
+  createSignedVisitorId,
+  verifySignedVisitorId,
+  visitorCookieOptions,
+} from "@/lib/visitor-id";
 
 /**
  * โหมดเดโมชั่วคราว (DEMO_LOCK=1):
@@ -31,7 +37,6 @@ function isLocalHost(host: string): boolean {
     const close = t.indexOf("]");
     return close > 0 && t.slice(1, close) === "::1";
   }
-  // bracketless IPv6 มี ':' มากกว่า 1 ตัว; IPv4 + port มี ':' แค่ 1 ตัว
   if (t.split(":").length > 2) return t === "::1";
   const h = t.split(":")[0];
   return h === "localhost" || h === "127.0.0.1";
@@ -40,10 +45,9 @@ function isLocalHost(host: string): boolean {
 /**
  * สร้าง Content-Security-Policy แบบ Nonce ต่อคำขอ:
  * - ตัด 'unsafe-inline' และ 'unsafe-eval' ออกจาก script-src บน Production
- * - Next.js 16 จะอ่าน nonce จาก Content-Security-Policy ของ request headers ไปใส่ใน <script> ของ framework อัตโนมัติ
+ * - Next.js 16 อ่าน nonce จาก Content-Security-Policy ของ request headers ไปใส่ใน <script> ของ framework อัตโนมัติ
  * - ใส่ 'wasm-unsafe-eval' เพื่อให้ WASM ของเกมคณิต (mathQuestions.ts) compile ได้โดยไม่ต้องเปิด eval ของ JS
- * - หน้า /demos/* เป็นไฟล์ HTML static ที่แยกไฟล์ .js ออกมาแล้ว อนุญาต 'self' และ cdnjs (ส่งออก PDF)
- *   แต่ยังใส่ 'nonce-...' ไว้ด้วย เพราะ route นี้ถูกใช้แม้ตอน rewrite ไปหน้า /locked หรือ 404 ซึ่งเป็น Next HTML ที่ต้องมี nonce
+ * - /demos/* ใส่ 'nonce-...' ไว้ด้วยเผื่อ route ถูกใช้ rewrite ไปหน้า /locked หรือ 404 ซึ่งเป็น Next HTML
  */
 function buildCsp(nonce: string, pathname: string, isLocal: boolean): string {
   const isProd = process.env.NODE_ENV === "production";
@@ -70,6 +74,19 @@ function buildCsp(nonce: string, pathname: string, isLocal: boolean): string {
   ].join("; ");
 }
 
+/** ออกคุกกี้ sila_vid แบบเซ็น HMAC เฉพาะตอนเปิดหน้าเว็บด้วย GET (สคริปต์ยิง POST ตรงจะไม่มีคุกกี้นี้) */
+function ensureVisitorCookie(req: NextRequest, res: NextResponse): NextResponse {
+  if (req.method !== "GET") return res;
+  if (req.headers.get("next-router-prefetch") || req.headers.get("purpose") === "prefetch") {
+    return res;
+  }
+  const existing = req.cookies.get(VISITOR_COOKIE)?.value;
+  if (!verifySignedVisitorId(existing)) {
+    res.cookies.set(VISITOR_COOKIE, createSignedVisitorId(), visitorCookieOptions());
+  }
+  return res;
+}
+
 export function proxy(req: NextRequest) {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
   const local = isLocalHost(host || req.nextUrl.hostname);
@@ -83,6 +100,7 @@ export function proxy(req: NextRequest) {
     }
   }
 
+  // คำนวณ nonce/CSP ครั้งเดียวก่อนแยก branch DEMO_LOCK เพื่อให้ทุก response (ทั้งปกติ, lock bypass, ไปถึง /locked) มี CSP nonce ครบ
   const { pathname, searchParams } = req.nextUrl;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, pathname, local);
@@ -94,7 +112,7 @@ export function proxy(req: NextRequest) {
   if (process.env.DEMO_LOCK !== "1") {
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", csp);
-    return res;
+    return ensureVisitorCookie(req, res);
   }
 
   const key = process.env.DEMO_LOCK_KEY;
@@ -114,7 +132,7 @@ export function proxy(req: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 12,
     });
-    return res;
+    return ensureVisitorCookie(req, res);
   }
 
   const passed = !!passValue && req.cookies.get(PASS_COOKIE)?.value === passValue;
@@ -122,7 +140,7 @@ export function proxy(req: NextRequest) {
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", csp);
     if (!passed) res.headers.set("X-Robots-Tag", "noindex");
-    return res;
+    return ensureVisitorCookie(req, res);
   }
 
   const res = NextResponse.rewrite(new URL("/locked", req.url), {
@@ -130,7 +148,7 @@ export function proxy(req: NextRequest) {
   });
   res.headers.set("Content-Security-Policy", csp);
   res.headers.set("X-Robots-Tag", "noindex");
-  return res;
+  return ensureVisitorCookie(req, res);
 }
 
 export const config = {
