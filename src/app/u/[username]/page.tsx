@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/components/Avatar";
+import { Motif } from "@/components/Brand";
 import EmptyProjects from "@/components/EmptyProjects";
 import FollowButton from "@/components/FollowButton";
 import ProjectCard from "@/components/ProjectCard";
@@ -119,102 +120,86 @@ export default async function ProfilePage({
 
   return (
     <main className="profile profile-clean">
-      <section className={`profile-intro ${dev.coverUrl ? "has-cover" : ""}`} aria-label="ข้อมูลโปรไฟล์">
-        {dev.coverUrl && (
-          <div className="profile-cover-media">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+      <section className="profile-intro" aria-label="ข้อมูลโปรไฟล์">
+        <div className={`profile-cover-media ${dev.coverUrl ? "" : "is-blank"}`}>
+          {dev.coverUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img src={dev.coverUrl} alt={`หน้าปกของ ${dev.name}`} />
-            {isMine && <Link className="cover-edit" href="/settings">แก้ไขหน้าปก</Link>}
-          </div>
-        )}
+          ) : (
+            <Motif name="prasat" />
+          )}
+          {isMine && (
+            <Link className="cover-edit" href="/settings" aria-label={dev.coverUrl ? "แก้ไขหน้าปก" : "เพิ่มหน้าปก"}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z" />
+                <circle cx="12" cy="13" r="3.4" />
+              </svg>
+            </Link>
+          )}
+        </div>
         <div className="profile-summary">
-          <div className="prof-head">
+          <div className="prof-top">
             <Avatar user={dev} className="avatar" />
-            <div className="profile-identity">
-              <div className="name-row">
-                <h1>{dev.name}</h1>
-                {dev.verified && <span className="verified" title="ยืนยันแล้ว">✓</span>}
-                {isMine && (
-                  <Link className="profile-settings" href="/settings" aria-label="ตั้งค่าโปรไฟล์">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                      <path d="m9 3-.7 2.3-2 .9L4 5.7 2.5 8.3 4 10v4l-1.5 1.7L4 18.3l2.3-.5 2 .9L9 21h6l.7-2.3 2-.9 2.3.5 1.5-2.6L20 14v-4l1.5-1.7L20 5.7l-2.3.5-2-.9L15 3Z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  </Link>
-                )}
-              </div>
-              <p className="profile-handle">@{dev.username}</p>
-              <div className="stats">
-                <Link href={`/u/${dev.username}?tab=projects`}><b>{dev.projects}</b><span>ผลงาน</span></Link>
-                <span><b>{dev.followers}</b><span>ผู้ติดตาม</span></span>
-                <span><b>{dev.following}</b><span>กำลังติดตาม</span></span>
-              </div>
-              {dev.bio && <p className="bio">{dev.bio}</p>}
+            <div className="prof-actions">
+              {isMine ? (
+                <Link className="btn soft" href="/settings">แก้ไขโปรไฟล์</Link>
+              ) : (
+                <>
+                  <Link className="btn soft" href={`/chat/${dev.username}`}>ส่งข้อความ</Link>
+                  <FollowButton username={dev.username} following={following} guest={!me} />
+                </>
+              )}
             </div>
           </div>
-          <div className="prof-actions">
-            {isMine ? (
-              <>
-                <Link className="btn soft" href="/settings">แก้ไขโปรไฟล์</Link>
-                <Link className="btn soft" href="/new">ลงโปรเจค</Link>
-              </>
-            ) : (
-              <>
-                <FollowButton username={dev.username} following={following} guest={!me} />
-                <Link className="btn soft" href={`/chat/${dev.username}`}>ส่งข้อความ</Link>
-              </>
-            )}
+          <div className="name-row">
+            <h1>{dev.name}</h1>
+            {dev.verified && <span className="verified" title="ยืนยันแล้ว">✓</span>}
+          </div>
+          <p className="profile-handle">@{dev.username}</p>
+          {dev.bio && <p className="bio">{dev.bio}</p>}
+          <div className="stats">
+            <span><b>{dev.followers.toLocaleString("th-TH")}</b> ผู้ติดตาม</span>
+            <span><b>{dev.following.toLocaleString("th-TH")}</b> กำลังติดตาม</span>
           </div>
         </div>
       </section>
 
-      {/* ---------- TABS: ผลงาน / รีโปรเจค ---------- */}
+      {/* ---------- TABS ---------- */}
       <nav className="tabs profile-tabs" aria-label="ส่วนต่าง ๆ ของโปรไฟล์">
-        <Link
-          href={`/u/${dev.username}?tab=projects`}
-          className={activeTab === "projects" ? "on" : ""}
-          aria-current={activeTab === "projects" ? "page" : undefined}
-          scroll={false}
-        >
-          <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-          ผลงาน<span className="n">{own.length}</span>
-        </Link>
-        <Link
-          href={`/u/${dev.username}?tab=forks`}
-          className={activeTab === "forks" ? "on" : ""}
-          aria-current={activeTab === "forks" ? "page" : undefined}
-          scroll={false}
-        >
-          <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3" /></svg>
-          รีโปรเจค<span className="n">{forked.length}</span>
-        </Link>
-        <Link
-          href={`/u/${dev.username}?tab=credit`}
-          className={activeTab === "credit" ? "on" : ""}
-          aria-current={activeTab === "credit" ? "page" : undefined}
-          scroll={false}
-        >
-          <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z" /></svg>
-          เครดิต<span className="n">{creditCount}</span>
-        </Link>
-        <Link
-          href={`/u/${dev.username}?tab=about`}
-          className={activeTab === "about" ? "on" : ""}
-          aria-current={activeTab === "about" ? "page" : undefined}
-          scroll={false}
-        >
-          <svg className="profile-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>
-          เกี่ยวกับ
-        </Link>
+        {(
+          [
+            ["projects", "ผลงาน", own.length],
+            ["forks", "รีโปรเจค", forked.length],
+            ["credit", "เครดิต", creditCount],
+            ["about", "เกี่ยวกับ", 0],
+          ] as const
+        ).map(([key, label, n]) => (
+          <Link
+            key={key}
+            href={`/u/${dev.username}?tab=${key}`}
+            className={activeTab === key ? "on" : ""}
+            aria-current={activeTab === key ? "page" : undefined}
+            scroll={false}
+          >
+            {label}
+            {n > 0 && <span className="n">{n}</span>}
+          </Link>
+        ))}
       </nav>
 
       {/* ---------- PROJECTS ---------- */}
       {activeTab === "projects" && (
         <section className="sec" id="projects" data-reveal suppressHydrationWarning>
-
-
           {own.length === 0 ? (
-            <EmptyProjects compact canCreate={isMine} />
+            isMine ? (
+              <div className="prof-empty">
+                <b>ลงผลงานชิ้นแรกของคุณ</b>
+                <p>เคยทำอะไรไว้แก้ปัญหาตัวเองไหม ลงได้เลย แม้ยังเป็นแค่ไอเดีย</p>
+                <Link className="btn primary" href="/new">ลงโปรเจค</Link>
+              </div>
+            ) : (
+              <EmptyProjects compact />
+            )
           ) : (
             <div className="grid">
               {own.map((p) => (

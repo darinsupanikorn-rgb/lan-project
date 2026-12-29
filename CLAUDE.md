@@ -66,4 +66,4 @@ Guest feeds use `unstable_cache` tagged `home-feed`, `projects` and `ranks`. Mut
 - `/api/cron/storage-gc` is a dry run unless called with `?apply=1`, and is deliberately not scheduled in `vercel.json`.
 
 ### Styling
-Global CSS is layered by import order in `src/app/layout.tsx`: `globals` → `community` → `compact` → `calm` → `brand`. Later files override earlier ones, so check them before editing a rule in `globals.css`. Dark mode uses `[data-theme="dark"]`.
+Global CSS is layered by import order in `src/app/layout.tsx`: `globals` → `community` → `compact` → `calm` → `brand` → `desk`. Later files override earlier ones, so check them before editing a rule in `globals.css`. Dark mode uses `[data-theme="dark"]`.

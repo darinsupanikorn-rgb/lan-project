@@ -11,6 +11,9 @@ export default function HelpPage() {
           <Link className="btn ab-btn" href="/?tour=1">
             เปิดทัวร์นำทางอีกครั้ง
           </Link>
+          <Link className="btn ab-btn" href="/contact">
+            ติดต่อแอดมิน
+          </Link>
         </div>
       </PageBanner>
     <main className="narrow help-page">

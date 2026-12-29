@@ -18,11 +18,8 @@ export default async function NewProjectPage() {
   if (!categories.includes("เครื่องมือ")) categories.unshift("เครื่องมือ");
 
   return (
-    <main className="narrow">
+    <main className="narrow pf-page">
       <h1 className="page-title">ลงโปรเจค</h1>
-      <p className="page-sub">
-        เล่าให้คนอื่นรู้ว่ามันแก้อะไร — บรรทัด “ทำอะไรได้บ้าง” สำคัญที่สุด
-      </p>
 
       <ProjectForm
         mode="create"

@@ -1728,6 +1728,8 @@ export async function currentGame(viewerId?: string | null): Promise<GameView> {
 export type Conversation = {
   user: UserView;
   last: string;
+  /** ข้อความล่าสุดเป็นของเราเอง */
+  lastMine: boolean;
   lastAt: string;
   unread: number;
 };
@@ -1758,7 +1760,7 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
   ]);
 
   const blocked = new Set(blockedRows.map((r) => r.other));
-  const summaryMap = new Map<string, { last: string; lastAt: string; unread: number }>();
+  const summaryMap = new Map<string, { last: string; lastMine: boolean; lastAt: string; unread: number }>();
 
   for (const r of rows) {
     if (blocked.has(r.other)) continue;
@@ -1769,6 +1771,7 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
     }
     summaryMap.set(r.other, {
       last: r.body,
+      lastMine: r.from_id === userId,
       lastAt: r.created_at,
       unread: r.from_id !== userId && !r.read_at ? 1 : 0,
     });
@@ -1782,6 +1785,7 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
     out.push({
       user: other,
       last: info.last,
+      lastMine: info.lastMine,
       lastAt: info.lastAt,
       unread: info.unread,
     });

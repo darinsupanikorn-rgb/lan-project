@@ -5,6 +5,7 @@ import FollowButton from "@/components/FollowButton";
 import ChatRoom from "@/components/ChatRoom";
 import { toggleBlockAction, reportUserAction } from "@/app/actions";
 import { didIBlock, getUserByUsername, isBlocked, isFollowing, messagesWith } from "@/lib/queries";
+import { getContactAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -44,47 +45,42 @@ export default async function ChatThreadPage({
   if (!other) notFound();
 
   // ทักได้ทุกคน — ต้องติดตามคู่สนทนาก่อน (ฝั่งเดียวพอ ไม่ต้อง mutual)
-  const [messages, iBlocked, blockedAny, iFollow] = await Promise.all([
+  const [messages, iBlocked, blockedAny, iFollow, admin] = await Promise.all([
     messagesWith(me.id, other.id),
     didIBlock(me.id, other.id),
     isBlocked(me.id, other.id),
     isFollowing(me.id, other.id),
+    getContactAdmin(),
   ]);
 
+  // ทักแอดมินได้เลยไม่ต้องติดตาม และแอดมินตอบคนที่ทักมาก่อนได้ (กฎเดียวกับ sendMessageAction)
+  const toAdmin = admin?.id === other.id;
+  const canChat = iFollow || toAdmin || (admin?.id === me.id && messages.some((m) => !m.mine));
+
   return (
-    <main className="chat-fs chat-thread-page">
+    <main className="chat-fs cr chat-thread-page">
       <div className="chat-fs-inner">
-      <div className="chat-head">
-        <Link href="/chat" className="chat-exit" aria-label="ออกจากแชท">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <header className="cr-head">
+        <Link href="/chat" className="cr-btn" aria-label="กลับไปหน้าแชท">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />
           </svg>
-          <span>ออก</span>
         </Link>
-        <Avatar user={other} />
-        <div className="chat-head-meta">
-          <div className="chat-head-name">{other.name}</div>
-          <div className="chat-head-handle">@{other.username}</div>
-        </div>
-        <Link className="btn soft chat-profile" href={`/u/${other.username}`} aria-label="ดูโปรไฟล์" title="ดูโปรไฟล์">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="8" r="3.5" />
-            <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
-          </svg>
+        <Link href={`/u/${other.username}`} className="cr-who">
+          <Avatar user={other} className="cx-av" />
+          <span className="cx-main">
+            <b>{other.name}{toAdmin && <em>แอดมิน</em>}</b>
+            <small>@{other.username}</small>
+          </span>
         </Link>
-      </div>
-
-      {reported && (
-        <div className="alert ok">
-          ได้รับรายงานแล้ว ทีมงานจะตรวจสอบ — ถ้าผู้ใช้ถูกตัดคะแนนความประพฤติจนต่ำกว่า 50
-          ระบบจะระงับการใช้งานบัญชีนั้น
-        </div>
-      )}
-
-      <details className="chat-mod">
-        <summary>⚙ บล็อก / รายงาน</summary>
-
-        <div className="chat-mod-body">
+        <details className="cr-menu">
+          <summary className="cr-btn" aria-label="ตัวเลือกเพิ่มเติม">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" />
+            </svg>
+          </summary>
+          <div className="cr-pop">
+            <Link className="btn soft" href={`/u/${other.username}`}>ดูโปรไฟล์</Link>
           <form action={toggleBlockAction}>
             <input type="hidden" name="username" value={other.username} />
             <button className="btn soft" type="submit">
@@ -104,8 +100,16 @@ export default async function ChatThreadPage({
               รายงาน
             </button>
           </form>
+          </div>
+        </details>
+      </header>
+
+      {reported && (
+        <div className="alert ok">
+          ได้รับรายงานแล้ว ทีมงานจะตรวจสอบ — ถ้าผู้ใช้ถูกตัดคะแนนความประพฤติจนต่ำกว่า 50
+          ระบบจะระงับการใช้งานบัญชีนั้น
         </div>
-      </details>
+      )}
 
       <section className="chat-panel">
         {blockedAny ? (
@@ -114,7 +118,7 @@ export default async function ChatThreadPage({
               ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
               : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
           </div>
-        ) : !iFollow ? (
+        ) : !canChat ? (
           <div className="chat-blocked">
             ติดตาม {other.name} ก่อนเพื่อเริ่มแชท
             <div className="chat-mutual-action">
@@ -126,6 +130,7 @@ export default async function ChatThreadPage({
             key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
             to={other.username}
             initial={messages}
+            starters={toAdmin ? ["แจ้งปัญหาการใช้งาน", "ถามเรื่องตรวจโปรเจค", "ขอความช่วยเหลือเรื่องบัญชี"] : undefined}
             other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
           />
         )}
