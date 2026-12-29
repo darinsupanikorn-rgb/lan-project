@@ -58,6 +58,13 @@ export const PLAY_WRITE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
 /** บันทึกผลมินิเกมประจำสัปดาห์: 6 ความพยายาม/ชั่วโมง ต่อผู้ใช้+IP และจำกัดบันทึกสำเร็จ 3 ครั้ง/วัน */
 export const GAME_SUBMIT_IP: WindowPolicy = { max: 6, windowSec: 60 * 60 };
 export const GAME_DAILY_SAVE_MAX = 3;
+/** อัปโหลดรูป/วิดีโอ (รวมทั้งตั๋ว signed URL และไฟล์แนบตรงในโปรไฟล์/โปรเจค): 20 ไฟล์/ชั่วโมง และ 60 ไฟล์/วัน ต่อผู้ใช้, 120 ไฟล์/ชั่วโมง ต่อ IP (รองรับผู้ใช้หลายคนใน Wi-Fi โรงเรียนเดียวกัน) */
+export const UPLOAD_USER: WindowPolicy = { max: 20, windowSec: 60 * 60 };
+export const UPLOAD_USER_DAILY: WindowPolicy = { max: 60, windowSec: 24 * 60 * 60 };
+export const UPLOAD_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+/** สร้างโปรเจคใหม่: 10 โปรเจค/ชั่วโมง ต่อผู้ใช้ และเพดานสะสมไม่เกิน 50 โปรเจคต่อบัญชี */
+export const PROJECT_CREATE_USER: WindowPolicy = { max: 10, windowSec: 60 * 60 };
+export const MAX_PROJECTS_PER_USER = 50;
 
 /** คีย์ของตัวนับ: sha256(kind|id|ip) แบบ normalize ชื่อผู้ใช้/อีเมลเป็นตัวพิมพ์เล็ก */
 export function attemptHash(kind: string, id: string, ip: string): string {

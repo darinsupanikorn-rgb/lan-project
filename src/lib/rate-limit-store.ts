@@ -60,28 +60,68 @@ export type WindowCheck = {
 
 /**
  * จองโควต้าแบบ atomic สำหรับ rate limit แบบหน้าต่างเวลา (รองรับหลายคีย์พร้อมกัน เช่น IP + username + email):
- * - ล็อก pg_advisory_xact_lock ทุกคีย์ตามลำดับตัวอักษร (กัน deadlock 100%)
- * - ตรวจทุกคีย์ใน transaction เดียวกัน หากคีย์ใดเต็มแล้วจะคืน false ทันทีโดยไม่บันทึกแถวเพิ่ม
- * - หากผ่านทุกคีย์จึง INSERT บันทึกทุกคีย์พร้อมกัน ป้องกันการยิงคำขอพร้อมกันหลายครั้ง (concurrent burst) ทะลุเพดาน
+ * - dedupe คีย์ซ้ำในชุดเดียว แล้วล็อก pg_advisory_xact_lock ทุกคีย์ตามลำดับคงที่ (กัน deadlock)
+ * - lock_timeout = 750ms: ถ้าคิวล็อกยาว/เกิด lock contention ให้คืน false (ระบบตอบ slow) แทนที่จะถือ
+ *   pool connection (pool max = 5) ค้างรอล็อกจนผู้ใช้ปกติเจอ 500 ทั้ง instance
+ * - รวม lock / count / insert เป็นคำสั่งละครั้งเดียว (ลด round-trip ขณะยึดล็อกจาก ~11 เหลือ ~5)
+ * - คืน true = ทุกคีย์ยังไม่เต็มและบันทึกครบ · false = คีย์ใดเต็มหรือติดล็อกช้า (ไม่บันทึกแถวเพิ่มแบบ all-or-nothing)
  */
 export async function reserveWindowAttempts(checks: WindowCheck[]): Promise<boolean> {
-  if (checks.length === 0) return true;
-  const lockKeys = Array.from(new Set(checks.map((c) => c.keyHash))).sort();
-  return transaction(async (tx) => {
-    for (const lockKey of lockKeys) {
-      await tx.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").get(lockKey);
-    }
-    for (const { keyHash, kind, policy } of checks) {
-      const { n } = await countOn(tx, keyHash, kind, policy.windowSec);
-      if (n >= policy.max) return false;
-    }
-    for (const { keyHash, kind } of checks) {
+  const unique = new Map<string, WindowCheck>();
+  for (const c of checks) {
+    const k = `${c.kind}\u0000${c.keyHash}`;
+    if (!unique.has(k)) unique.set(k, c);
+  }
+  const list = [...unique.values()];
+  if (list.length === 0) return true;
+
+  const lockKeys = Array.from(new Set(list.map((c) => c.keyHash))).sort();
+  const khArr = list.map((c) => c.keyHash);
+  const kindArr = list.map((c) => c.kind);
+  const winArr = list.map((c) => c.policy.windowSec);
+
+  try {
+    return await transaction(async (tx) => {
+      await tx.exec("SET LOCAL lock_timeout = '750ms'");
+      // ล็อกทุกคีย์ในคำสั่งเดียวตามลำดับ WITH ORDINALITY (เรียง lockKeys มาแล้ว)
       await tx
-        .prepare("INSERT INTO login_attempts (key_hash, kind) VALUES (?, ?)")
-        .run(keyHash, kind);
+        .prepare(
+          "SELECT pg_advisory_xact_lock(hashtextextended(u.k, 0)) FROM unnest(?::text[]) WITH ORDINALITY AS u(k, ord) ORDER BY u.ord",
+        )
+        .all(lockKeys);
+
+      // นับทุกคีย์พร้อม windowSec เฉพาะของแต่ละคีย์ในคำสั่งเดียว
+      const rows = await tx
+        .prepare(
+          `SELECT v.key_hash, v.kind, COUNT(l.id)::int AS n
+             FROM unnest(?::text[], ?::text[], ?::float8[]) AS v(key_hash, kind, window_sec)
+             LEFT JOIN login_attempts l
+               ON l.key_hash = v.key_hash AND l.kind = v.kind
+              AND l.ts > now() - make_interval(secs => v.window_sec)
+            GROUP BY v.key_hash, v.kind`,
+        )
+        .all<{ key_hash: string; kind: string; n: number }>(khArr, kindArr, winArr);
+      const counts = new Map(rows.map((r) => [`${r.kind}\u0000${r.key_hash}`, Number(r.n)]));
+      for (const c of list) {
+        if ((counts.get(`${c.kind}\u0000${c.keyHash}`) ?? 0) >= c.policy.max) return false;
+      }
+
+      // บันทึกทุกคีย์ในคำสั่งเดียว
+      await tx
+        .prepare("INSERT INTO login_attempts (key_hash, kind) SELECT u.k, u.kd FROM unnest(?::text[], ?::text[]) AS u(k, kd)")
+        .run(khArr, kindArr);
+      return true;
+    });
+  } catch (e) {
+    const code = (e as { code?: string } | null)?.code ?? "";
+    const msg = (e as Error | null)?.message ?? "";
+    // lock_timeout (55P03), statement_timeout (57014) หรือ pool connect timeout → ปฏิเสธแบบ rate limit แทน 500
+    if (code === "55P03" || code === "57014" || /timeout exceeded when trying to connect/i.test(msg)) {
+      console.warn("reserveWindowAttempts: lock/pool contention — refusing attempt without queueing (slow)");
+      return false;
     }
-    return true;
-  });
+    throw e;
+  }
 }
 
 /**
@@ -179,6 +219,7 @@ export async function releaseLogin(
   accountRowId: number | null,
   ipRowId: number | null,
   userRowId: number | null = null,
+  userKey?: string,
 ): Promise<void> {
   if (accountRowId !== null) {
     await db
@@ -189,6 +230,13 @@ export async function releaseLogin(
     await db.prepare("DELETE FROM login_attempts WHERE id = ?").run(ipRowId);
   }
   if (userRowId !== null) {
-    await db.prepare("DELETE FROM login_attempts WHERE id = ?").run(userRowId);
+    // ล็อกอินสำเร็จ → ล้างความล้มเหลว login-user เก่าก่อนหน้า (id <= userRowId) ไม่ลบ reservation ของ concurrent request ที่มาทีหลัง
+    if (userKey) {
+      await db
+        .prepare("DELETE FROM login_attempts WHERE kind = 'login-user' AND key_hash = ? AND id <= ?")
+        .run(userKey, userRowId);
+    } else {
+      await db.prepare("DELETE FROM login_attempts WHERE id = ?").run(userRowId);
+    }
   }
 }

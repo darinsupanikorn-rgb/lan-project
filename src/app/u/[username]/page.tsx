@@ -352,6 +352,9 @@ export default async function ProfilePage({
           {error === "image" && (
             <div className="alert bad">รูปไม่ผ่าน — ต้องเป็น PNG/JPG/WebP/GIF และไม่เกิน 4 MB</div>
           )}
+          {error === "slow" && (
+            <div className="alert bad">อัปโหลดรูปถี่เกินไป — กรุณารอสักครู่แล้วลองใหม่</div>
+          )}
           {error === "empty" && (
             <div className="alert bad">เขียนข้อความหรือแนบรูปอย่างน้อยหนึ่งอย่าง</div>
           )}

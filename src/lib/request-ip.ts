@@ -115,13 +115,13 @@ function rightmostForwardedIp(headerValue: string | null): string {
 /**
  * ดึง IP ของผู้เรียกตามสภาพแวดล้อมของโครงสร้างพื้นฐานจริง เพื่อป้องกันการปลอม Header:
  *  - `TRUST_PROXY=0|false`: โหมดเปิดพอร์ตตรงโดยไม่มี reverse proxy → ไม่เชื่อ header ใดเลย ("local")
- *  - `TRUST_CLOUDFLARE=1|true`: โหมดอยู่หลัง Cloudflare Proxy / Cloudflare Tunnel แบบบังคับ →
- *    ใช้ `cf-connecting-ip` ที่ Cloudflare เขียนทับที่ Edge เสมอ
+ *  - ไม่เชื่อ `cf-connecting-ip` แบบเปิดสวิตช์ flag เพียงตัวเดียว: Vercel ไม่ได้เขียนทับ header นี้
+ *    หากมีคนยิงตรงไปที่ origin (`*.vercel.app`) พร้อมส่ง `CF-Connecting-IP` ปลอมจะหลุด rate limit
+ *    (หากวันหลังต้องอยู่หลัง Cloudflare ต้องยืนยัน origin เช่น secret header จาก Transform Rule ก่อนอ่าน)
  *  - `VERCEL=1`: โหมดรันบน Vercel → เชื่อเฉพาะ `x-vercel-forwarded-for` / `x-real-ip` ที่ Vercel Edge เขียนทับ
  *    (ห้ามเชื่อ `x-vercel-forwarded-for` นอก Vercel เด็ดขาด เพราะ `cloudflared`/proxy อื่นไม่ล้าง header นี้)
  *  - นอก Vercel (เช่น `cloudflared` tunnel → `next start`, ALB/nginx, หรือ QA local):
- *    ใช้ `x-forwarded-for` ตัวขวาสุด ซึ่ง `cloudflared` และ reverse proxy มาตรฐานต่อท้ายด้วย IP จริงเสมอ
- *    โดยไม่เชื่อ `x-real-ip` เปล่า ๆ เว้นแต่ตั้ง `TRUST_X_REAL_IP=1` (กันการส่ง `X-Real-IP` ปลอมทะลุ `cloudflared`)
+ *    ใช้ `x-forwarded-for` ตัวขวาสุด โดยไม่เชื่อ `x-real-ip` เปล่า ๆ เว้นแต่ตั้ง `TRUST_X_REAL_IP=1`
  */
 export function extractClientIp(
   h: Pick<Headers, "get">,
@@ -130,12 +130,6 @@ export function extractClientIp(
   const trustProxy = (env.TRUST_PROXY ?? "").trim().toLowerCase();
   if (trustProxy === "0" || trustProxy === "false") {
     return "local";
-  }
-
-  const trustCf = (env.TRUST_CLOUDFLARE ?? "").trim().toLowerCase();
-  if (trustCf === "1" || trustCf === "true") {
-    const cfIp = normalizeIpKey(h.get("cf-connecting-ip") ?? "");
-    if (cfIp) return cfIp;
   }
 
   if (env.VERCEL === "1") {

@@ -61,6 +61,7 @@ const ERRORS: Record<string, string> = {
   wrongpass: "รหัสผ่านปัจจุบันไม่ถูกต้อง",
   confirm: "พิมพ์ชื่อผู้ใช้ไม่ตรง — ยังไม่ลบบัญชี",
   avatar: "รูปไม่ผ่าน — ต้องเป็น PNG/JPG/WebP/GIF และไม่เกิน 4 MB",
+  upload_slow: "อัปโหลดรูปถี่เกินไป — กรุณารอสักครู่แล้วลองใหม่",
   username_format: "ชื่อผู้ใช้ต้องเป็น a–z, 0–9 หรือ _ ยาว 3–24 ตัว",
   username_taken: "ชื่อผู้ใช้นี้มีคนใช้แล้ว",
   username_cooldown: "เปลี่ยนชื่อผู้ใช้ได้เดือนละครั้ง",
@@ -127,7 +128,7 @@ export default async function SettingsPage({
           <p>รูปโปรไฟล์ ชื่อที่แสดง ข้อมูลติดต่อ และประวัติย่อ</p>
         </div>
         {saved === "profile" && <div className="alert ok">{MESSAGES.profile}</div>}
-        {error && ["avatar", "username_format", "username_taken", "username_cooldown"].includes(error) && ERRORS[error] && (
+        {error && ["avatar", "upload_slow", "username_format", "username_taken", "username_cooldown"].includes(error) && ERRORS[error] && (
           <div className="alert bad">{ERRORS[error]}</div>
         )}
 
