@@ -6,7 +6,7 @@ import { db, uid } from "./db";
 import { hiddenUsernames } from "./hidden-users";
 import { hasValidLiveLink, sanitizeExternalHref } from "./links";
 import { PLAYABLES } from "./playables";
-import { expandQuery, POPULAR_QUERIES, termMatchesText, thaiSegments } from "./search";
+import { POPULAR_QUERIES, rankProjects, type SearchDoc } from "./search";
 import { weekId, weekLabel } from "./week";
 
 /* ------------------------------------------------------------
@@ -790,6 +790,14 @@ export async function getProject(slug: string, viewerId?: string | null): Promis
   return row ? toProject(row, viewerId) : null;
 }
 
+/** หลายโปรเจคในคิวรีเดียว (เฉพาะที่คนนี้มีสิทธิ์เห็น) */
+export async function getProjectsBySlugs(slugs: string[], viewerId?: string | null): Promise<ProjectView[]> {
+  const unique = [...new Set(slugs)];
+  if (!unique.length) return [];
+  const rows = await db.prepare(`${SINGLE_PROJECT_SELECT} WHERE p.slug = ANY(?)`).all<ProjectRow>(viewerId ?? null, unique);
+  return toProjects(rows, viewerId);
+}
+
 export async function getProjectById(id: string, viewerId?: string | null): Promise<ProjectView | null> {
   const row = await db.prepare(`${SINGLE_PROJECT_SELECT} WHERE p.id = ?`).get<ProjectRow>(viewerId ?? null, id);
   return row ? toProject(row, viewerId) : null;
@@ -851,55 +859,52 @@ export async function listProjectsByAuthor(
   return toProjects(rows, viewerId);
 }
 
-export async function searchProjects(terms: string[], viewerId?: string | null): Promise<ProjectView[]> {
-  const list = Array.from(new Set(terms.map((t) => t.trim().toLowerCase()).filter(Boolean)));
-  if (!list.length) return [];
+type SearchRow = SearchDoc & { likes: number; link_status: string | null };
 
-  // 1) กรองหยาบใน SQL ด้วย substring (เร็ว) แล้วตัดสินจริงด้วยการตัดคำภาษาไทยด้านล่าง
-  const whereParts: string[] = [];
-  const whereArgs: unknown[] = [];
-  for (const t of list) {
-    const like = `%${t.replace(/[%_\\]/g, "\\$&")}%`;
-    whereParts.push(
-      "(lower(p.title) LIKE ? ESCAPE '\\' OR lower(p.tagline) LIKE ? ESCAPE '\\' OR lower(p.problem) LIKE ? ESCAPE '\\' OR lower(p.category) LIKE ? ESCAPE '\\' OR lower(p.tech) LIKE ? ESCAPE '\\')",
-    );
-    whereArgs.push(like, like, like, like, like);
-  }
+/** เฉพาะข้อความที่ใช้ค้น ของทุกโปรเจคที่คนนี้มีสิทธิ์เห็น (ไม่รวมบัญชีที่ถูกระงับ) */
+async function searchIndex(viewerId?: string | null): Promise<SearchRow[]> {
+  return db
+    .prepare(
+      `SELECT p.id, p.title, p.tagline, coalesce(p.problem, '') AS problem, p.category,
+         coalesce(p.tech, '') AS tech, coalesce(p.description, '') AS description, p.link_status,
+         (SELECT COUNT(*) FROM likes l WHERE l.project_id = p.id) AS likes
+       FROM ${visibleProjects} p JOIN users a ON a.id = p.author_id
+       WHERE coalesce(a.banned, 0) = 0
+       ORDER BY p.published_at DESC
+       LIMIT 3000`,
+    )
+    .all<SearchRow>(viewerId ?? null);
+}
+
+/**
+ * ค้นโปรเจคด้วยคำถามหรือปัญหา (จัดอันดับโดย rankProjects ใน search.ts)
+ * คะแนนใกล้กันจะดันตัวที่คนถูกใจมากกว่าขึ้นเล็กน้อย และดันลิงก์ที่ตายแล้วลงท้าย
+ */
+export async function searchProjects(
+  query: string,
+  viewerId?: string | null,
+  /** minShare: ตัดผลที่คะแนนต่ำกว่าสัดส่วนนี้ของอันดับ 1 (แชทบอทตอบไม่กี่รายการ จึงต้องแม่นกว่าหน้าค้นหา) */
+  { limit = 60, minCoverage, minShare = 0 }: { limit?: number; minCoverage?: number; minShare?: number } = {},
+): Promise<ProjectView[]> {
+  if (!query.trim()) return [];
+  const ranked = rankProjects(query, await searchIndex(viewerId), {
+    minCoverage,
+    boost: (doc) => Math.log10(1 + doc.likes) * 0.06,
+  });
+  const hits = ranked.filter((h) => h.score >= ranked[0].score * minShare);
+  const alive = hits.filter((h) => h.doc.link_status !== "dead");
+  const dead = hits.filter((h) => h.doc.link_status === "dead");
+  const ids = [...alive, ...dead].slice(0, limit).map((h) => h.doc.id);
+  if (!ids.length) return [];
 
   const rows = await db
-    .prepare(
-      `${PROJECT_SELECT}
-       WHERE ${whereParts.join(" OR ")}
-       ORDER BY ${POPULARITY} DESC
-       LIMIT 120`,
-    )
-    .all<ProjectRow>(viewerId ?? null, ...whereArgs);
-
-  // 2) ให้คะแนนแบบคำเต็ม: "ติว" ไม่ควรไปเจอ "ทดสอบ"
-  const scored = rows
-    .map((row) => {
-      const fields = [
-        { text: row.title ?? "", weight: 3 },
-        { text: row.tagline ?? "", weight: 3 },
-        { text: row.problem ?? "", weight: 2 },
-        { text: row.category ?? "", weight: 2 },
-        { text: row.tech ?? "", weight: 1 },
-      ].map((f) => ({ ...f, lower: f.text.toLowerCase(), segs: new Set(thaiSegments(f.text)) }));
-
-      let score = 0;
-      for (const t of list) {
-        for (const f of fields) {
-          if (!termMatchesText(t, f.lower, f.segs)) continue;
-          score += f.weight;
-          if (f.segs.has(t)) score += 1;
-        }
-      }
-      return { row, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  return toProjects(scored.map((x) => x.row).slice(0, 60), viewerId);
+    .prepare(`${SINGLE_PROJECT_SELECT} WHERE p.id = ANY(?)`)
+    .all<ProjectRow>(viewerId ?? null, ids);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return toProjects(
+    ids.map((id) => byId.get(id)).filter((r): r is ProjectRow => Boolean(r)),
+    viewerId,
+  );
 }
 
 /**
@@ -908,46 +913,10 @@ export async function searchProjects(terms: string[], viewerId?: string | null):
  */
 const loadCachedPopularChips = unstable_cache(
   async (): Promise<{ label: string; q: string }[]> => {
-    const rows = await db
-      .prepare(
-        `SELECT p.title, p.tagline, p.problem, p.category, p.tech
-         FROM projects p
-         JOIN users u ON u.id = p.author_id
-         WHERE u.visibility = 'public'
-           AND coalesce(u.banned, 0) = 0
-           AND coalesce(p.moderation_status, 'approved') = 'approved'
-         LIMIT 300`,
-      )
-      .all<{
-        title: string | null;
-        tagline: string | null;
-        problem: string | null;
-        category: string | null;
-        tech: string | null;
-      }>();
-
-    if (!rows.length) return [];
-
-    const indexed = rows.map((r) =>
-      [r.title ?? "", r.tagline ?? "", r.problem ?? "", r.category ?? "", r.tech ?? ""].map(
-        (text) => ({ lower: text.toLowerCase(), segs: new Set(thaiSegments(text)) }),
-      ),
-    );
-
-    const matched: { label: string; q: string }[] = [];
-    for (const chip of POPULAR_QUERIES) {
-      const terms = expandQuery(chip.q).map((t) => t.trim().toLowerCase()).filter(Boolean);
-      const hit = indexed.some((fields) =>
-        terms.some((term) => fields.some((f) => termMatchesText(term, f.lower, f.segs))),
-      );
-      if (hit) {
-        matched.push({ label: chip.label, q: chip.q });
-        if (matched.length >= 6) break;
-      }
-    }
-    return matched;
+    const docs = await searchIndex(null);
+    return POPULAR_QUERIES.filter((chip) => rankProjects(chip.q, docs, { minCoverage: 0.5 }).length > 0).slice(0, 6);
   },
-  ["home-popular-chips-v1"],
+  ["home-popular-chips-v2"],
   { revalidate: 300, tags: ["home-feed", "projects"] },
 );
 
@@ -1469,6 +1438,8 @@ export async function notificationsFor(userId: string): Promise<Notif[]> {
    ------------------------------------------------------------ */
 
 export type AiMeta = {
+  /** คำถามที่ทำให้ได้โปรเจคชุดนี้ — ใช้ต่อเรื่องตอนถาม "มีอีกไหม" */
+  topic?: string;
   href?: string;
   hrefLabel?: string;
   projects?: string[];
@@ -1486,8 +1457,11 @@ export type AiMessage = {
 export async function aiHistory(userId: string, limit = 80): Promise<AiMessage[]> {
   const rows = await db
     .prepare(
-      `SELECT id, role, body, meta, created_at FROM ai_messages
-       WHERE user_id = ? ORDER BY created_at ASC LIMIT ?`,
+      // เอา "ล่าสุด" มา limit แล้วเรียงกลับเป็นเก่า → ใหม่ (ไม่งั้นคุยเกิน 80 ข้อความแล้วคำตอบใหม่จะไม่โผล่)
+      `SELECT * FROM (
+         SELECT id, role, body, meta, created_at FROM ai_messages
+         WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+       ) recent ORDER BY created_at ASC`,
     )
     .all<{ id: string; role: string; body: string; meta: string | null; created_at: string }>(
       userId,

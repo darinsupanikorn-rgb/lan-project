@@ -361,3 +361,28 @@
 .gg-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
 .gg-go .btn { min-height: 48px; padding-inline: 22px; }
 .gg-skip { padding: 10px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── แชทบอท: จอเดียว ช่องพิมพ์อยู่กับที่ เลื่อนเฉพาะบทสนทนา ─────── */
+.ai-fs .ai-hero { margin: 0; }
+.ai-fs .ai-intro { margin-bottom: 18px; }
+.ai-fs .ai-intro-title { font-size: clamp(32px, 5vw, 46px); }
+.ai-fs .ai-card::before { content: none; }
+.ai-fs .ai-card { min-height: 0; padding: 14px 44px 14px 18px; }
+.ai-turn { display: contents; }
+.ai-fs .ai-bubble { overflow-wrap: anywhere; }
+.ai-fs .ai-bubble.bot p { white-space: pre-line; }
+.ai-fs .ai-project { min-height: 48px; }
+.ai-fs .ai-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ai-fs .ai-opts .q-chip { min-height: 40px; }
+.ai-typing { display: flex; gap: 6px; align-items: center; }
+.ai-typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); animation: ai-dot 1s infinite alternate; }
+.ai-typing i:nth-child(2) { animation-delay: 0.2s; }
+.ai-typing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes ai-dot { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .ai-typing i { animation: none; } }
+.ai-fs .ai-go { min-height: 44px; margin-top: 12px; border: 1.5px solid var(--blue); background: transparent; color: var(--blue); }
+
+/* ── ค้นไม่เจอ ─────────────────────────────────────────────── */
+.se-none h2 { margin: 8px 0 6px; font-size: 24px; }
+.se-none > p { margin: 0 0 16px; max-width: 46ch; color: var(--ink-2); line-height: 1.65; }
+.se-none h3 { margin: 36px 0 14px; font-size: 18px; }

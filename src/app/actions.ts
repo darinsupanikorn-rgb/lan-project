@@ -416,53 +416,51 @@ export async function toggleForkAction(projectId: string, slug: string) {
 
 /* ---------------- ผู้ช่วย AI (แชทเก็บประวัติ) ---------------- */
 
-export async function askAiAction(formData: FormData) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/ai");
-  if (user.banned) redirect("/login?banned=1");
-
-  const ip = await requestIp();
-  if (!(await allowAttempt("ai-ask", user.id, ip, AI_ASK_IP))) redirect("/ai?error=limit");
-
-  const q = String(formData.get("q") ?? "").trim().slice(0, 500);
-  if (!q) return;
-
-  const { assist } = await import("@/lib/ai");
-  const ts = new Date().toISOString();
-
-  await db.prepare(
-    "INSERT INTO ai_messages (id, user_id, role, body, meta, created_at) VALUES (?, ?, 'user', ?, '{}', ?)",
-  ).run(uid(), user.id, q, ts);
-
-  const reply = await assist(q, user.id);
-  const meta = JSON.stringify({
-    href: reply.href,
-    hrefLabel: reply.hrefLabel,
-    projects: reply.projects.map((p) => p.slug),
-    options: reply.options,
-  });
-
-  await db.prepare(
-    "INSERT INTO ai_messages (id, user_id, role, body, meta, created_at) VALUES (?, ?, 'bot', ?, ?, ?)",
-  ).run(uid(), user.id, reply.text, meta, new Date(Date.now() + 1).toISOString());
-
-  revalidatePath("/ai");
-  redirect("/ai#latest");
-}
+export type AiAnswer = {
+  text: string;
+  projects: { slug: string; title: string; tagline: string; category: string; authorName: string }[];
+  href?: string;
+  hrefLabel?: string;
+  options: { label: string; q: string }[];
+  /** เรื่องที่กำลังคุย — client ส่งกลับมาตอนถาม "มีอีกไหม" */
+  topic?: string;
+};
 
 /**
- * ผู้ยังไม่เข้าสู่ระบบ: ถาม AI แบบ POST ในหน้าเดิม (ไม่เอา ?q= ลง URL)
- * คืนคำตอบแบบตัดให้เหลือเฉพาะฟิลด์ที่ต้องแสดงผล
+ * ถามแชทบอท ใช้ได้ทั้งผู้เยี่ยมชมและสมาชิก (สมาชิกเก็บประวัติไว้ในบัญชี)
+ * คืนเฉพาะฟิลด์ที่ต้องแสดงผล
  */
-export async function askAiPreviewAction(question: string) {
-  const ip = await requestIp();
-  const limited = !(await allowAttempt("ai-ask", "guest", ip, AI_ASK_IP));
-  const q = String(question ?? "").trim().slice(0, 500);
-  if (limited || !q) {
-    return { text: "ถามบ่อยเกินไปนิดนึงครับ — รอสักครู่แล้วลองใหม่", projects: [], href: "", hrefLabel: "", options: [] };
+export async function askAiAction(question: string, context?: { topic?: string; seen?: string[] }): Promise<AiAnswer> {
+  const user = await getCurrentUserLite();
+  const q = String(question ?? "").trim().slice(0, 240);
+  if (!q) return { text: "พิมพ์คำถามก่อนส่งนะครับ", projects: [], options: [] };
+  if (!(await allowAttempt("ai-ask", user?.id ?? "guest", await requestIp(), AI_ASK_IP))) {
+    return { text: "ถามถี่เกินไปนิดนึงครับ รอสักครู่แล้วลองใหม่", projects: [], options: [] };
   }
-  const { assist } = await import("@/lib/ai");
-  const reply = await assist(q, null);
+
+  const { assist, isMoreRequest } = await import("@/lib/ai");
+  const oldTopic = String(context?.topic ?? "").slice(0, 240);
+  const seen = (Array.isArray(context?.seen) ? context.seen : []).slice(0, 60).map(String);
+  const reply = await assist(q, user?.id ?? null, { topic: oldTopic, seen });
+  const topic = reply.projects.length ? (isMoreRequest(q) ? oldTopic : q) : undefined;
+
+  if (user) {
+    const meta = JSON.stringify({
+      href: reply.href,
+      hrefLabel: reply.hrefLabel,
+      projects: reply.projects.map((p) => p.slug),
+      options: reply.options,
+      topic,
+    });
+    const asked = Date.now();
+    await db
+      .prepare(
+        `INSERT INTO ai_messages (id, user_id, role, body, meta, created_at)
+         VALUES (?, ?, 'user', ?, '{}', ?), (?, ?, 'bot', ?, ?, ?)`,
+      )
+      .run(uid(), user.id, q, new Date(asked).toISOString(), uid(), user.id, reply.text, meta, new Date(asked + 1).toISOString());
+  }
+
   return {
     text: reply.text,
     projects: reply.projects.map((p) => ({
@@ -475,6 +473,7 @@ export async function askAiPreviewAction(question: string) {
     href: reply.href,
     hrefLabel: reply.hrefLabel,
     options: reply.options ?? [],
+    topic,
   };
 }
 
