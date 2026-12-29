@@ -51,14 +51,17 @@ export async function loginAction(formData: FormData) {
   const next = safeLocalPath(target);
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
 
-  // กันเดารหัสผ่าน: 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
-  // ต่อคู่ IP + ชื่อผู้ใช้, เพิ่มเพดานรวมต่อ IP (กัน spraying ข้ามชื่อผู้ใช้)
+  // กันเดารหัสผ่าน 3 ชั้น:
+  //  1) ต่อคู่ (IP + ชื่อผู้ใช้): 5 ครั้งแรกผ่านได้ หลังจากนั้นมี cooldown แบบ exponential (60s → … → 15 นาที)
+  //  2) ต่อ IP: 20 ครั้ง/นาที (กัน password spraying ข้ามชื่อผู้ใช้)
+  //  3) ต่อชื่อผู้ใช้แบบไม่ผูก IP: 25 ครั้งที่ล้มเหลว/15 นาที (กันบอตสลับหลาย IP หรือกรณี proxy ส่ง IP ไม่ตรง)
   // การจองสิทธิ์เป็น atomic (advisory lock + insert ใน transaction) → request พร้อมกันก็ไม่เกินเพดาน
   // ข้อความ error เป็นแบบรวม ไม่บอกว่าชื่อผู้ใช้มีจริงหรือไม่
   const ip = await requestIp();
   const key = attemptHash("login", username, ip);
   const ipKey = attemptHash("login-ip", "", ip);
-  const reserved = await reserveLogin(key, ipKey);
+  const userKey = username ? attemptHash("login-user", username, "") : undefined;
+  const reserved = await reserveLogin(key, ipKey, userKey);
   if (reserved.wait > 0) {
     redirect(`/login?error=locked&wait=${reserved.wait}&next=${encodeURIComponent(next)}`);
   }
@@ -68,7 +71,7 @@ export async function loginAction(formData: FormData) {
     await sweepAttempts();
     redirect(`/login?error=credentials&next=${encodeURIComponent(next)}`);
   }
-  await releaseLogin(key, reserved.accountRowId, reserved.ipRowId);
+  await releaseLogin(key, reserved.accountRowId, reserved.ipRowId, reserved.userRowId);
   // session เปลี่ยนแล้ว → invalidate layout ให้ทุกแท็บเห็นสถานะล่าสุด (Next 16 revalidate เฉพาะแท็บที่เรียก action)
   revalidatePath("/", "layout");
   if (next) redirect(next);
