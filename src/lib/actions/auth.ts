@@ -6,6 +6,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
+import { isReservedEmail, isReservedUsername, PROVEN } from "@/lib/identity";
+import { AUDIENCES, INTERESTS, STUDY_LEVELS, WORK_STYLES } from "@/lib/interests";
 import { safeLocalPath } from "@/lib/safe-path";
 import { resendConfigured, sendEmail } from "@/lib/email";
 import { clearSession, getCurrentUser, hashPassword, login } from "@/lib/session";
@@ -76,6 +78,8 @@ export async function registerActionImpl(
   if (formData.get("terms") !== "on") return { error: "terms", values };
   // อีเมลไม่บังคับ — ถ้ากรอกมาต้องถูกรูปแบบ และต้องไม่ซ้ำกับบัญชีอื่น
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "email", values };
+  if (isReservedUsername(username)) return { error: "taken", values };
+  if (isReservedEmail(email)) return { error: "emailTaken", values };
 
   // กันสแปมสมัครแบบ atomic: 5 ครั้ง/ชั่วโมง ต่อ IP + 5 ครั้ง/ชั่วโมง ต่อ username + ต่อ email
   // ใช้ advisory lock ใน transaction เดียวกัน กันการยิงคำขอสมัครพร้อมกันหลายครั้งทะลุเพดาน
@@ -164,13 +168,15 @@ export async function saveOnboardingActionImpl(formData: FormData) {
   const age = Number.isFinite(ageRaw) ? Math.min(120, Math.max(0, Math.round(ageRaw))) : 0;
 
   const audienceRaw = String(formData.get("audience") ?? "other");
-  const audience = ["student", "working", "freelance", "other"].includes(audienceRaw)
+  const audience = AUDIENCES.some((a) => a.key === audienceRaw)
     ? audienceRaw
     : "other";
 
-  const studyLevel = String(formData.get("studyLevel") ?? "").slice(0, 20);
-  const interests = formData.getAll("interests").map(String).filter(Boolean).slice(0, 9);
-  const workStyle = formData.getAll("style").map(String).filter(Boolean).slice(0, 6);
+  const pick = (field: string, allowed: string[]) =>
+    [...new Set(formData.getAll(field).map(String))].filter((v) => allowed.includes(v));
+  const studyLevel = pick("studyLevel", STUDY_LEVELS.map((s) => s.key))[0] ?? "";
+  const interests = pick("interests", INTERESTS.map((i) => i.key));
+  const workStyle = pick("style", WORK_STYLES);
   const ts = now();
 
   await db
@@ -239,9 +245,9 @@ export async function forgotPasswordActionImpl(formData: FormData) {
               LIMIT 1
             )
               AND (reset_expires_at IS NULL OR reset_expires_at <= now())
-            RETURNING id, username`,
+            RETURNING id, username, email`,
         )
-        .get<{ id: string; username: string }>(hash, expires, email);
+        .get<{ id: string; username: string; email: string }>(hash, expires, email);
 
       if (claimed) {
         if (resendConfigured()) {
@@ -249,7 +255,7 @@ export async function forgotPasswordActionImpl(formData: FormData) {
           // เพราะ token 256-bit จะถูกส่งไปใน URL ที่ชี้ไปโดเมนที่ผู้เรียกปลอมได้
           const link = `${SITE_URL}/reset?token=${token}`;
           const sent = await sendEmail({
-            to: email,
+            to: claimed.email, // ส่งไปที่อีเมลในบัญชีเท่านั้น ไม่ใช่ข้อความที่ผู้ขอพิมพ์มา
             subject: "รีเซ็ตรหัสผ่าน Lan Project",
             text: `สวัสดีครับ\n\nได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี Lan Project ของคุณ\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่านใหม่ (หมดอายุใน 30 นาที):\n${link}\n\nหากคุณไม่ได้ร้องขอ โปรดละเว้นอีเมลนี้ได้เลย รหัสผ่านของคุณจะไม่ถูกเปลี่ยน\n\n— Lan Project`,
           });
@@ -298,8 +304,8 @@ export async function resetPasswordActionImpl(formData: FormData) {
       .get<{ id: string }>(hash);
     if (!user) return;
     await tx
-      .prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?")
-      .run(await hashPassword(password), user.id);
+      .prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL, social_line = ? WHERE id = ?")
+      .run(await hashPassword(password), PROVEN, user.id); // เปิดลิงก์จากอีเมลได้ = พิสูจน์อีเมลแล้ว (ดู claimByProvenEmail)
     await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
     done = true;
   });

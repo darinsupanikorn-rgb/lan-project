@@ -51,6 +51,20 @@ export async function uploadObject(
   }
 }
 
+/** เปิด object บางช่วงแบบ stream (ไม่โหลดทั้งไฟล์เข้าแรม) — ใช้กับวิดีโอ · range = "bytes=0-99" */
+export async function openObject(name: string, range?: string): Promise<Response | null> {
+  if (!storageConfigured()) return null;
+  try {
+    const res = await fetch(
+      `${storageBaseUrl()}/storage/v1/object/${BUCKET}/${encodeURIComponent(name)}`,
+      { headers: { ...headers(), ...(range ? { Range: range } : {}) }, cache: "no-store" },
+    );
+    return res.ok && res.body ? res : null;
+  } catch {
+    return null;
+  }
+}
+
 /** ดาวน์โหลด object ตามชื่อไฟล์ — null ถ้าไม่มี/ไม่ได้ตั้งค่า storage */
 export async function downloadObject(name: string): Promise<Uint8Array<ArrayBuffer> | null> {
   if (!storageConfigured()) return null;

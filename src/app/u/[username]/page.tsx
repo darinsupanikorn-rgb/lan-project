@@ -340,6 +340,9 @@ export default async function ProfilePage({
           {error === "slow" && (
             <div className="alert bad">อัปโหลดรูปถี่เกินไป — กรุณารอสักครู่แล้วลองใหม่</div>
           )}
+          {error === "blocked" && (
+            <div className="alert bad">เขียนถึงผู้ใช้นี้ไม่ได้ เพราะมีการบล็อกกันอยู่</div>
+          )}
           {error === "empty" && (
             <div className="alert bad">เขียนข้อความหรือแนบรูปอย่างน้อยหนึ่งอย่าง</div>
           )}

@@ -50,8 +50,8 @@ export async function adminResolveUserReportActionImpl(formData: FormData) {
   if (!targetId || !["confirm", "dismiss", "unban"].includes(decision)) redirect("/admin/moderation");
 
   const target = await db
-    .prepare("SELECT id, username, role, conduct FROM users WHERE id = ?")
-    .get<{ id: string; username: string; role: string | null; conduct: number | null }>(targetId);
+    .prepare("SELECT id, username, role, email FROM users WHERE id = ?")
+    .get<{ id: string; username: string; role: string | null; email: string | null }>(targetId);
   if (!target) redirect("/admin/moderation");
 
   await transaction(async (tx) => {
@@ -61,15 +61,18 @@ export async function adminResolveUserReportActionImpl(formData: FormData) {
         .run(target.id);
       return;
     }
-    if (decision === "confirm" && !isAdminUser(target)) {
-      const next = Math.max(0, (target.conduct ?? 100) - 10);
-      await tx
-        .prepare("UPDATE users SET conduct = ?, banned = CASE WHEN ? < 50 THEN 1 ELSE banned END WHERE id = ?")
-        .run(next, next, target.id);
-    }
-    await tx
+    const closed = await tx
       .prepare("UPDATE reports SET status = ? WHERE target_type = 'user' AND target_id = ? AND status = 'open'")
       .run(decision === "confirm" ? "resolved" : "dismissed", target.id);
+    // หักคะแนนเฉพาะครั้งที่ปิดรายงานได้จริง — กดซ้ำ/แอดมินสองคนกดพร้อมกันไม่หักซ้ำ
+    if (decision === "confirm" && closed.changes && !isAdminUser(target)) {
+      await tx
+        .prepare(
+          `UPDATE users SET conduct = GREATEST(0, coalesce(conduct, 100) - 10),
+             banned = CASE WHEN coalesce(conduct, 100) - 10 < 50 THEN 1 ELSE banned END WHERE id = ?`,
+        )
+        .run(target.id);
+    }
   });
 
   updateTag("home-feed");

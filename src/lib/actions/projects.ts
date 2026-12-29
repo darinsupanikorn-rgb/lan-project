@@ -10,7 +10,7 @@ import { hasIllegalGuaranteeClaim, isUploadFilePath, isValidProjectUrl } from "@
 import { cleanUgcText } from "@/lib/sanitize";
 import { deleteUploadsIfUnreferenced, galleryUrls } from "@/lib/upload-refs";
 import { getCurrentUser, proveCurrentPassword } from "@/lib/session";
-import { MAX_PROJECTS_PER_USER, PING_IP, PROJECT_CREATE_USER } from "@/lib/rate-limit";
+import { MAX_PROJECTS_PER_USER, PING_IP, PROJECT_CREATE_USER, PROVE_PASSWORD } from "@/lib/rate-limit";
 import { allowAttempt } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
 import { VISITOR_COOKIE, verifySignedVisitorId } from "@/lib/visitor-id";
@@ -359,7 +359,8 @@ export async function updateProjectActionImpl(
     await transaction(async (tx) => {
       await tx.prepare(
         `UPDATE projects SET title = ?, tagline = ?, description = ?, problem = ?, category = ?,
-           status = ?, gradient = ?, tech = ?, cover_url = ?, video_url = ?, updated_at = ?, moderation_status = ?
+           status = ?, gradient = ?, tech = ?, cover_url = ?, video_url = ?, updated_at = ?,
+           moderation_status = CASE WHEN ? = 'approved' THEN moderation_status ELSE 'pending' END
          WHERE id = ? AND author_id = ?`,
       ).run(
         title, tagline, description, problem, category, status, gradient,
@@ -400,6 +401,7 @@ export async function deleteProjectActionImpl(formData: FormData) {
   if (user.banned) redirect("/login?banned=1");
   const slug = String(formData.get("slug") ?? "");
 
+  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect(`/p/${slug}?error=slowpass`);
   let uploadUrls: string[] = [];
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) redirect(`/p/${slug}?error=wrongpass`);

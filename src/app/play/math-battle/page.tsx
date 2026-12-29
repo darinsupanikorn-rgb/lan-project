@@ -15,7 +15,8 @@ export default async function MathBattlePage({
   searchParams: Promise<{ room?: string; error?: string }>;
 }) {
   const me = await getCurrentUser();
-  const { room: code = "", error = "" } = await searchParams;
+  const { room: rawCode = "", error = "" } = await searchParams;
+  const code = String(rawCode); // ?room=a&room=b ส่งมาเป็น array
   const room = code ? await getRoom(code, me?.id) : null;
 
   return (

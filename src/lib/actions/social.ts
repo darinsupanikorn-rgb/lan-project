@@ -5,7 +5,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
-import { getProjectById } from "@/lib/queries";
+import { getProjectById, isBlocked } from "@/lib/queries";
 import { getContactAdmin } from "@/lib/admin";
 import { isValidProjectUrl } from "@/lib/links";
 import { cleanUgcText } from "@/lib/sanitize";
@@ -450,6 +450,8 @@ export async function reportUserActionImpl(formData: FormData) {
 
   if (!target || target.id === me.id || !reason) redirect(`/chat/${username}`);
 
+  if (!(await allowAttempt("report", me.id, await requestIp(), REPORT_IP))) redirect(`/chat/${username}?reported=slow`);
+
   // หนึ่งคนรายงานได้ครั้งเดียว (ล็อก atomic ใน transaction กันยิงซ้ำพร้อมกัน)
   await transaction(async (tx) => {
     await tx
@@ -512,6 +514,8 @@ export async function createProfilePostActionImpl(formData: FormData) {
     .prepare("SELECT id FROM users WHERE username = ?")
     .get<{ id: string }>(username);
   if (!target || target.id === me.id) redirect(`/u/${username}`);
+
+  if (await isBlocked(me.id, target.id)) redirect(`/u/${username}?tab=credit&error=blocked`);
 
   const ip = await requestIp();
   if (!(await allowAttempt("profile-post", me.id, ip, COMMENT_IP))) {

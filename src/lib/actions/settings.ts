@@ -6,6 +6,9 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, transaction } from "@/lib/db";
 import { isValidProjectUrl } from "@/lib/links";
+import { isReservedEmail, isReservedUsername } from "@/lib/identity";
+import { PROVE_PASSWORD } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 import { cleanUgcText } from "@/lib/sanitize";
 import { deleteUploadsIfUnreferenced, galleryUrls } from "@/lib/upload-refs";
 import { clearSession, getCurrentUser, hashPassword, proveCurrentPassword } from "@/lib/session";
@@ -75,7 +78,7 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
     const clash = await db
       .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
       .get(usernameRaw, user.id);
-    if (clash) redirect("/settings?error=username_taken#profile");
+    if (clash || isReservedUsername(usernameRaw)) redirect("/settings?error=username_taken#profile");
 
     username = usernameRaw;
     usernameChangedAt = now();
@@ -92,6 +95,8 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
       redirect("/settings?error=email#profile");
     }
   }
+  const emailChanged = safeEmail.toLowerCase() !== user.email.toLowerCase();
+  if (emailChanged && isReservedEmail(safeEmail)) redirect("/settings?error=email#profile");
 
   // อัปโหลดหลังตรวจช่องข้อความเสร็จ — บังคับโควต้าอัปโหลด (reserveUploadQuota) และลบไฟล์ทันทีหากบันทึกไม่ผ่าน
   const ip = await requestIp();
@@ -150,7 +155,7 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
       await tx.prepare(
         `UPDATE users SET name = ?, bio = ?, email = ?, phone = ?, skills = ?, links = ?,
            avatar_a = ?, avatar_b = ?, role = ?, track = ?, age = ?, avatar_url = ?, cover_url = ?,
-           username = ?, username_changed_at = ?
+           username = ?, username_changed_at = ?${emailChanged ? ", social_line = 0, reset_token_hash = NULL, reset_expires_at = NULL" : ""}
          WHERE id = ?`,
       ).run(
         name || user.name,
@@ -210,9 +215,10 @@ export async function updatePasswordActionImpl(formData: FormData) {
   if (next !== confirm) redirect("/settings?error=mismatch#account");
 
   if (Buffer.byteLength(next) > 4096) redirect("/settings?error=long#account");
+  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?error=pass_slow#account");
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, current)) redirect("/settings?error=wrongpass#account");
-    await tx.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(next), user.id);
+    await tx.prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?").run(await hashPassword(next), user.id);
     await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
   });
   await clearSession();
@@ -225,10 +231,11 @@ export async function updateSecurityActionImpl(formData: FormData) {
   if (!user) redirect("/login?next=/settings");
   if (user.banned) redirect("/login?banned=1");
 
-  const google = formData.get("google") ? 1 : 0;
-
-  // LINE / 2FA ถูกเอาออกจากหน้าตั้งค่าแล้ว — อัปเดตเฉพาะ Google
-  await db.prepare("UPDATE users SET social_google = ? WHERE id = ?").run(google, user.id);
+  // ปิดการเชื่อม Google ได้จากที่นี่ แต่เปิดเองไม่ได้: ต้องเข้าสู่ระบบด้วย Google จริง
+  // (ถ้าเปิดเองได้ คนที่สมัครดักด้วยอีเมลคนอื่นจะทำให้ระบบเชื่อว่าอีเมลนั้นพิสูจน์แล้ว)
+  if (!formData.get("google")) {
+    await db.prepare("UPDATE users SET social_google = 0 WHERE id = ?").run(user.id);
+  }
 
   revalidatePath("/settings");
   redirect("/settings?saved=security#account");
@@ -307,6 +314,7 @@ export async function deleteAccountActionImpl(formData: FormData) {
   const confirm = String(formData.get("confirm") ?? "");
   if (confirm !== user.username) redirect("/settings?error=confirm#danger");
 
+  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?error=pass_slow#danger");
   let uploads: string[] = [];
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) {

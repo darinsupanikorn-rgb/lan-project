@@ -284,7 +284,7 @@ export function toUser(row: UserRow, devRank: number, ownSettings = false, profi
     ratingAvg: Math.round((row.rating_avg ?? 0) * 10) / 10,
     ratingCount: row.rating_count,
     onboarded: row.onboarded === 1,
-    interests: show ? parseJson<string[]>(row.interests, []) : [],
+    interests: ownSettings ? parseJson<string[]>(row.interests, []) : [],
     viewsTotal: row.views_total ?? 0,
     playsTotal: row.plays_total ?? 0,
     conduct: row.conduct ?? 100,

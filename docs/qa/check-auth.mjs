@@ -136,7 +136,7 @@ try {
   assert.equal((await get(`/uploads/${mediaName}`,peer)).status,200);
   await submit('/settings',peer,'ออกจากระบบ',{});
   console.log('PASS private project metadata, details and legacy upload restricted; follower access allowed');
-  assert.equal((await projectForm('incorrect')).headers.get('location'),'/settings?error=wrongpass');
+  assert.equal((await projectForm('incorrect')).headers.get('location'),'/p/qa-project?error=wrongpass');
   assert.equal(await count('projects'),1);
   assert.equal((await projectForm(replacement)).headers.get('location'),'/u/owner');
   assert.equal(await count('projects'),0);
@@ -145,7 +145,7 @@ try {
     const fields = {confirm:'owner'};
     if(proof) fields.password=proof;
     const r=await submit('/settings',cookie,'class="danger-form"',fields);
-    assert.equal(r.headers.get('location'),'/settings?error=wrongpass');
+    assert.equal(r.headers.get('location'),'/settings?error=wrongpass#danger');
     assert.equal(await count('users'),4);
   }
   const deleted=await submit('/settings',cookie,'class="danger-form"',{confirm:'owner',password:replacement});

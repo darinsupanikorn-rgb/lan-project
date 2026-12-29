@@ -45,12 +45,15 @@ export default function ChatRoom({
   initial,
   other,
   starters,
+  locked,
 }: {
   to: string;
   initial: ChatMessage[];
   other: OtherAvatar;
   /** ข้อความตั้งต้นให้แตะ ตอนยังไม่มีข้อความ */
   starters?: string[];
+  /** อ่านได้แต่ยังตอบไม่ได้: แสดงสิ่งนี้แทนช่องพิมพ์ */
+  locked?: React.ReactNode;
 }) {
   const [serverMsgs, setServerMsgs] = useState<ChatMessage[]>(initial);
   const [pending, setPending] = useState<ChatMessage[]>([]);
@@ -201,7 +204,7 @@ export default function ChatRoom({
           {failed}
         </p>
       )}
-      <form className="chat-form" onSubmit={submit}>
+      {locked ?? <form className="chat-form" onSubmit={submit}>
         <input
           ref={inputRef}
           className="chat-input"
@@ -219,7 +222,7 @@ export default function ChatRoom({
             <path d="M21 3l-6.5 18-4-7.5L3 9.5z" />
           </svg>
         </button>
-      </form>
+      </form>}
     </>
   );
 }

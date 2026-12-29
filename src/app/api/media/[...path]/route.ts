@@ -6,7 +6,7 @@ import { optimizeMediaForServe } from "@/lib/image-optimize";
 import { visibleOwner } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
-import { downloadObject } from "@/lib/storage";
+import { downloadObject, objectSize, openObject } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +26,55 @@ async function readLocalIfExists(filePath: string): Promise<Buffer | null> {
   } catch {
     return null;
   }
+}
+
+/** ช่วงละไม่เกิน 4 MB: Safari/iPhone ขอวิดีโอเป็นช่วงเท่านั้น และ Vercel ตอบได้ไม่เกิน 4.5 MB ต่อครั้งถ้าไม่ stream */
+const RANGE_CHUNK = 4 * 1024 * 1024;
+
+/** แปลง Range header เป็น [เริ่ม, จบ] · null = ไม่มี/ไม่รองรับ (ส่งทั้งไฟล์) · "bad" = เกินขนาดไฟล์ */
+function parseRange(header: string | null, size: number): [number, number] | null | "bad" {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start > end || start >= size) return "bad";
+  return [start, Math.min(end, start + RANGE_CHUNK - 1)];
+}
+
+/** วิดีโอ: ตอบเป็นช่วง (206) หรือ stream ทั้งไฟล์ · null = ไม่พบไฟล์ */
+async function serveVideo(name: string, req: Request, headers: Record<string, string>): Promise<Response | null> {
+  const wanted = req.headers.get("range");
+  const base = { ...headers, "Accept-Ranges": "bytes" };
+  const local = async () =>
+    (await readLocalIfExists(path.join(process.cwd(), "data", "uploads", name))) ??
+    (await readLocalIfExists(path.join(process.cwd(), "public", "uploads", name)));
+
+  const remoteSize = await objectSize(name);
+  const disk = remoteSize === null ? await local() : null;
+  const size = remoteSize ?? disk?.length ?? 0;
+  if (!size) return null;
+
+  const range = parseRange(wanted, size);
+  if (range === "bad") {
+    return new NextResponse(null, { status: 416, headers: { ...base, "Content-Range": `bytes */${size}` } });
+  }
+  if (!range) {
+    const body = disk ? new Uint8Array(disk) : (await openObject(name))?.body;
+    return body ? new NextResponse(body, { headers: { ...base, "Content-Length": String(size) } }) : null;
+  }
+
+  const [start, end] = range;
+  const partHeaders = {
+    ...base,
+    "Content-Length": String(end - start + 1),
+    "Content-Range": `bytes ${start}-${end}/${size}`,
+  };
+  if (disk) return new NextResponse(new Uint8Array(disk.subarray(start, end + 1)), { status: 206, headers: partHeaders });
+  const part = await openObject(name, `bytes=${start}-${end}`);
+  if (!part) return null;
+  // Storage ที่ไม่สนใจ Range จะตอบทั้งไฟล์ (200) → ตัดช่วงเอง
+  const body = part.status === 206 ? part.body : new Uint8Array(await part.arrayBuffer()).slice(start, end + 1);
+  return new NextResponse(body, { status: 206, headers: partHeaders });
 }
 
 /** ไฟล์นี้ผู้ชม (viewerId; null = ไม่ได้ล็อกอิน) เปิดดูได้ไหม — ไฟล์ต้องมีเจ้าของที่มองเห็นได้ทุกคน */
@@ -77,6 +126,16 @@ export async function GET(
       ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
       : "private, no-store";
 
+
+  if (type.startsWith("video/")) {
+    const res = await serveVideo(name, req, {
+      "Content-Type": type,
+      "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+    });
+    return res ?? new NextResponse("Not found", { status: 404 });
+  }
 
   const accept = req.headers.get("accept");
 

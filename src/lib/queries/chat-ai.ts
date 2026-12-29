@@ -67,19 +67,23 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
   const [rows, blockedRows] = await Promise.all([
     db
       .prepare(
-        `SELECT
-           CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other,
-           body, created_at, read_at, from_id
-         FROM messages
-         WHERE from_id = ? OR to_id = ?
-         ORDER BY created_at DESC`,
+        // ข้อความล่าสุด + จำนวนที่ยังไม่อ่าน ต่อคู่สนทนา (ไม่ดึงทุกข้อความมานับเองแล้ว)
+        `SELECT * FROM (
+           SELECT DISTINCT ON (other) other, body, created_at, from_id,
+             COUNT(*) FILTER (WHERE from_id = other AND read_at IS NULL) OVER (PARTITION BY other) AS unread
+           FROM (
+             SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other, id, body, created_at, read_at, from_id
+             FROM messages WHERE from_id = ? OR to_id = ?
+           ) m
+           ORDER BY other, created_at DESC, id DESC
+         ) latest ORDER BY created_at DESC`,
       )
       .all<{
         other: string;
         body: string;
         created_at: string;
-        read_at: string | null;
         from_id: string;
+        unread: number;
       }>(userId, userId, userId),
     db
       .prepare(
@@ -93,16 +97,11 @@ export async function conversationsFor(userId: string): Promise<Conversation[]> 
 
   for (const r of rows) {
     if (blocked.has(r.other)) continue;
-    const existing = summaryMap.get(r.other);
-    if (existing) {
-      if (r.from_id !== userId && !r.read_at) existing.unread += 1;
-      continue;
-    }
     summaryMap.set(r.other, {
       last: r.body,
       lastMine: r.from_id === userId,
       lastAt: r.created_at,
-      unread: r.from_id !== userId && !r.read_at ? 1 : 0,
+      unread: r.unread,
     });
   }
 
@@ -134,9 +133,12 @@ export async function messagesWith(userId: string, otherId: string): Promise<Mes
   const [rows] = await Promise.all([
     db
       .prepare(
-        `SELECT * FROM messages
-         WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)
-         ORDER BY created_at ASC LIMIT 200`,
+        // 200 ข้อความ "ล่าสุด" (เดิมเอาเก่าสุด คุยเกินนั้นแล้วข้อความใหม่ไม่ขึ้น)
+        `SELECT * FROM (
+           SELECT id, from_id, body, created_at FROM messages
+           WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)
+           ORDER BY created_at DESC, id DESC LIMIT 200
+         ) recent ORDER BY created_at ASC, id ASC`,
       )
       .all<{ id: string; from_id: string; body: string; created_at: string }>(
         userId,

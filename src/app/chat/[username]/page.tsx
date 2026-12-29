@@ -57,6 +57,16 @@ export default async function ChatThreadPage({
   const toAdmin = admin?.id === other.id;
   const canChat = iFollow || toAdmin || (admin?.id === me.id && messages.some((m) => !m.mine));
 
+  // มีคนทักมาแล้วแต่เรายังไม่ติดตาม: อ่านได้ปกติ แค่ต้องติดตามก่อนจึงจะตอบได้
+  const followFirst = (
+    <div className="chat-blocked">
+      ติดตาม {other.name} ก่อน{messages.length ? "จึงจะตอบได้" : "เพื่อเริ่มแชท"}
+      <div className="chat-mutual-action">
+        <FollowButton username={other.username} following={iFollow} refreshOnToggle />
+      </div>
+    </div>
+  );
+
   return (
     <main className="chat-fs cr chat-thread-page">
       <div className="chat-fs-inner">
@@ -104,7 +114,8 @@ export default async function ChatThreadPage({
         </details>
       </header>
 
-      {reported && (
+      {reported === "slow" && <div className="alert bad">รายงานถี่เกินไป รอสักครู่แล้วลองใหม่</div>}
+      {reported && reported !== "slow" && (
         <div className="alert ok">
           ได้รับรายงานแล้ว ทีมงานจะตรวจสอบ — ถ้าผู้ใช้ถูกตัดคะแนนความประพฤติจนต่ำกว่า 50
           ระบบจะระงับการใช้งานบัญชีนั้น
@@ -118,18 +129,14 @@ export default async function ChatThreadPage({
               ? "คุณบล็อกผู้ใช้นี้อยู่ — เลิกบล็อกก่อนจึงจะแชทต่อได้"
               : "ผู้ใช้นี้บล็อกคุณอยู่ จึงส่งข้อความไม่ได้"}
           </div>
-        ) : !canChat ? (
-          <div className="chat-blocked">
-            ติดตาม {other.name} ก่อนเพื่อเริ่มแชท
-            <div className="chat-mutual-action">
-              <FollowButton username={other.username} following={iFollow} refreshOnToggle />
-            </div>
-          </div>
+        ) : !canChat && !messages.length ? (
+          followFirst
         ) : (
           <ChatRoom
             key={`${other.id}:${messages.length}:${messages[messages.length - 1]?.id ?? ""}`}
             to={other.username}
             initial={messages}
+            locked={canChat ? undefined : followFirst}
             starters={toAdmin ? ["แจ้งปัญหาการใช้งาน", "ถามเรื่องตรวจโปรเจค", "ขอความช่วยเหลือเรื่องบัญชี"] : undefined}
             other={{ initial: other.initial, avatar: other.avatar, avatarUrl: other.avatarUrl }}
           />

@@ -112,20 +112,26 @@ function toPg(sql: string): string {
   return sql.replace(/\?/g, () => `$${++i}`);
 }
 
+/** Postgres ไม่รับอักขระ NUL ในข้อความ — ตัดทิ้งที่เดียว กัน URL อย่าง /p/%00 ทำหน้าเว็บตอบ 500 */
+function clean(arg: unknown): unknown {
+  if (typeof arg === "string") return arg.includes("\0") ? arg.replaceAll("\0", "") : arg;
+  return Array.isArray(arg) ? arg.map(clean) : arg;
+}
+
 function database(client: Pool | PoolClient) {
   function prepare(sql: string) {
     const text = toPg(sql);
     return {
       get: async <T = Row>(...args: unknown[]): Promise<T | undefined> => {
-        const r = await client.query(text, args);
+        const r = await client.query(text, args.map(clean));
         return r.rows[0] as T | undefined;
       },
       all: async <T = Row>(...args: unknown[]): Promise<T[]> => {
-        const r = await client.query(text, args);
+        const r = await client.query(text, args.map(clean));
         return r.rows as T[];
       },
       run: async (...args: unknown[]) => {
-        const r = await client.query(text, args);
+        const r = await client.query(text, args.map(clean));
         return { changes: r.rowCount ?? 0 };
       },
     };
