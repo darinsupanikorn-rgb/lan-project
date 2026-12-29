@@ -372,8 +372,10 @@ export async function toggleLikeAction(projectId: string, slug: string) {
   });
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
+  revalidatePath("/apps");
   revalidatePath("/");
   revalidatePath("/saved");
 }
@@ -401,8 +403,10 @@ export async function toggleForkAction(projectId: string, slug: string) {
   });
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
+  revalidatePath("/apps");
   revalidatePath(`/u/${user.username}`);
   revalidatePath("/");
 }
@@ -674,8 +678,11 @@ export async function addCommentAction(formData: FormData) {
   ).run(uid(), projectId, user.id, parentId, body, now());
 
   updateTag("home-feed");
+  updateTag("projects");
   updateTag("ranks");
   revalidatePath(`/p/${slug}`);
+  revalidatePath("/apps");
+  revalidatePath("/");
   revalidatePath("/notifications");
 }
 
@@ -718,7 +725,12 @@ export async function deleteCommentAction(formData: FormData) {
     }
   });
 
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
   revalidatePath(`/p/${slug}`);
+  revalidatePath("/apps");
+  revalidatePath("/");
 }
 
 /** กดหัวใจให้ความคิดเห็น (ต้องล็อกอิน) */
@@ -1133,46 +1145,52 @@ export async function createProjectAction(
 
   let slug = "";
   try {
-    slug = slugify(title);
-    let clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
-    while (clash) {
-      slug = `${slugify(title)}-${uid().slice(0, 6)}`;
-      clash = await db.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
-    }
+    // บันทึกโปรเจคและลิงก์ (live / repo) ใน transaction เดียวกันทั้งหมด
+    // หากขั้นตอนใดล้มเหลวกลางทางจะ ROLLBACK ทั้งก้อน ไม่เกิดโปรเจคที่ลิงก์หายค้างในฐานข้อมูล
+    await transaction(async (tx) => {
+      const baseSlug = slugify(title);
+      await tx.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get(`project-slug:${baseSlug}`);
+      slug = baseSlug;
+      let clash = await tx.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+      while (clash) {
+        slug = `${baseSlug}-${uid().slice(0, 6)}`;
+        clash = await tx.prepare("SELECT 1 AS x FROM projects WHERE slug = ?").get(slug);
+      }
 
-    const id = uid();
-    const ts = now();
+      const id = uid();
+      const ts = now();
 
-    await db.prepare(
-      `INSERT INTO projects (id, slug, author_id, title, tagline, description, problem, category,
-        status, free, emoji, gradient, published_at, updated_at, pinned, tech, features,
-        cover_url, video_url, gallery, moderation_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, 0, ?, '[]', ?, ?, '[]', 'pending')`,
-    ).run(
-      id,
-      slug,
-      user.id,
-      title,
-      tagline,
-      description,
-      problem,
-      category,
-      status,
-      gradient,
-      ts,
-      ts,
-      JSON.stringify(tech),
-      cover,
-      video,
-    );
+      await tx.prepare(
+        `INSERT INTO projects (id, slug, author_id, title, tagline, description, problem, category,
+          status, free, emoji, gradient, published_at, updated_at, pinned, tech, features,
+          cover_url, video_url, gallery, moderation_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, 0, ?, '[]', ?, ?, '[]', 'pending')`,
+      ).run(
+        id,
+        slug,
+        user.id,
+        title,
+        tagline,
+        description,
+        problem,
+        category,
+        status,
+        gradient,
+        ts,
+        ts,
+        JSON.stringify(tech),
+        cover,
+        video,
+      );
 
-    const linkStmt = await db.prepare(
-      "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
-    );
-    if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
-    if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
+      const linkStmt = tx.prepare(
+        "INSERT INTO project_links (project_id, kind, label, href) VALUES (?, ?, ?, ?)",
+      );
+      if (liveUrl) await linkStmt.run(id, "live", "เปิดเว็บไซต์ ↗", liveUrl);
+      if (repoUrl) await linkStmt.run(id, "repo", "ดูโค้ด ↗", repoUrl);
+    });
   } catch (err) {
-    // บันทึกไม่สำเร็จ — ลบไฟล์ใหม่ที่เพิ่งรับเข้า (ถ้ายังไม่มีแถวอ้างถึง)
+    // บันทึกไม่สำเร็จ (transaction ถูก rollback แล้ว) — ลบไฟล์ใหม่ที่เพิ่งรับเข้า
     await deleteUploadsIfUnreferenced(newUploads);
     throw err;
   }
@@ -1181,6 +1199,7 @@ export async function createProjectAction(
   updateTag("projects");
   updateTag("ranks");
   revalidatePath("/");
+  revalidatePath("/apps");
   revalidatePath(`/u/${user.username}`);
   redirect(`/p/${slug}`);
 }
