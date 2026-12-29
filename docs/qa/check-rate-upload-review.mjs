@@ -147,6 +147,10 @@ try {
     alter table projects add column if not exists plays integer default 0`);
 
   /* --- [SQL] lockdown-app-tables.sql pre-check: missing table → clear error + full rollback --- */
+  // ใส่สิทธิ์ปลอมให้ anon อ่าน users ก่อน: ถ้า script fail แล้ว revoke ยังไม่มีผล (rollback 100%) สิทธิ์ปลอมนี้ต้องยังอยู่
+  await q('grant select on public.users to anon');
+  const beforeAnon = await q("select has_table_privilege('anon','public.users','SELECT') as v");
+  assert.equal(beforeAnon.rows[0].v, true);
   await q('alter table public.feedback rename to feedback_hidden_test');
   let lockErr = '';
   const cNeg = new PgClient({ connectionString: dbUrl });
@@ -159,8 +163,8 @@ try {
     await cNeg.end();
   }
   assert.ok(/Missing tables before lockdown/.test(lockErr) && lockErr.includes('feedback'), `unexpected error: ${lockErr}`);
-  const rlsAfterFail = (await q("select rowsecurity from pg_tables where schemaname='public' and tablename='users'")).rows[0].rowsecurity;
-  assert.equal(rlsAfterFail, false, 'users RLS must still be false after failed lockdown (full rollback)');
+  const anonAfterFail = await q("select has_table_privilege('anon','public.users','SELECT') as v");
+  assert.equal(anonAfterFail.rows[0].v, true, 'revoke from lockdown must not persist after pre-check failure (full rollback)');
   await q('alter table public.feedback_hidden_test rename to feedback');
   pass('lockdown pre-check: missing table reported clearly and transaction rolled back (0 partial changes)');
 
