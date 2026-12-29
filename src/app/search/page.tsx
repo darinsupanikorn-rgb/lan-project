@@ -3,7 +3,6 @@ import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
 import { listProjects, popularSearchChips, searchProjects, searchUsers } from "@/lib/queries";
-import { expandQuery } from "@/lib/search";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,7 @@ export default async function SearchPage({
   const qTrim = q.trim();
   const [results, userHits, chips] = await Promise.all([
     qTrim
-      ? searchProjects(expandQuery(q), viewerId)
+      ? searchProjects(q, viewerId)
       : listProjects({
           order: sort === "new" ? "new" : "popular",
           limit: show + 1, // ขอเกินมา 1 ใบ เพื่อรู้ว่ายังมีต่อไหม
@@ -34,6 +33,12 @@ export default async function SearchPage({
     qTrim ? searchUsers(q) : Promise.resolve([]),
     popularSearchChips(),
   ]);
+
+  // ค้นไม่เจอ → อย่าปล่อยให้หน้าว่าง
+  const popular =
+    qTrim && !results.length && !userHits.length
+      ? await listProjects({ limit: 4, viewerId, qualityGate: "shelf", maxPerAuthor: 2 })
+      : [];
 
   return (
     <>
@@ -87,11 +92,10 @@ export default async function SearchPage({
 
     <main className="narrow narrow-wide search-page">
 
-      <div className="search-results-head">
+      {!qTrim && <div className="search-results-head">
         <span className="search-count">
-          {qTrim ? `${results.length} โปรเจกต์` : results.length > show ? "โปรเจกต์ทั้งหมด" : `${results.length} โปรเจกต์ทั้งหมด`}
+          {results.length > show ? "โปรเจกต์ทั้งหมด" : `${results.length} โปรเจกต์ทั้งหมด`}
         </span>
-        {!qTrim && (
           <div className="seg-toggle" role="tablist" aria-label="เรียงลำดับ">
             <Link
               className={sort !== "new" ? "on" : ""}
@@ -110,8 +114,7 @@ export default async function SearchPage({
               มาใหม่
             </Link>
           </div>
-        )}
-      </div>
+      </div>}
 
       {userHits.length > 0 && (
         <section className="sec" aria-label="ผู้ใช้ที่ค้นพบ">
@@ -139,9 +142,19 @@ export default async function SearchPage({
 
       {results.length === 0 ? (
         userHits.length === 0 && (
-          <p className="empty">
-            ยังไม่เจอโปรเจคที่ตรงกับ “{q}” — ลองใช้คำที่กว้างขึ้น เช่น ติวสอบ / บัญชี / จองคิว
-          </p>
+          <div className="se-none">
+            <h2>ยังไม่มีใครทำแอปเรื่องนี้</h2>
+            <p>ลองพิมพ์สั้นลงหรือใช้คำอื่น ถ้าคุณมีทางแก้อยู่แล้ว เอามาลงให้คนอื่นใช้ได้เลย</p>
+            <Link className="btn primary" href="/new">
+              ลงโปรเจค
+            </Link>
+            {popular.length > 0 && <h3>ที่คนชอบในลานตอนนี้</h3>}
+            <div className="grid">
+              {popular.map((p) => (
+                <ProjectCard key={p.slug} project={p} />
+              ))}
+            </div>
+          </div>
         )
       ) : (
         <>
