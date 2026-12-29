@@ -12,7 +12,8 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ q?: string; sort?: string; n?: string }>;
 }) {
-  const { q = "", sort = "", n = "" } = await searchParams;
+  const { q: rawQ = "", sort = "", n = "" } = await searchParams;
+  const q = String(rawQ); // ?q=a&q=b ส่งมาเป็น array
 
   // แสดงทีละ 24 ใบ — กด "ดูเพิ่ม" ค่อยโหลดเพิ่ม (หน้าเบาลง ไม่ต้องวาดการ์ด 60 ใบทีเดียว)
   const PAGE_SIZE = 24;

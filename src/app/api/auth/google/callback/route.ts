@@ -12,6 +12,7 @@ import {
   issueSession,
   sessionCookieOptions,
 } from "@/lib/session";
+import { claimByProvenEmail, isReservedUsername } from "@/lib/identity";
 import { attemptHash, type WindowPolicy } from "@/lib/rate-limit";
 import { reserveWindowAttempts, sweepAttempts } from "@/lib/rate-limit-store";
 import { clientIp } from "@/lib/request-ip";
@@ -60,6 +61,7 @@ async function resolveUser(email: string, payload: JWTPayload): Promise<Resoluti
     if (rows.length > 1) return { ok: false as const };
     if (rows.length === 1) {
       if (rows[0].banned) return { ok: false as const };
+      await claimByProvenEmail(tx, rows[0].id);
       await tx.prepare("UPDATE users SET social_google = 1 WHERE id = ?").run(rows[0].id);
       return { ok: true as const, id: rows[0].id };
     }
@@ -76,19 +78,25 @@ async function resolveUser(email: string, payload: JWTPayload): Promise<Resoluti
     for (let i = 1; i <= 5; i++) {
       const suffix = i === 1 ? "" : `_${i}`;
       const candidate = `${base.slice(0, 24 - suffix.length)}${suffix}`;
+      if (isReservedUsername(candidate)) continue;
       const clash = await tx.prepare("SELECT id FROM users WHERE lower(username) = lower(?)").get(candidate);
       if (clash) continue;
       const id = uid();
-      try {
-        await tx.prepare(
-          `INSERT INTO users (id, username, name, initial, password_hash, email, social_google, banned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)`,
-        ).run(id, candidate, name, initial, passwordHash, email, now());
-        return { ok: true as const, id };
-      } catch (err) {
-        const e = err as { code?: string; message?: string };
-        if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) continue;
-        throw err;
+      // ON CONFLICT แทนการจับ error: ใน Postgres พอ INSERT ชน unique แล้วทั้ง transaction ใช้ต่อไม่ได้
+      const made = await tx.prepare(
+        `INSERT INTO users (id, username, name, initial, password_hash, email, social_google, social_line, banned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 1, 2, 0, ?)
+         ON CONFLICT DO NOTHING`,
+      ).run(id, candidate, name, initial, passwordHash, email, now());
+      if (made.changes) return { ok: true as const, id };
+      // ชนเพราะมีคนสมัครด้วยอีเมลเดียวกันในเสี้ยววินาทีเดียวกัน → ใช้บัญชีนั้น · ชนที่ชื่อผู้ใช้ → ลองชื่อถัดไป
+      const raced = await tx
+        .prepare("SELECT id, banned FROM users WHERE lower(email) = lower(?)")
+        .get<{ id: string; banned: number | boolean | null }>(email);
+      if (raced?.banned) return { ok: false as const };
+      if (raced) {
+        await claimByProvenEmail(tx, raced.id);
+        return { ok: true as const, id: raced.id };
       }
     }
     return { ok: false as const };

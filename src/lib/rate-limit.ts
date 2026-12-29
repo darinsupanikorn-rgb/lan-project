@@ -37,6 +37,9 @@ export const FORGOT_IP: WindowPolicy = { max: 5, windowSec: 60 * 60 };
 /** reset-password: 10 ความพยายาม/IP/15 นาที (token เป็น 256-bit อยู่แล้ว — กันเพิ่มอีกชั้น) */
 export const RESET_IP: WindowPolicy = { max: 10, windowSec: 15 * 60 };
 
+/** ยืนยันรหัสผ่านปัจจุบัน (เปลี่ยนรหัส/ลบโปรเจค/ลบบัญชี): 10 ครั้ง/15 นาที ต่อบัญชี กันเดารหัสจาก session ที่หลุด */
+export const PROVE_PASSWORD: WindowPolicy = { max: 10, windowSec: 15 * 60 };
+
 /* ── นโยบายของ action ที่เขียนข้อมูล (ไม่ใช่ auth) ───────────────── */
 
 /** AI ask: 30 ครั้ง/ชั่วโมง ต่อ IP (ทั้งสมาชิกและผู้เยี่ยมชม) */
@@ -57,6 +60,10 @@ export const LIKE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
 export const PING_IP: WindowPolicy = { max: 300, windowSec: 60 * 60 };
 /** เขียนข้อมูลในมินิเกม (โพสต์/ตลาด/ตารางเรียน/จองห้อง): 120 ครั้ง/ชั่วโมง ต่อ IP */
 export const PLAY_WRITE_IP: WindowPolicy = { max: 120, windowSec: 60 * 60 };
+/** สร้าง/เข้าห้อง Math Battle: 40 ครั้ง/ชั่วโมง ต่อผู้ใช้+IP */
+export const ROOM_IP: WindowPolicy = { max: 40, windowSec: 60 * 60 };
+/** เปิดเกมประจำสัปดาห์: เก็บหลักฐานพอใช้ ไม่ให้ยิงซ้ำถมตาราง */
+export const GAME_OPEN: WindowPolicy = { max: 20, windowSec: 60 * 60 };
 /** บันทึกผลมินิเกมประจำสัปดาห์: 6 ความพยายาม/ชั่วโมง ต่อผู้ใช้+IP และจำกัดบันทึกสำเร็จ 3 ครั้ง/วัน */
 export const GAME_SUBMIT_IP: WindowPolicy = { max: 6, windowSec: 60 * 60 };
 export const GAME_DAILY_SAVE_MAX = 3;

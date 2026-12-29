@@ -26,7 +26,7 @@ export default async function AdminUsersPage({ searchParams }: {
   if (!me || !(await isAdminSessionUser(me))) notFound();
 
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim();
+  const q = String(sp.q ?? "").trim();
   const filter: Filter = sp.filter === "admin" || sp.filter === "banned" ? sp.filter : "all";
   const page = Math.max(1, Math.floor(Number(sp.page) || 1));
 

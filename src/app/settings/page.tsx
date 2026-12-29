@@ -59,6 +59,7 @@ const ERRORS: Record<string, string> = {
   short: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร",
   mismatch: "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน",
   wrongpass: "รหัสผ่านปัจจุบันไม่ถูกต้อง",
+  pass_slow: "ลองรหัสผ่านหลายครั้งเกินไป — รอ 15 นาทีแล้วลองใหม่",
   confirm: "พิมพ์ชื่อผู้ใช้ไม่ตรง — ยังไม่ลบบัญชี",
   avatar: "รูปไม่ผ่าน — ต้องเป็น PNG/JPG/WebP/GIF และไม่เกิน 4 MB",
   upload_slow: "อัปโหลดรูปถี่เกินไป — กรุณารอสักครู่แล้วลองใหม่",
@@ -347,7 +348,7 @@ export default async function SettingsPage({
           <p>รหัสผ่าน การเชื่อมต่อบัญชี และการยืนยันตัวตนสองชั้น</p>
         </div>
         {saved === "security" && <div className="alert ok">{MESSAGES.security}</div>}
-        {error && ["short", "mismatch", "long", "wrongpass"].includes(error) && ERRORS[error] && (
+        {error && ["short", "mismatch", "long", "wrongpass", "pass_slow"].includes(error) && ERRORS[error] && (
           <div className="alert bad">{ERRORS[error]}</div>
         )}
 
@@ -394,10 +395,10 @@ export default async function SettingsPage({
           <div className="toggle-row">
             <div>
               <strong>เชื่อมต่อ Google</strong>
-              <p>ใช้เข้าสู่ระบบด้วยบัญชี Google</p>
+              <p>{user.socialGoogle ? "ใช้เข้าสู่ระบบด้วยบัญชี Google" : "เชื่อมให้เองเมื่อเข้าสู่ระบบด้วย Google ที่ใช้อีเมลเดียวกัน"}</p>
             </div>
             <label className="switch">
-              <input type="checkbox" name="google" defaultChecked={user.socialGoogle} />
+              <input type="checkbox" name="google" defaultChecked={user.socialGoogle} disabled={!user.socialGoogle} />
               <span />
             </label>
           </div>
@@ -548,7 +549,7 @@ export default async function SettingsPage({
           <h2>พื้นที่อันตราย</h2>
           <p>การกระทำนี้ลบข้อมูลทั้งหมดแบบถาวรและกู้คืนไม่ได้</p>
         </div>
-        {error && ["confirm", "wrongpass"].includes(error) && ERRORS[error] && (
+        {error && ["confirm", "wrongpass", "pass_slow"].includes(error) && ERRORS[error] && (
           <div className="alert bad">{ERRORS[error]}</div>
         )}
         <div className="danger-zone">

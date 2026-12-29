@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { sanitizeExternalHref } from "@/lib/links";
 import { isPlayable } from "@/lib/playables";
 import { ensureCurrentGame, getProjectById } from "@/lib/queries";
-import { attemptHash } from "@/lib/rate-limit";
-import { recordAttempt } from "@/lib/rate-limit-store";
+import { GAME_OPEN } from "@/lib/rate-limit";
+import { allowAttempt } from "@/lib/rate-limit-store";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +25,8 @@ export async function GET(req: Request) {
   }
 
   if (me && !me.banned) {
-    const key = attemptHash("game-open", me.id, game.id);
-    await recordAttempt(key, "game-open");
+    // คีย์เดียวกับที่ submitGameResultAction ใช้ตรวจ (game-open | ผู้ใช้ | เกม)
+    await allowAttempt("game-open", me.id, game.id, GAME_OPEN);
   }
 
   if (isPlayable(project.slug)) {

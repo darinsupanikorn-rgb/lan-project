@@ -11,13 +11,15 @@ import {
 } from "@/lib/mathBattle";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
-import { PLAY_WRITE_IP } from "@/lib/rate-limit";
+import { PLAY_WRITE_IP, ROOM_IP } from "@/lib/rate-limit";
 import { allowAttempt } from "@/lib/rate-limit-store";
 
 export async function createRoomAction(formData: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect("/login?next=/play/math-battle");
   if (me.banned) redirect("/login?banned=1");
+
+  if (!(await allowAttempt("mb-room", me.id, await clientIp(), ROOM_IP))) redirect("/play/math-battle?error=slow");
 
   const raw = String(formData.get("difficulty") ?? "medium");
   const difficulty: Difficulty = ["easy", "medium", "hard"].includes(raw)
@@ -35,6 +37,7 @@ export async function joinRoomAction(formData: FormData) {
 
   const code = String(formData.get("code") ?? "").trim();
   if (!code) redirect("/play/math-battle");
+  if (!(await allowAttempt("mb-room", me.id, await clientIp(), ROOM_IP))) redirect("/play/math-battle?error=slow");
 
   const joined = await joinRoom(code, me.id);
   redirect(joined ? `/play/math-battle?room=${joined}` : "/play/math-battle?error=room");

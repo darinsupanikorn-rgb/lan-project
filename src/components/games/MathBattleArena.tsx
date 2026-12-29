@@ -73,6 +73,7 @@ export default function MathBattleArena({
   if (!live) {
     return (
       <div className="mb-lobby">
+        {error === "slow" && <div className="alert bad">สร้างหรือเข้าห้องถี่เกินไป รอสักครู่แล้วลองใหม่</div>}
         {error === "room" && <div className="alert bad">ไม่พบห้องนี้ หรือห้องเต็มแล้ว</div>}
 
         <div className="mb-diffs" role="radiogroup" aria-label="ระดับความยาก">

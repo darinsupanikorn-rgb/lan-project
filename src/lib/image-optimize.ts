@@ -9,6 +9,8 @@ const SERVE_OPTIMIZE_THRESHOLD = 160 * 1024; // 160 KB
 const UPLOAD_OPTIMIZE_THRESHOLD = 150 * 1024; // 150 KB
 const SERVE_MAX_DIM = 1280;
 const UPLOAD_MAX_DIM = 1600;
+/** กันรูปไฟล์เล็กแต่ขยายแล้วกินแรมมหาศาล (รูปมือถือทั่วไป 12–50 ล้านพิกเซล) */
+const MAX_PIXELS = 60_000_000;
 
 type CachedMedia = { data: Uint8Array<ArrayBuffer>; contentType: string; bytes: number };
 
@@ -43,7 +45,7 @@ function setCached(key: string, entry: CachedMedia) {
   cachedBytesTotal += entry.bytes;
 }
 
-type SharpFactory = (input: Uint8Array | Buffer, options?: { failOn?: "none" }) => {
+type SharpFactory = (input: Uint8Array | Buffer, options?: { failOn?: "none"; limitInputPixels?: number }) => {
   rotate: () => ReturnType<SharpFactory>;
   resize: (opts: {
     width: number;
@@ -102,7 +104,7 @@ export async function optimizeMediaForServe(
   }
 
   try {
-    let pipeline = sharp(raw, { failOn: "none" }).rotate().resize({
+    let pipeline = sharp(raw, { failOn: "none", limitInputPixels: MAX_PIXELS }).rotate().resize({
       width: SERVE_MAX_DIM,
       height: SERVE_MAX_DIM,
       fit: "inside",
@@ -153,7 +155,7 @@ export async function optimizeImageForStorage(
   if (!sharp) return raw;
 
   try {
-    let pipeline = sharp(raw, { failOn: "none" }).rotate().resize({
+    let pipeline = sharp(raw, { failOn: "none", limitInputPixels: MAX_PIXELS }).rotate().resize({
       width: UPLOAD_MAX_DIM,
       height: UPLOAD_MAX_DIM,
       fit: "inside",

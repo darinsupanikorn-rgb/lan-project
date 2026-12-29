@@ -231,6 +231,12 @@ export default async function ProjectPage({
             </p>
           )}
 
+          {isMine && error === "slowpass" && (
+            <p className="alert bad" role="alert">
+              ลองรหัสผ่านหลายครั้งเกินไป — รอ 15 นาทีแล้วลองใหม่
+            </p>
+          )}
+
           <nav className="tabs" aria-label="ส่วนของหน้าโปรเจค">
             <Link href={`/p/${project.slug}`} scroll={false} className={tab === "overview" ? "on" : undefined} aria-current={tab === "overview" ? "page" : undefined}>
               ภาพรวม
