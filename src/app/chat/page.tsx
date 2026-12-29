@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import GuestGate from "@/components/GuestGate";
 import ChatDirectory from "@/components/ChatDirectory";
 import { conversationsFor, listUsers } from "@/lib/queries";
 import { getContactAdmin } from "@/lib/admin";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ChatPage() {
   const me = await getCurrentUser();
-  if (!me) redirect("/login?next=/chat");
+  if (!me) return <GuestGate title="แชท" text="คุยกับคนทำแอปได้โดยตรง ต้องมีบัญชีก่อน เขาจะได้รู้ว่าคุยกับใคร" next="/chat" />;
 
   // ทักได้ทุกคน — ขอแค่ผู้ส่งติดตามคู่สนทนาก่อน (ไม่ต้องติดตามกันทั้งสองฝ่าย)
   const [convos, admin] = await Promise.all([conversationsFor(me.id), getContactAdmin()]);

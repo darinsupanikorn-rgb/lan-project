@@ -1,5 +1,5 @@
+import GuestGate from "@/components/GuestGate";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
@@ -39,7 +39,7 @@ const nf = new Intl.NumberFormat("th-TH");
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/dashboard");
+  if (!user) return <GuestGate title="แดชบอร์ด" text="ดูยอดเข้าชมและคอมเมนต์ของแอปที่คุณลงไว้" next="/dashboard" />;
 
   const [projects, recentComments] = await Promise.all([
     db

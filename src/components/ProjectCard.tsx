@@ -6,13 +6,13 @@ import { effectiveStatusBadge } from "@/lib/links";
 import type { ProjectView } from "@/lib/queries";
 import { HeartIcon } from "@/components/icons";
 
-export default function ProjectCard({ project }: { project: ProjectView }) {
+export default function ProjectCard({ project, preview }: { project: ProjectView; /** ตัวอย่างในฟอร์ม: ยังไม่มีหน้าจริง กดไม่ได้และไม่โหลดล่วงหน้า */ preview?: boolean }) {
   const dev = project.author;
   const badge = effectiveStatusBadge(project);
 
   return (
-    <article className="card project-card" data-reveal suppressHydrationWarning>
-      <Link href={`/p/${project.slug}`} aria-label={project.title}>
+    <article className="card project-card" data-reveal suppressHydrationWarning inert={preview}>
+      <Link prefetch={preview ? false : undefined} href={`/p/${project.slug}`} aria-label={project.title}>
         <div className={`cover ${project.gradient}`}>
           {project.moderationStatus === "approved" ? (
             <span className={`badge ${badge.className}`}>{badge.label}</span>
@@ -38,7 +38,7 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
       <div className="card-body">
         <span className="cat">{project.category}</span>
 
-        <Link href={`/p/${project.slug}`}>
+        <Link prefetch={preview ? false : undefined} href={`/p/${project.slug}`}>
           <h3>{project.title}</h3>
         </Link>
 
@@ -52,7 +52,7 @@ export default function ProjectCard({ project }: { project: ProjectView }) {
         )}
 
         <div className="card-foot">
-          <Link href={`/u/${dev.username}`} className="dev">
+          <Link prefetch={preview ? false : undefined} href={`/u/${dev.username}`} className="dev">
             <Avatar user={dev} />
             <span className="dev-name">{dev.name}</span>
           </Link>

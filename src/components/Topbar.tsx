@@ -173,7 +173,7 @@ export default function Topbar({
 
         {pathname === "/" && (
           <Link
-            href={user ? "/notifications" : "/login?next=/notifications"}
+            href="/notifications"
             className="btn tg home-notif-btn"
             title="การแจ้งเตือน"
             aria-label="การแจ้งเตือน"

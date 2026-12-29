@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import ProjectForm from "@/components/ProjectForm";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -7,7 +6,6 @@ export const dynamic = "force-dynamic";
 
 export default async function NewProjectPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/new");
 
   const catRows = await db
     .prepare(
@@ -37,12 +35,9 @@ export default async function NewProjectPage() {
           tech: "",
         }}
         categories={categories}
-        currentUser={{
-          username: user.username,
-          name: user.name,
-          initial: user.initial,
-          avatar: user.avatar,
-        }}
+        currentUser={
+          user && { username: user.username, name: user.name, initial: user.initial, avatar: user.avatar }
+        }
       />
     </main>
   );
