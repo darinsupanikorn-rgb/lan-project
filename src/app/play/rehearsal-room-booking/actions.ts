@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, uid } from "@/lib/db";
 import { cleanUgcText } from "@/lib/sanitize";
+import { bangkokToday, isRealDay } from "@/lib/day";
 import { getCurrentUser } from "@/lib/session";
 import { clientIp } from "@/lib/request-ip";
 import { PLAY_WRITE_IP } from "@/lib/rate-limit";
@@ -22,18 +23,20 @@ export async function bookRoomAction(formData: FormData) {
   const hour = Number(formData.get("hour") ?? -1);
   const band = cleanUgcText(formData.get("band"), 40, { singleLine: true }) || me.name;
 
-  if (!roomId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || hour < 0 || hour > 23) return;
+  // จองได้เฉพาะช่องที่หน้าเว็บเปิดให้ (10:00–21:00) และไม่ย้อนหลัง
+  if (!roomId || !isRealDay(date) || date < bangkokToday() || !Number.isInteger(hour) || hour < 10 || hour > 21) return;
 
   const room = await db
     .prepare("SELECT price FROM rr_rooms WHERE id = ?")
     .get<{ price: number }>(roomId);
+  if (!room) return;
 
   await db
     .prepare(
       `INSERT INTO rr_bookings (id, room_id, user_id, band, date, hour, price, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (room_id, date, hour) DO NOTHING`,
     )
-    .run(uid(), roomId, me.id, band, date, hour, room?.price ?? 0, now());
+    .run(uid(), roomId, me.id, band, date, hour, room.price, now());
 
   revalidatePath(PATH);
 }

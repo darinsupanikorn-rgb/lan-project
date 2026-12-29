@@ -1,6 +1,7 @@
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { db } from "@/lib/db";
+import { addDays, bangkokToday, formatDay, isRealDay } from "@/lib/day";
 import { getCurrentUser } from "@/lib/session";
 import {
   bookRoomAction,
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "จองห้องซ้อม" };
 
-type Room = { id: string; name: string; capacity: number; price: number; note: string | null };
+type Room = { id: string; name: string; capacity: number; price: number; note: string | null; created_by: string | null };
 type Booking = {
   id: string;
   room_id: string;
@@ -27,17 +28,6 @@ type Booking = {
 
 const HOURS = Array.from({ length: 12 }, (_, i) => 10 + i); // 10:00–21:00
 
-const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-const shiftDay = (day: string, n: number) => {
-  const d = new Date(day + "T00:00:00");
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 export default async function BookingPage({
   searchParams,
 }: {
@@ -45,7 +35,7 @@ export default async function BookingPage({
 }) {
   const me = await getCurrentUser();
   const { date = "", band = "" } = await searchParams;
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayStr();
+  const validDate = isRealDay(date) ? date : bangkokToday();
 
   const rooms = await db.prepare("SELECT * FROM rr_rooms ORDER BY price DESC").all<Room>();
 
@@ -64,7 +54,7 @@ export default async function BookingPage({
     byRoom.set(b.room_id, map);
   }
 
-  const dayLabel = new Date(validDate + "T00:00:00").toLocaleDateString("th-TH", {
+  const dayLabel = formatDay(validDate, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -88,7 +78,7 @@ export default async function BookingPage({
         <details className="rr-manage">
           <summary>⚙ จัดการห้องและราคา</summary>
 
-          {rooms.map((room) => (
+          {rooms.filter((room) => room.created_by === me.id).map((room) => (
             <form className="rr-manage-row" action={saveRoomAction} key={room.id}>
               <input type="hidden" name="id" value={room.id} />
               <input name="name" defaultValue={room.name} aria-label="ชื่อห้อง" />
@@ -131,11 +121,11 @@ export default async function BookingPage({
       </form>
 
       <div className="rr-days">
-        <Link className="btn soft" href={`?date=${shiftDay(validDate, -1)}&band=${encodeURIComponent(band)}`}>
+        <Link className="btn soft" href={`?date=${addDays(validDate, -1)}&band=${encodeURIComponent(band)}`}>
           ← วันก่อนหน้า
         </Link>
         <b>{dayLabel}</b>
-        <Link className="btn soft" href={`?date=${shiftDay(validDate, 1)}&band=${encodeURIComponent(band)}`}>
+        <Link className="btn soft" href={`?date=${addDays(validDate, 1)}&band=${encodeURIComponent(band)}`}>
           วันถัดไป →
         </Link>
       </div>
@@ -157,7 +147,7 @@ export default async function BookingPage({
               </div>
             </div>
             <div className="rr-sum">
-              วันนี้ {booked.length} วง · {booked.length} ชม. · รายได้ {booked.length * room.price} ฿
+              วันนี้ {booked.length} วง · {booked.length} ชม. · รายได้ {booked.reduce((sum, b) => sum + (b.price || room.price), 0)} ฿
             </div>
 
             <div className="rr-slots">
@@ -200,7 +190,7 @@ export default async function BookingPage({
                     <input type="hidden" name="hour" value={h} />
                     <input type="hidden" name="band" value={band} />
                     <b>{String(h).padStart(2, "0")}:00</b>
-                    <button type="submit" disabled={!me}>
+                    <button type="submit" disabled={!me || validDate < bangkokToday()}>
                       ว่าง · จอง
                     </button>
                   </form>

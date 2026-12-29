@@ -57,6 +57,7 @@ export default function ChatRoom({
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
+  const [failed, setFailed] = useState("");
 
   const messages = useMemo(() => [...serverMsgs, ...pending], [serverMsgs, pending]);
 
@@ -103,6 +104,7 @@ export default function ChatRoom({
     const body = (input?.value ?? "").trim();
     if (!body) return;
     if (input) input.value = "";
+    setFailed("");
 
     const temp: ChatMessage = {
       id: `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -116,15 +118,23 @@ export default function ChatRoom({
     fd.set("to", to);
     fd.set("body", body);
     // ไม่ await: ข้อความแสดงแล้ว บันทึกเบื้องหลังแล้วค่อยดึงรายการจริงมาแทน
+    const giveBack = (reason: string) => {
+      setPending((p) => p.filter((x) => x.id !== temp.id));
+      setFailed(reason);
+      // คืนข้อความให้แก้/ส่งใหม่ ถ้ายังไม่ได้พิมพ์อะไรต่อ
+      if (inputRef.current && !inputRef.current.value) inputRef.current.value = body;
+    };
     void sendMessageAction(fd)
-      .then(async () => {
+      .then(async (sent) => {
+        if (!sent?.ok) {
+          giveBack(sent?.slow ? "ส่งถี่เกินไป รอสักครู่แล้วลองใหม่" : "ส่งไม่ได้ อีกฝ่ายอาจปิดรับข้อความจากคุณ");
+          return;
+        }
         const list = await load();
         if (list) setServerMsgs(list);
         setPending((p) => p.filter((x) => x.id !== temp.id));
       })
-      .catch(() => {
-        setPending((p) => p.filter((x) => x.id !== temp.id));
-      });
+      .catch(() => giveBack("ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่"));
   }
 
   return (
@@ -186,6 +196,11 @@ export default function ChatRoom({
           );
         })}
       </div>
+      {failed && (
+        <p className="cr-failed" role="alert">
+          {failed}
+        </p>
+      )}
       <form className="chat-form" onSubmit={submit}>
         <input
           ref={inputRef}

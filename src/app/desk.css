@@ -386,3 +386,7 @@
 .se-none h2 { margin: 8px 0 6px; font-size: 24px; }
 .se-none > p { margin: 0 0 16px; max-width: 46ch; color: var(--ink-2); line-height: 1.65; }
 .se-none h3 { margin: 36px 0 14px; font-size: 18px; }
+
+.cr-failed { margin: 0; padding: 8px 16px; color: var(--red); font-size: 14.5px; }
+.cal { min-width: 0; padding-inline: 10px; }
+.cal-cell { min-width: 0; }

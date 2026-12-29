@@ -652,7 +652,8 @@ export async function submitGameResultAction(formData: FormData) {
 
 /* ---------------- comments ---------------- */
 
-export async function addCommentAction(formData: FormData) {
+/** คืนข้อความ error ถ้าไม่ได้บันทึก (ฟอร์มจะเก็บข้อความที่พิมพ์ไว้ให้) */
+export async function addCommentAction(formData: FormData): Promise<string | null> {
   const slug = String(formData.get("slug") ?? "");
   const projectId = String(formData.get("projectId") ?? "");
   const body = cleanUgcText(formData.get("body"), 2000);
@@ -661,18 +662,18 @@ export async function addCommentAction(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/p/${slug}`);
   if (user.banned) redirect("/login?banned=1");
-  if (!body || !projectId) return;
-  if (!await getProjectById(projectId,user.id)) return;
+  if (!body || !projectId) return "พิมพ์ข้อความก่อนส่งนะ";
+  if (!await getProjectById(projectId,user.id)) return "โปรเจคนี้ถูกลบหรือถูกซ่อนไปแล้ว";
 
   const ip = await requestIp();
-  if (!(await allowAttempt("comment", user.id, ip, COMMENT_IP))) return;
+  if (!(await allowAttempt("comment", user.id, ip, COMMENT_IP))) return "คอมเมนต์ถี่เกินไป รอสักครู่แล้วลองใหม่";
 
   // ตอบกลับได้เฉพาะคอมเมนต์ที่อยู่ในโปรเจคเดียวกัน
   if (parentId) {
     const parent = await db
       .prepare("SELECT 1 AS x FROM comments WHERE id = ? AND project_id = ?")
       .get(parentId, projectId);
-    if (!parent) return;
+    if (!parent) return "ความคิดเห็นที่จะตอบถูกลบไปแล้ว";
   }
 
   await db.prepare(
@@ -686,6 +687,7 @@ export async function addCommentAction(formData: FormData) {
   revalidatePath("/apps");
   revalidatePath("/");
   revalidatePath("/notifications");
+  return null;
 }
 
 /** แก้ความคิดเห็นของตัวเอง */
@@ -839,7 +841,7 @@ export async function rateProfileAction(targetUsername: string, stars: number) {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/u/${targetUsername}`);
   if (user.banned) redirect("/login?banned=1");
-  if (user.username === targetUsername) return;
+  if (user.username === targetUsername || !Number.isFinite(stars)) return;
 
   const ip = await requestIp();
   if (!(await allowAttempt("profile-rate", user.id, ip, PROFILE_RATE_IP))) return;
@@ -1319,7 +1321,9 @@ export async function updateProjectAction(
   }
 
   const cover = coverUploaded || existing.cover_url || "";
-  const video = videoFile || videoUrl || existing.video_url || "";
+  // ลิงก์วิดีโอภายนอกแสดงอยู่ในช่องกรอก → ลบข้อความในช่อง = เอาออก · ไฟล์ที่อัปโหลดไว้ไม่แสดงในช่อง จึงเก็บต่อ
+  const keptVideo = isUploadFilePath(existing.video_url ?? "") ? existing.video_url : "";
+  const video = videoFile || videoUrl || keptVideo;
 
   // โปรเจคที่ approved แล้วคง approved ได้ก็ต่อเมื่อแก้แค่ส่วนที่ไม่เสี่ยง (สถานะ/สี/เทคโนโลยี)
   // ถ้าเปลี่ยนเนื้อหาที่ผู้ชมเห็น (ชื่อ คำอธิบาย ลิงก์ รูป วิดีโอ) → กลับเป็น pending ให้ตรวจใหม่
@@ -1529,17 +1533,18 @@ export async function adminResolveProjectReportAction(formData: FormData) {
 
 /* ---------------- chat ---------------- */
 
-export async function sendMessageAction(formData: FormData) {
+/** คืน false = ไม่ได้ส่ง (ส่งถี่ไป / ถูกบล็อก / ยังไม่ได้ติดตาม) ให้หน้าแชทคืนข้อความให้ผู้ใช้ ไม่หายเงียบ */
+export async function sendMessageAction(formData: FormData): Promise<{ ok: boolean; slow?: boolean }> {
   // ใช้ session แบบเบา (1 คิวรี) — ไม่ต้องโหลด UserView เต็มตอนส่งข้อความ
   const user = await getCurrentUserLite();
   const to = String(formData.get("to") ?? "");
   const body = cleanUgcText(formData.get("body"), 1000);
 
   if (!user) redirect(`/login?next=/chat/${to}`);
-  if (!body || !to) return;
+  if (!body || !to) return { ok: false };
 
   const ip = await requestIp();
-  if (!(await allowAttempt("message", user.id, ip, MESSAGE_IP))) return;
+  if (!(await allowAttempt("message", user.id, ip, MESSAGE_IP))) return { ok: false, slow: true };
 
   // ตรวจเงื่อนไข (มีตัวตน/ไม่ใช่ตัวเอง/ไม่บล็อก/ผู้ส่งติดตามคู่สนทนา) + บันทึก ในคำสั่งเดียว
   // ทักได้ทุกคน แต่ต้องติดตามคู่สนทนาก่อน (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
@@ -1584,7 +1589,7 @@ export async function sendMessageAction(formData: FormData) {
       user.id,
       adminId,
     );
-  if (!inserted) return;
+  return { ok: Boolean(inserted) };
 }
 
 /* ---------------- settings ---------------- */
@@ -1616,7 +1621,8 @@ export async function updateProfileSettingsAction(formData: FormData) {
     .filter(Boolean)
     .slice(0, 12);
   const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
-  const website = websiteRaw && isValidProjectUrl(websiteRaw) ? websiteRaw : "";
+  if (websiteRaw && !isValidProjectUrl(websiteRaw)) redirect("/settings?error=website#profile");
+  const website = websiteRaw;
   const avatarKey = String(formData.get("avatar") ?? "blue");
   const pair = AVATAR_PAIRS[avatarKey] ?? AVATAR_PAIRS.blue;
 
@@ -1665,6 +1671,8 @@ export async function updateProfileSettingsAction(formData: FormData) {
       safeEmail = "";
     } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
       safeEmail = emailRaw;
+    } else {
+      redirect("/settings?error=email#profile");
     }
   }
 
@@ -1706,9 +1714,7 @@ export async function updateProfileSettingsAction(formData: FormData) {
         const emailClash = await tx
           .prepare("SELECT 1 AS x FROM users WHERE email <> '' AND lower(email) = lower(?) AND id <> ?")
           .get(safeEmail, user.id);
-        if (emailClash) {
-          safeEmail = user.email;
-        }
+        if (emailClash) redirect("/settings?error=email#profile");
       }
       const userClash = await tx
         .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")

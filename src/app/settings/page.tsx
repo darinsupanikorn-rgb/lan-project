@@ -1,5 +1,5 @@
+import GuestGate from "@/components/GuestGate";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import PasswordInput from "@/components/PasswordInput";
 import UploadField from "@/components/UploadField";
 import {
@@ -65,6 +65,8 @@ const ERRORS: Record<string, string> = {
   username_format: "ชื่อผู้ใช้ต้องเป็น a–z, 0–9 หรือ _ ยาว 3–24 ตัว",
   username_taken: "ชื่อผู้ใช้นี้มีคนใช้แล้ว",
   username_cooldown: "เปลี่ยนชื่อผู้ใช้ได้เดือนละครั้ง",
+  website: "ลิงก์เว็บไซต์ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://",
+  email: "ใช้อีเมลนี้ไม่ได้ ตรวจตัวสะกดหรือลองอีเมลอื่น",
 };
 
 export default async function SettingsPage({
@@ -73,7 +75,7 @@ export default async function SettingsPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/settings");
+  if (!user) return <GuestGate title="ตั้งค่า" text="แก้โปรไฟล์ ความเป็นส่วนตัว และการแจ้งเตือนของบัญชีคุณ" next="/settings" />;
   const isAdmin = await isAdminSessionUser(user);
 
   const { saved, error } = await searchParams;
@@ -128,7 +130,7 @@ export default async function SettingsPage({
           <p>รูปโปรไฟล์ ชื่อที่แสดง ข้อมูลติดต่อ และประวัติย่อ</p>
         </div>
         {saved === "profile" && <div className="alert ok">{MESSAGES.profile}</div>}
-        {error && ["avatar", "upload_slow", "username_format", "username_taken", "username_cooldown"].includes(error) && ERRORS[error] && (
+        {error && ["avatar", "upload_slow", "username_format", "username_taken", "username_cooldown", "website", "email"].includes(error) && ERRORS[error] && (
           <div className="alert bad">{ERRORS[error]}</div>
         )}
 

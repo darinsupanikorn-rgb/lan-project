@@ -24,7 +24,7 @@ export async function createMarketItemAction(formData: FormData) {
   const condition = cleanUgcText(formData.get("condition"), 20, { singleLine: true });
   const description = cleanUgcText(formData.get("description"), 300);
   const priceRaw = Number(formData.get("price") ?? 0);
-  const price = Number.isFinite(priceRaw) ? Math.max(0, Math.round(priceRaw)) : 0;
+  const price = Number.isFinite(priceRaw) ? Math.min(9_999_999, Math.max(0, Math.round(priceRaw))) : 0;
 
   await db
     .prepare(
