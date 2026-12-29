@@ -1,0 +1,115 @@
+/* ------------------------------------------------------------
+   Moderation (แอดมิน)
+   (แยกจาก src/app/actions.ts — ย้ายโค้ดอย่างเดียว ไม่เปลี่ยนการทำงาน)
+   ------------------------------------------------------------ */
+import { revalidatePath, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { db, transaction } from "@/lib/db";
+import { isAdminUser } from "@/lib/admin";
+import { getCurrentUser } from "@/lib/session";
+
+/* ---------------- moderation (แอดมิน) ---------------- */
+
+export async function adminSetModerationActionImpl(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const projectId = String(formData.get("projectId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!projectId || !["approved", "rejected", "flagged"].includes(status)) {
+    redirect("/admin/moderation");
+  }
+  const proj = await db
+    .prepare("SELECT slug FROM projects WHERE id = ?")
+    .get<{ slug: string }>(projectId);
+  if (!proj) redirect("/admin/moderation");
+  await db
+    .prepare("UPDATE projects SET moderation_status = ? WHERE id = ?")
+    .run(status, projectId);
+  updateTag("home-feed");
+  updateTag("projects");
+  updateTag("ranks");
+  revalidatePath("/admin/moderation");
+  revalidatePath(`/p/${proj.slug}`);
+  revalidatePath("/");
+  redirect("/admin/moderation");
+}
+
+/**
+ * แอดมินตัดสินรายงานผู้ใช้:
+ * - confirm: หักความประพฤติ 10 คะแนน (ต่ำกว่า 50 = ระงับบัญชี) แล้วปิดรายงานที่ค้างทั้งหมดของคนนั้น
+ * - dismiss: ปิดรายงานโดยไม่หักคะแนน
+ * - unban: ปลดระงับและคืนคะแนนเป็น 50
+ * บัญชีแอดมินถูกระงับผ่านทางนี้ไม่ได้
+ */
+
+export async function adminResolveUserReportActionImpl(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const targetId = String(formData.get("targetId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!targetId || !["confirm", "dismiss", "unban"].includes(decision)) redirect("/admin/moderation");
+
+  const target = await db
+    .prepare("SELECT id, username, role, conduct FROM users WHERE id = ?")
+    .get<{ id: string; username: string; role: string | null; conduct: number | null }>(targetId);
+  if (!target) redirect("/admin/moderation");
+
+  await transaction(async (tx) => {
+    if (decision === "unban") {
+      await tx
+        .prepare("UPDATE users SET banned = 0, conduct = GREATEST(coalesce(conduct, 100), 50) WHERE id = ?")
+        .run(target.id);
+      return;
+    }
+    if (decision === "confirm" && !isAdminUser(target)) {
+      const next = Math.max(0, (target.conduct ?? 100) - 10);
+      await tx
+        .prepare("UPDATE users SET conduct = ?, banned = CASE WHEN ? < 50 THEN 1 ELSE banned END WHERE id = ?")
+        .run(next, next, target.id);
+    }
+    await tx
+      .prepare("UPDATE reports SET status = ? WHERE target_type = 'user' AND target_id = ? AND status = 'open'")
+      .run(decision === "confirm" ? "resolved" : "dismissed", target.id);
+  });
+
+  updateTag("home-feed");
+  updateTag("projects");
+  revalidatePath("/admin/moderation");
+  redirect("/admin/moderation");
+}
+
+/**
+ * แอดมินตัดสินรายงานโปรเจค:
+ * - flag: ซ่อนโปรเจคและส่งกลับให้เจ้าของแก้ แล้วปิดรายงานที่ค้างทั้งหมดของโปรเจคนั้น
+ * - dismiss: ปิดรายงานโดยไม่แตะโปรเจค
+ */
+
+export async function adminResolveProjectReportActionImpl(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const projectId = String(formData.get("projectId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!projectId || !["flag", "dismiss"].includes(decision)) redirect("/admin/moderation");
+
+  const proj = await db.prepare("SELECT slug FROM projects WHERE id = ?").get<{ slug: string }>(projectId);
+  if (!proj) redirect("/admin/moderation");
+
+  await transaction(async (tx) => {
+    if (decision === "flag") {
+      await tx.prepare("UPDATE projects SET moderation_status = 'flagged' WHERE id = ?").run(projectId);
+    }
+    await tx
+      .prepare("UPDATE reports SET status = ? WHERE target_type = 'project' AND target_id = ? AND status = 'open'")
+      .run(decision === "flag" ? "resolved" : "dismissed", projectId);
+  });
+
+  if (decision === "flag") {
+    updateTag("home-feed");
+    updateTag("projects");
+    updateTag("ranks");
+    revalidatePath("/");
+    revalidatePath(`/p/${proj.slug}`);
+  }
+  revalidatePath("/admin/moderation");
+  redirect("/admin/moderation");
+}
