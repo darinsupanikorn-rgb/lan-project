@@ -107,15 +107,59 @@ export async function objectSize(name: string): Promise<number | null> {
   return data ? data.length : null;
 }
 
-/** ลบไฟล์ใน Storage — best-effort */
-export async function deleteObject(name: string): Promise<void> {
-  if (!storageConfigured()) return;
+/** ลบไฟล์ใน Storage — best-effort · คืน true เมื่อ Storage ตอบสำเร็จ */
+export async function deleteObject(name: string): Promise<boolean> {
+  if (!storageConfigured()) return false;
   try {
-    await fetch(`${storageBaseUrl()}/storage/v1/object/${BUCKET}/${encodeURIComponent(name)}`, {
+    const res = await fetch(`${storageBaseUrl()}/storage/v1/object/${BUCKET}/${encodeURIComponent(name)}`, {
       method: "DELETE",
       headers: headers(),
     });
+    return res.ok;
   } catch {
-    /* ไม่เป็นไร */
+    return false; /* ไม่เป็นไร */
   }
+}
+
+export type StorageObject = { name: string; createdAt: string; size: number | null };
+
+const LIST_LIMIT = 100;
+const LIST_MAX_PAGES = 100; // เพดานกันลูป: สูงสุด 10,000 ไฟล์
+
+/**
+ * list ไฟล์ทั้งหมดใน bucket แบบครบทุกหน้า (pagination)
+ * - error หน้าไหน = throw ทันที (ไม่คืนผลบางส่วน)
+ * - เกินเพดานหน้า = throw (ไม่ตัดเงียบ ๆ)
+ */
+export async function listStorageObjects(): Promise<StorageObject[]> {
+  if (!storageConfigured()) throw new Error("storage not configured");
+  const out: StorageObject[] = [];
+  const seen = new Set<string>();
+  for (let page = 0; page < LIST_MAX_PAGES; page++) {
+    const res = await fetch(`${storageBaseUrl()}/storage/v1/object/list/${BUCKET}`, {
+      method: "POST",
+      headers: { ...headers(), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prefix: "",
+        limit: LIST_LIMIT,
+        offset: page * LIST_LIMIT,
+        sortBy: { column: "name", order: "asc" },
+      }),
+    });
+    if (!res.ok) throw new Error(`storage list failed (status ${res.status})`);
+    const rows = (await res.json()) as unknown;
+    if (!Array.isArray(rows)) throw new Error("storage list failed (unexpected response)");
+    for (const raw of rows) {
+      const o = raw as { name?: unknown; created_at?: unknown; metadata?: { size?: unknown } | null };
+      if (typeof o?.name !== "string" || !o.name || seen.has(o.name)) continue;
+      seen.add(o.name);
+      out.push({
+        name: o.name,
+        createdAt: typeof o.created_at === "string" ? o.created_at : "",
+        size: typeof o.metadata?.size === "number" ? o.metadata.size : null,
+      });
+    }
+    if (rows.length < LIST_LIMIT) return out;
+  }
+  throw new Error("storage list exceeded page cap");
 }
