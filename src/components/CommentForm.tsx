@@ -56,12 +56,19 @@ export default function CommentForm({
       <form
         ref={formRef}
         className="cmt-form"
-        action={(fd) => {
+        // onSubmit ไม่ใช่ action: React ล้างฟอร์มเองหลัง action จบ แม้ส่งไม่ผ่าน → ข้อความหาย
+        onSubmit={(e) => {
+          e.preventDefault();
           if (pending) return;
+          const fd = new FormData(e.currentTarget);
           setError(null);
           start(async () => {
             try {
-              await addCommentAction(fd);
+              const problem = await addCommentAction(fd);
+              if (problem) {
+                setError(problem);
+                return;
+              }
               formRef.current?.reset();
               setReplyTo(null);
             } catch (err) {

@@ -44,9 +44,9 @@ export async function togglePostLikeAction(formData: FormData) {
     if (!del.changes) {
       await tx
         .prepare(
-          "INSERT INTO gc_likes (post_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT (post_id, user_id) DO NOTHING",
+          "INSERT INTO gc_likes (post_id, user_id, created_at) SELECT id, ?, ? FROM gc_posts WHERE id = ? ON CONFLICT (post_id, user_id) DO NOTHING",
         )
-        .run(postId, me.id, now());
+        .run(me.id, now(), postId);
     }
   });
 
@@ -65,9 +65,9 @@ export async function addPostCommentAction(formData: FormData) {
 
   await db
     .prepare(
-      "INSERT INTO gc_comments (id, post_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO gc_comments (id, post_id, user_id, body, created_at) SELECT ?, id, ?, ?, ? FROM gc_posts WHERE id = ?",
     )
-    .run(uid(), postId, me.id, body, now());
+    .run(uid(), me.id, body, now(), postId);
 
   revalidatePath(PATH);
 }

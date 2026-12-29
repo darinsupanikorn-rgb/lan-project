@@ -56,8 +56,8 @@ export async function submitRoomScoreAction(roomId: string, score: number, corre
   await submitRoomScore(
     roomId,
     me.id,
-    Math.max(0, Math.round(score)),
-    Math.max(0, Math.round(correct)),
+    Math.min(100_000, Math.max(0, Math.round(Number(score) || 0))),
+    Math.min(1_000, Math.max(0, Math.round(Number(correct) || 0))),
   );
   revalidatePath("/play/math-battle");
 }
