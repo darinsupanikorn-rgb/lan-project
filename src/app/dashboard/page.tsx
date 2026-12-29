@@ -1,5 +1,5 @@
 import GuestGate from "@/components/GuestGate";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { db } from "@/lib/db";
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";

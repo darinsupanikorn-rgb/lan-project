@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { logoutAction } from "@/app/actions";
 import Avatar from "@/components/Avatar";
+import LangSwitch from "@/components/LangSwitch";
 import BottomNav from "@/components/BottomNav";
 import type { UserView } from "@/lib/queries";
 
@@ -167,12 +168,17 @@ export default function AppShell({
   unreadChat,
   unreadNotif,
   isAdmin = false,
+  adminTodo = 0,
+  lang = "th",
 }: {
   children: React.ReactNode;
   user: UserView | null;
   unreadChat: number;
   unreadNotif: number;
   isAdmin?: boolean;
+  /** งานแอดมินที่รออยู่: โปรเจครอตรวจ + รายงาน + ความคิดเห็นที่ยังไม่อ่าน */
+  adminTodo?: number;
+  lang?: "th" | "en";
 }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readCollapsed, () => false);
@@ -230,7 +236,7 @@ export default function AppShell({
           {
             title: "แอดมิน",
             items: [
-              { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน" },
+              { href: "/admin", icon: "shield", label: "แดชบอร์ดแอดมิน", badge: adminTodo || undefined },
               { href: "/admin/users", icon: "user", label: "ผู้ใช้ทั้งหมด" },
               { href: "/admin/moderation", icon: "shield", label: "คิวตรวจสอบ" },
             ],
@@ -243,7 +249,7 @@ export default function AppShell({
         { href: "/", icon: "home", label: "หน้าแรก" },
         { href: "/search", icon: "search", label: "ค้นด้วยปัญหา" },
         { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
-        { href: "/ai", icon: "spark", label: "ผู้ช่วย AI" },
+        { href: "/ai", icon: "spark", label: "แชทบอท" },
         { href: "/game", icon: "game", label: "มินิเกม" },
         { href: "/news", icon: "news", label: "ข่าว" },
       ],
@@ -259,12 +265,12 @@ export default function AppShell({
 
   // เมนูสไลด์มือถือ: ของที่ใช้บ่อยเท่านั้น ให้จบในจอเดียว (งานแอดมินรวมเป็นปุ่มเดียว สลับหน้าต่อได้ในนั้น)
   const drawerGroups: typeof groups = [
-    { title: "", items: [{ href: "/ai", icon: "spark", label: "ผู้ช่วย AI" }] },
+    { title: "", items: [{ href: "/ai", icon: "spark", label: "แชทบอท" }] },
     ...groups.filter((g) => g.title === "ของฉัน"),
     {
       title: "ทั่วไป",
       items: [
-        ...(isAdmin ? [{ href: "/admin", icon: "shield", label: "แอดมิน" }] : []),
+        ...(isAdmin ? [{ href: "/admin", icon: "shield", label: "แอดมิน", badge: adminTodo || undefined }] : []),
         { href: "/apps", icon: "grid", label: "แอปทั้งหมด" },
         { href: "/settings", icon: "gear", label: "ตั้งค่า" },
         { href: "/help", icon: "help", label: "ช่วยเหลือ" },
@@ -374,6 +380,8 @@ export default function AppShell({
             <DrawerIcon name="next" />
           </span>
         </Link>
+
+        <LangSwitch lang={lang} signedIn={Boolean(user)} />
 
         <nav className="dw-nav">
           {drawerGroups.map((g) => (

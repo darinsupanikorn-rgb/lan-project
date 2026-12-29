@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import BackButton from "@/components/BackButton";
 import Avatar from "@/components/Avatar";
 import { timeAgo } from "@/lib/format";

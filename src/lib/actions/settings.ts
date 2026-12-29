@@ -265,7 +265,6 @@ export async function updateAppearanceActionImpl(formData: FormData) {
   // ธีมเปลี่ยนจากปุ่มมุมขวาบน (header) เท่านั้น — ฟอร์มนี้ไม่มีช่องธีมแล้ว ถ้าไม่ส่งมาให้คงค่าเดิม
   const themeRaw = formData.get("theme");
   const theme = themeRaw ? String(themeRaw) : user.themePref;
-  const lang = String(formData.get("lang") ?? "th");
   let timezone = String(formData.get("timezone") ?? "Asia/Bangkok");
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone });
@@ -273,9 +272,8 @@ export async function updateAppearanceActionImpl(formData: FormData) {
     timezone = "Asia/Bangkok"; // ชื่อ timezone ไม่ถูกต้อง → ค่าเริ่มต้น
   }
 
-  await db.prepare("UPDATE users SET theme = ?, lang = ?, timezone = ? WHERE id = ?").run(
+  await db.prepare("UPDATE users SET theme = ?, timezone = ? WHERE id = ?").run(
     theme === "dark" || theme === "light" ? theme : "system",
-    lang === "en" ? "en" : "th",
     timezone,
     user.id,
   );
@@ -430,6 +428,13 @@ async function deleteAccountData(db: typeof import("@/lib/db").db, del: string):
   await db.prepare("DELETE FROM projects WHERE author_id = ?").run(del);
   await db.prepare("DELETE FROM users WHERE id = ?").run(del);
   return uploads;
+}
+
+/** จำภาษาไว้กับบัญชี (ภาษาที่แสดงจริงมาจากคุกกี้ lan_lang ของเครื่องนั้น) */
+export async function setLanguageActionImpl(lang: string) {
+  const user = await getCurrentUser();
+  if (!user) return;
+  await db.prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang === "en" ? "en" : "th", user.id);
 }
 
 export async function setThemePreferenceActionImpl(theme: string) {

@@ -6,7 +6,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, now, transaction, uid } from "@/lib/db";
 import { getProjectById, isBlocked } from "@/lib/queries";
-import { getContactAdmin } from "@/lib/admin";
+import { adminChatAllowed, getContactAdmin } from "@/lib/admin";
 import { isValidProjectUrl } from "@/lib/links";
 import { cleanUgcText } from "@/lib/sanitize";
 import { safeLocalPath } from "@/lib/safe-path";
@@ -314,8 +314,11 @@ export async function sendMessageActionImpl(formData: FormData): Promise<{ ok: b
 
   // ตรวจเงื่อนไข (มีตัวตน/ไม่ใช่ตัวเอง/ไม่บล็อก/ผู้ส่งติดตามคู่สนทนา) + บันทึก ในคำสั่งเดียว
   // ทักได้ทุกคน แต่ต้องติดตามคู่สนทนาก่อน (บังคับซ้ำฝั่งเซิร์ฟเวอร์ ไม่พึ่ง UI อย่างเดียว)
-  // ยกเว้น 2 กรณี: ทักแอดมินผู้รับเรื่อง และแอดมินคนนั้นตอบกลับคนที่ทักมาก่อน
-  const adminId = (await getContactAdmin())?.id ?? "";
+  // ยกเว้น: ทักแอดมินผู้รับเรื่อง · แอดมินทักใครก็ได้ · ผู้ใช้ตอบแอดมินที่ทักมาก่อน (adminChatAllowed)
+  const target = await db.prepare("SELECT id FROM users WHERE username = ?").get<{ id: string }>(to);
+  if (!target) return { ok: false };
+  const withAdmin =
+    (await getContactAdmin())?.id === target.id || (await adminChatAllowed(user.id, target.id));
   const inserted = await db
     .prepare(
       `INSERT INTO messages (id, from_id, to_id, body, created_at)
@@ -329,14 +332,10 @@ export async function sendMessageActionImpl(formData: FormData): Promise<{ ok: b
               OR (b.blocker_id = u.id AND b.blocked_id = ?)
          )
          AND (
-           u.id = ?
+           ?::boolean
            OR EXISTS (
              SELECT 1 FROM follows f
              WHERE f.follower_id = ? AND f.following_id = u.id
-           )
-           OR EXISTS (
-             SELECT 1 FROM messages m
-             WHERE m.from_id = u.id AND m.to_id = ? AND m.to_id = ?
            )
          )
        RETURNING id`,
@@ -350,10 +349,8 @@ export async function sendMessageActionImpl(formData: FormData): Promise<{ ok: b
       user.id,
       user.id,
       user.id,
-      adminId,
+      withAdmin,
       user.id,
-      user.id,
-      adminId,
     );
   return { ok: Boolean(inserted) };
 }

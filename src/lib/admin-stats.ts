@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { INTERESTS } from "./interests";
 
 /**
  * ภาพรวมการใช้งานสำหรับแดชบอร์ดแอดมิน (อ่านอย่างเดียว ไม่มีข้อมูลลับในล็อก)
@@ -6,47 +7,7 @@ import { db } from "./db";
  * (แถวเสียถูกข้าม ไม่ทำให้ query/cast พัง) และคิด "วันนี้" ตามเวลาไทย
  */
 
-export type AdminStats = {
-  totals: {
-    users: number;
-    banned: number;
-    withEmail: number;
-    google: number;
-    newToday: number;
-    new7d: number;
-    new30d: number;
-  };
-  ageBuckets: { label: string; count: number }[];
-  averageAge: number | null;
-  audience: { label: string; count: number }[];
-  interests: { label: string; count: number }[];
-  content: {
-    projects: number;
-    pending: number;
-    openReports: number;
-    comments: number;
-    likes: number;
-    gamePlayers: number;
-    activeSessions: number;
-    activeUsers: number;
-  };
-  recent: { username: string; name: string; email: string; createdAt: string; google: boolean }[];
-  feedback: {
-    total: number;
-    last7d: number;
-    recent: {
-      id: string;
-      kind: string;
-      body: string;
-      contact: string;
-      pagePath: string;
-      createdAt: string;
-      username: string | null;
-      name: string | null;
-    }[];
-  };
-  signups: { daily: number[]; growthPct: number | null; dayLabels: string[] };
-};
+type Count = { label: string; count: number };
 
 const AGE_BUCKETS: { label: string; min: number; max: number }[] = [
   { label: "ต่ำกว่า 13", min: 1, max: 12 },
@@ -129,185 +90,168 @@ export function topInterests(rows: { interests: string | null }[], limit = 8) {
     .map(([label, count]) => ({ label, count }));
 }
 
-export async function getAdminStats(): Promise<AdminStats> {
-  const [
-    totalsRow,
-    ageRows,
-    audienceRows,
-    contentRow,
-    recentRows,
-    interestRows,
-    userCreatedRows,
-    feedbackCreatedRows,
-    feedbackRows,
-  ] = await Promise.all([
-    db
-      .prepare(
-        `SELECT count(*) AS users,
-           count(*) FILTER (WHERE coalesce(banned, 0) <> 0) AS banned,
-           count(*) FILTER (WHERE email <> '') AS with_email,
-           count(*) FILTER (WHERE coalesce(social_google, 0) = 1) AS google
-         FROM users`,
-      )
-      .get<{
-        users: number; banned: number; with_email: number; google: number;
-      }>(),
+/** งานที่รอแอดมิน (ใช้กับตัวเลขแจ้งเตือนในเมนูทุกหน้า จึงต้องเบา: คำสั่งเดียว นับเฉพาะของค้าง) */
+export async function countAdminTodo(): Promise<{ pending: number; openReports: number; openFeedback: number }> {
+  const r = await db
+    .prepare(
+      `SELECT
+         (SELECT count(*) FROM projects WHERE coalesce(moderation_status, 'approved') = 'pending') AS pending,
+         (SELECT count(DISTINCT (r.target_type, r.target_id)) FROM reports r
+            WHERE r.status = 'open'
+              AND (EXISTS (SELECT 1 FROM users u WHERE r.target_type = 'user' AND u.id = r.target_id)
+                OR EXISTS (SELECT 1 FROM projects p WHERE r.target_type = 'project' AND p.id = r.target_id))) AS reports,
+         (SELECT count(*) FROM feedback WHERE status = 'open') AS feedback`,
+    )
+    .get<{ pending: number; reports: number; feedback: number }>();
+  return { pending: r?.pending ?? 0, openReports: r?.reports ?? 0, openFeedback: r?.feedback ?? 0 };
+}
+
+/* แต่ละส่วนของแดชบอร์ดดึงข้อมูลของตัวเอง — หน้าเว็บเรียกเฉพาะส่วนที่กดเปิด */
+
+const bkkDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const bkkLabel = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" });
+
+/** ผู้สมัคร 30 วันล่าสุด (เวลาไทย) + เปอร์เซ็นต์เทียบ 7 วันก่อนหน้า */
+export async function getSignups() {
+  const nowMs = Date.now();
+  // เผื่อ 1 วันสำหรับเขตเวลา · เทียบเป็นข้อความ ISO ได้ และแถวที่ created_at เสียจะถูกข้ามตอน parse
+  const since = new Date(nowMs - 31 * DAY_MS).toISOString();
+  const [total, rows] = await Promise.all([
+    db.prepare("SELECT count(*) AS n FROM users").get<{ n: number }>(),
+    db.prepare("SELECT created_at FROM users WHERE created_at >= ?").all<{ created_at: string | null }>(since),
+  ]);
+  const byDay = new Map<string, number>();
+  for (const row of rows) {
+    const at = parseIsoTimestamp(row.created_at);
+    if (at) byDay.set(bkkDay.format(at), (byDay.get(bkkDay.format(at)) ?? 0) + 1);
+  }
+  const days = Array.from({ length: 30 }, (_, i) => new Date(nowMs - (29 - i) * DAY_MS));
+  const daily = days.map((d) => byDay.get(bkkDay.format(d)) ?? 0);
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const last7 = sum(daily.slice(-7));
+  const prev7 = sum(daily.slice(-14, -7));
+  return {
+    users: total?.n ?? 0,
+    daily,
+    dayLabels: days.map((d) => bkkLabel.format(d)),
+    last7,
+    growthPct: prev7 > 0 ? Math.round(((last7 - prev7) / prev7) * 100) : null,
+  };
+}
+
+/** ตัวเลขรวมทั้งเว็บ */
+export async function getTotals(): Promise<Count[]> {
+  const r = await db
+    .prepare(
+      `SELECT
+         (SELECT count(*) FROM projects) AS projects,
+         (SELECT count(*) FROM comments) AS comments,
+         (SELECT count(*) FROM likes) AS likes,
+         (SELECT count(*) FROM game_plays) AS plays,
+         (SELECT count(DISTINCT user_id) FROM sila_private.sessions WHERE expires_at > now()) AS active,
+         count(*) FILTER (WHERE coalesce(social_google, 0) = 1) AS google,
+         count(*) FILTER (WHERE email <> '') AS email,
+         count(*) FILTER (WHERE coalesce(banned, 0) <> 0) AS banned
+       FROM users`,
+    )
+    .get<Record<"projects" | "comments" | "likes" | "plays" | "active" | "google" | "email" | "banned", number>>();
+  return [
+    { label: "โปรเจค", count: r?.projects ?? 0 },
+    { label: "คอมเมนต์", count: r?.comments ?? 0 },
+    { label: "ถูกใจ", count: r?.likes ?? 0 },
+    { label: "เล่นมินิเกม", count: r?.plays ?? 0 },
+    { label: "ล็อกอินอยู่", count: r?.active ?? 0 },
+    { label: "ใช้ Google", count: r?.google ?? 0 },
+    { label: "มีอีเมล", count: r?.email ?? 0 },
+    { label: "ถูกระงับ", count: r?.banned ?? 0 },
+  ];
+}
+
+type Person = { username: string; name: string; initial: string; avatar: [string, string]; avatarUrl: string };
+type PersonRow = {
+  username: string; name: string; initial: string; avatar_a: string; avatar_b: string; avatar_url: string | null;
+};
+const toPerson = (r: PersonRow): Person => ({
+  username: r.username,
+  name: r.name,
+  initial: r.initial,
+  avatar: [r.avatar_a, r.avatar_b],
+  avatarUrl: r.avatar_url ?? "",
+});
+
+export async function getNewestUsers(): Promise<(Person & { createdAt: string })[]> {
+  const rows = await db
+    .prepare(
+      `SELECT username, name, initial, avatar_a, avatar_b, avatar_url, created_at
+       FROM users ORDER BY created_at DESC LIMIT 20`,
+    )
+    .all<PersonRow & { created_at: string }>();
+  return rows.map((r) => ({ ...toPerson(r), createdAt: r.created_at }));
+}
+
+export type FeedbackItem = {
+  id: string;
+  kind: string;
+  body: string;
+  contact: string;
+  pagePath: string;
+  createdAt: string;
+  done: boolean;
+  user: Person | null;
+};
+
+/** ความคิดเห็นจากฟอร์มในเว็บ: ที่ยังไม่อ่านขึ้นก่อน */
+export async function getFeedback(): Promise<FeedbackItem[]> {
+  const rows = await db
+    .prepare(
+      `SELECT f.id, f.kind, f.body, f.contact, f.page_path, f.created_at, f.status,
+              u.username, u.name, u.initial, u.avatar_a, u.avatar_b, u.avatar_url
+       FROM feedback f LEFT JOIN users u ON u.id = f.user_id
+       ORDER BY (f.status = 'open') DESC, f.created_at DESC LIMIT 50`,
+    )
+    .all<
+      Omit<PersonRow, "username"> & {
+        id: string; kind: string; body: string; contact: string; page_path: string; created_at: string; status: string;
+        username: string | null;
+      }
+    >();
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    body: r.body,
+    contact: r.contact,
+    pagePath: r.page_path,
+    createdAt: r.created_at,
+    done: r.status !== "open",
+    user: r.username ? toPerson({ ...r, username: r.username }) : null,
+  }));
+}
+
+/** ผู้ใช้เป็นใคร: ช่วงอายุ กลุ่ม ความสนใจ */
+export async function getAudience() {
+  const [ageRows, audienceRows, interestRows] = await Promise.all([
     db
       .prepare(
         `SELECT coalesce(nullif(u.age, 0), o.age, 0) AS age, count(*) AS n
-         FROM users u LEFT JOIN onboarding o ON o.user_id = u.id
-         GROUP BY 1`,
+         FROM users u LEFT JOIN onboarding o ON o.user_id = u.id GROUP BY 1`,
       )
       .all<{ age: number; n: number }>(),
     db
       .prepare(
         `SELECT coalesce(nullif(o.audience, ''), 'unknown') AS audience, count(*) AS n
-         FROM users u LEFT JOIN onboarding o ON o.user_id = u.id
-         GROUP BY 1 ORDER BY 2 DESC`,
+         FROM users u LEFT JOIN onboarding o ON o.user_id = u.id GROUP BY 1 ORDER BY 2 DESC`,
       )
       .all<{ audience: string; n: number }>(),
-    db
-      .prepare(
-        `SELECT
-           (SELECT count(*) FROM projects) AS projects,
-           (SELECT count(*) FROM projects WHERE coalesce(moderation_status, 'approved') = 'pending') AS pending,
-           (SELECT count(DISTINCT (r.target_type, r.target_id)) FROM reports r
-              WHERE r.status = 'open'
-                AND (EXISTS (SELECT 1 FROM users u WHERE r.target_type = 'user' AND u.id = r.target_id)
-                  OR EXISTS (SELECT 1 FROM projects p WHERE r.target_type = 'project' AND p.id = r.target_id))) AS open_reports,
-           (SELECT count(*) FROM comments) AS comments,
-           (SELECT count(*) FROM likes) AS likes,
-           (SELECT count(*) FROM game_plays) AS game_players,
-           (SELECT count(*) FROM sila_private.sessions WHERE expires_at > now()) AS active_sessions,
-           (SELECT count(DISTINCT user_id) FROM sila_private.sessions WHERE expires_at > now()) AS active_users`,
-      )
-      .get<{
-        projects: number; pending: number; open_reports: number; comments: number; likes: number;
-        game_players: number; active_sessions: number; active_users: number;
-      }>(),
-    db
-      .prepare(
-        `SELECT username, name, email, created_at, coalesce(social_google, 0) AS social_google
-         FROM users ORDER BY created_at DESC LIMIT 8`,
-      )
-      .all<{ username: string; name: string; email: string | null; created_at: string; social_google: number }>(),
-    db
-      .prepare(`SELECT interests FROM onboarding WHERE done = 1`)
-      .all<{ interests: string | null }>(),
-    db
-      .prepare(`SELECT created_at FROM users`)
-      .all<{ created_at: string | null }>(),
-    db
-      .prepare(`SELECT created_at FROM feedback`)
-      .all<{ created_at: string | null }>(),
-    db
-      .prepare(
-        `SELECT f.id, f.kind, f.body, f.contact, f.page_path, f.created_at, u.username, u.name
-         FROM feedback f LEFT JOIN users u ON u.id = f.user_id
-         ORDER BY f.created_at DESC LIMIT 20`,
-      )
-      .all<{
-        id: string;
-        kind: string;
-        body: string;
-        contact: string;
-        page_path: string;
-        created_at: string;
-        username: string | null;
-        name: string | null;
-      }>(),
+    db.prepare("SELECT interests FROM onboarding WHERE done = 1").all<{ interests: string | null }>(),
   ]);
-
   const { buckets, averageAge } = bucketAges(ageRows);
-
-  // 30 วันล่าสุด (เวลาไทย) + เปอร์เซ็นต์เทียบ 7 วันก่อนหน้า
-  const dayKey = (date: Date) =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Bangkok",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  const now = new Date();
-  const nowMs = now.getTime();
-  const todayKey = dayKey(now);
-  const countsByDay = new Map<string, number>();
-  let newToday = 0;
-  let new7d = 0;
-  let new30d = 0;
-  for (const row of userCreatedRows) {
-    const at = parseIsoTimestamp(row.created_at);
-    if (!at) continue;
-    const key = dayKey(at);
-    if (key === todayKey) newToday += 1;
-    if (at.getTime() >= nowMs - 7 * DAY_MS) new7d += 1;
-    if (at.getTime() >= nowMs - 30 * DAY_MS) new30d += 1;
-    countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
-  }
-  const feedbackTotal = feedbackCreatedRows.length;
-  let feedbackLast7d = 0;
-  for (const row of feedbackCreatedRows) {
-    const at = parseIsoTimestamp(row.created_at);
-    if (!at) continue;
-    if (at.getTime() >= nowMs - 7 * DAY_MS) feedbackLast7d += 1;
-  }
-  const dayDates = Array.from({ length: 30 }, (_, i) => new Date(nowMs - (29 - i) * DAY_MS));
-  const daily = dayDates.map((d) => countsByDay.get(dayKey(d)) ?? 0);
-  const dayLabels = dayDates.map((d) =>
-    new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" }).format(d),
-  );
-  const last7 = daily.slice(-7).reduce((a, b) => a + b, 0);
-  const prev7 = daily.slice(-14, -7).reduce((a, b) => a + b, 0);
-  const growthPct = prev7 > 0 ? Math.round(((last7 - prev7) / prev7) * 100) : null;
-
+  const interestLabel = new Map(INTERESTS.map((i) => [i.key, i.label]));
   return {
-    totals: {
-      users: totalsRow?.users ?? 0,
-      banned: totalsRow?.banned ?? 0,
-      withEmail: totalsRow?.with_email ?? 0,
-      google: totalsRow?.google ?? 0,
-      newToday,
-      new7d,
-      new30d,
-    },
-    ageBuckets: buckets,
+    ages: buckets,
     averageAge,
-    audience: audienceRows.map((r) => ({
-      label: AUDIENCE_LABELS[r.audience] ?? r.audience,
-      count: Number(r.n),
-    })),
-    interests: topInterests(interestRows),
-    content: {
-      projects: contentRow?.projects ?? 0,
-      pending: contentRow?.pending ?? 0,
-      openReports: contentRow?.open_reports ?? 0,
-      comments: contentRow?.comments ?? 0,
-      likes: contentRow?.likes ?? 0,
-      gamePlayers: contentRow?.game_players ?? 0,
-      activeSessions: contentRow?.active_sessions ?? 0,
-      activeUsers: contentRow?.active_users ?? 0,
-    },
-    recent: recentRows.map((r) => ({
-      username: r.username,
-      name: r.name,
-      email: r.email ?? "",
-      createdAt: r.created_at,
-      google: Number(r.social_google) === 1,
-    })),
-    feedback: {
-      total: feedbackTotal,
-      last7d: feedbackLast7d,
-      recent: feedbackRows.map((r) => ({
-        id: r.id,
-        kind: r.kind,
-        body: r.body,
-        contact: r.contact,
-        pagePath: r.page_path,
-        createdAt: r.created_at,
-        username: r.username,
-        name: r.name,
-      })),
-    },
-    signups: { daily, growthPct, dayLabels },
+    groups: audienceRows.map((r): Count => ({ label: AUDIENCE_LABELS[r.audience] ?? r.audience, count: Number(r.n) })),
+    interests: topInterests(interestRows).map((r): Count => ({ ...r, label: interestLabel.get(r.label) ?? r.label })),
   };
 }

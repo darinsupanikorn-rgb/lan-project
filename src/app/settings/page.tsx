@@ -1,5 +1,8 @@
 import GuestGate from "@/components/GuestGate";
-import Link from "next/link";
+import { cookies } from "next/headers";
+import LangSwitch from "@/components/LangSwitch";
+import Link from "@/components/Link";
+import { LANG_COOKIE } from "@/i18n/core";
 import PasswordInput from "@/components/PasswordInput";
 import UploadField from "@/components/UploadField";
 import {
@@ -80,6 +83,7 @@ export default async function SettingsPage({
   const isAdmin = await isAdminSessionUser(user);
 
   const { saved, error } = await searchParams;
+  const lang = (await cookies()).get(LANG_COOKIE)?.value === "en" ? "en" : "th";
   const currentAvatar =
     AVATARS.find((a) => a.a === user.avatar[0] && a.b === user.avatar[1])?.key ?? "blue";
 
@@ -465,16 +469,14 @@ export default async function SettingsPage({
         </div>
         {saved === "appearance" && <div className="alert ok">{MESSAGES.appearance}</div>}
 
+        <div className="field">
+          <span className="field-label">ภาษา</span>
+          <LangSwitch lang={lang} signedIn />
+        </div>
+
         <form className="form" action={updateAppearanceAction}>
 
           <div className="field-row">
-            <label className="field">
-              <span className="field-label">ภาษา</span>
-              <select name="lang" defaultValue={user.lang}>
-                <option value="th">ไทย</option>
-                <option value="en">English (ยังไม่ครบ)</option>
-              </select>
-            </label>
             <label className="field">
               <span className="field-label">เขตเวลา</span>
               <select name="timezone" defaultValue={user.timezone}>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import AuthFrame from "@/components/AuthFrame";
 import { ArrowRightIcon, LockIcon, UserIcon } from "@/components/AuthIcons";
 import GoogleIcon from "@/components/GoogleIcon";

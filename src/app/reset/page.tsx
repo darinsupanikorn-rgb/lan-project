@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { createHash } from "node:crypto";
 import PasswordInput from "@/components/PasswordInput";
 import { resetPasswordAction } from "@/app/actions";

@@ -1,5 +1,5 @@
 import { PageBanner } from "@/components/Brand";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Avatar from "@/components/Avatar";
 import { submitGameResultAction } from "@/app/actions";
 import { currentGame, issueGameSession } from "@/lib/queries";

@@ -1,10 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import Avatar from "@/components/Avatar";
 import CoverArt from "@/components/CoverArt";
 import DeleteProjectButton from "@/components/DeleteProjectButton";
 import ShareButton from "@/components/ShareButton";
+import TranslateLink from "@/components/TranslateLink";
 import ViewPing from "@/components/ViewPing";
 import CommentForm from "@/components/CommentForm";
 import CommentActions from "@/components/CommentActions";
@@ -352,6 +353,7 @@ export default async function ProjectPage({
                     )}
                   </div>
                   <p className="cmt-body">{c.body}</p>
+                  <TranslateLink text={c.body} />
                   <div className="cmt-acts">
                     <CommentLikeButton
                       commentId={c.id}
@@ -379,6 +381,7 @@ export default async function ProjectPage({
                             <span className="cmt-time">{timeAgo(r.createdAt)}</span>
                           </div>
                           <p className="cmt-body">{r.body}</p>
+                          <TranslateLink text={r.body} />
                           <div className="cmt-acts">
                             <CommentLikeButton
                               commentId={r.id}

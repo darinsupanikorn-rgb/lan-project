@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useActionState, useState } from "react";
 import GoogleIcon from "@/components/GoogleIcon";
 import GitHubIcon from "@/components/GitHubIcon";

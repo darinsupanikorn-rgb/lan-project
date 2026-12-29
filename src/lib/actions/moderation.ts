@@ -116,3 +116,14 @@ export async function adminResolveProjectReportActionImpl(formData: FormData) {
   revalidatePath("/admin/moderation");
   redirect("/admin/moderation");
 }
+
+/** ความคิดเห็นจากผู้ใช้: ทำเครื่องหมายว่าอ่านแล้ว (done) หรือเปิดกลับ (open) */
+export async function adminSetFeedbackActionImpl(formData: FormData) {
+  const me = await getCurrentUser();
+  if (!me || !isAdminUser(me)) redirect("/");
+  const id = String(formData.get("id") ?? "");
+  const status = formData.get("status") === "open" ? "open" : "done";
+  if (id) await db.prepare("UPDATE feedback SET status = ? WHERE id = ?").run(status, id);
+  revalidatePath("/admin");
+  redirect("/admin?s=feedback");
+}

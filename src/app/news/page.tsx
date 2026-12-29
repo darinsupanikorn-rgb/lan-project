@@ -1,5 +1,5 @@
 import { PageBanner } from "@/components/Brand";
-import Link from "next/link";
+import Link from "@/components/Link";
 import NewsTable from "@/components/NewsTable";
 import { weeklyNews } from "@/lib/queries";
 import { weekId } from "@/lib/week";

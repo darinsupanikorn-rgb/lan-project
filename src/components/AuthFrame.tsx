@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import AuthStory, { type AuthStats } from "@/components/AuthStory";
 import { BrandTicker } from "@/components/Brand";
 import { categoryCounts, listProjects, type ProjectView } from "@/lib/queries";

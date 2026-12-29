@@ -1,11 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import FollowButton from "@/components/FollowButton";
 import ChatRoom from "@/components/ChatRoom";
 import { toggleBlockAction, reportUserAction } from "@/app/actions";
 import { didIBlock, getUserByUsername, isBlocked, isFollowing, messagesWith } from "@/lib/queries";
-import { getContactAdmin } from "@/lib/admin";
+import { adminChatAllowed, getContactAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -45,17 +45,18 @@ export default async function ChatThreadPage({
   if (!other) notFound();
 
   // ทักได้ทุกคน — ต้องติดตามคู่สนทนาก่อน (ฝั่งเดียวพอ ไม่ต้อง mutual)
-  const [messages, iBlocked, blockedAny, iFollow, admin] = await Promise.all([
+  const [messages, iBlocked, blockedAny, iFollow, admin, withAdmin] = await Promise.all([
     messagesWith(me.id, other.id),
     didIBlock(me.id, other.id),
     isBlocked(me.id, other.id),
     isFollowing(me.id, other.id),
     getContactAdmin(),
+    adminChatAllowed(me.id, other.id),
   ]);
 
   // ทักแอดมินได้เลยไม่ต้องติดตาม และแอดมินตอบคนที่ทักมาก่อนได้ (กฎเดียวกับ sendMessageAction)
   const toAdmin = admin?.id === other.id;
-  const canChat = iFollow || toAdmin || (admin?.id === me.id && messages.some((m) => !m.mine));
+  const canChat = iFollow || toAdmin || withAdmin;
 
   // มีคนทักมาแล้วแต่เรายังไม่ติดตาม: อ่านได้ปกติ แค่ต้องติดตามก่อนจึงจะตอบได้
   const followFirst = (

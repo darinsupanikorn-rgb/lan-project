@@ -1,5 +1,5 @@
 import { AiMark, PageBanner } from "@/components/Brand";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
 import { listProjects, popularSearchChips, searchProjects, searchUsers } from "@/lib/queries";

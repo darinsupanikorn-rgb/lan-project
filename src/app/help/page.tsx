@@ -1,5 +1,5 @@
 import { PageBanner } from "@/components/Brand";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export const metadata = { title: "ช่วยเหลือ — Lan Project" };
 

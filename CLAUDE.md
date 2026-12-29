@@ -67,3 +67,9 @@ Guest feeds use `unstable_cache` tagged `home-feed`, `projects` and `ranks`. Mut
 
 ### Styling
 Global CSS is layered by import order in `src/app/layout.tsx`: `globals` → `community` → `compact` → `calm` → `brand` → `desk`. Later files override earlier ones, so check them before editing a rule in `globals.css`. Dark mode uses `[data-theme="dark"]`.
+
+## Links and languages
+
+- Import `Link` from `@/components/Link`, not `next/link`. It prefetches only after touch/hover; the default prefetches every visible link (24–45 server requests per page).
+- Write UI text in Thai as usual. `src/i18n` is the JSX runtime (`jsxImportSource`): when the `lan_lang` cookie is `en` it swaps strings found in `src/i18n/en.json` and leaves everything else (including user content) as is. Add the English next to any new Thai string; `{#0}` matches a number, `{0}` any text. Text passed outside JSX (metadata, `alert`) is not translated.
+- `src/i18n/current.ts` reads the cookie through a Next internal module. After upgrading Next run `node docs/qa/check-i18n.mjs <url>`.

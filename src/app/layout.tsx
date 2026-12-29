@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import "./community.css";
 import "./compact.css";
@@ -15,6 +15,8 @@ import PwaRegister from "@/components/PwaRegister";
 import Topbar from "@/components/Topbar";
 import { getCurrentUser } from "@/lib/session";
 import { isAdminSessionUser } from "@/lib/admin";
+import { LANG_COOKIE } from "@/i18n/core";
+import { countAdminTodo } from "@/lib/admin-stats";
 import { unreadMessages, unreadNotifications } from "@/lib/queries";
 import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -88,6 +90,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const lang = (await cookies()).get(LANG_COOKIE)?.value === "en" ? "en" : "th";
   const user = await getCurrentUser();
   const [unreadChat, unreadNotif, isAdmin] = user
     ? await Promise.all([
@@ -96,10 +99,11 @@ export default async function RootLayout({
         isAdminSessionUser(user),
       ])
     : [0, 0, false];
+  const adminTodo = isAdmin ? await countAdminTodo() : null;
 
   return (
     <html
-      lang={user?.lang === "en" ? "en" : "th"}
+      lang={lang}
       data-theme={
         user?.themePref === "dark" ? "dark" : user?.themePref === "light" ? "light" : undefined
       }
@@ -108,13 +112,16 @@ export default async function RootLayout({
     >
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* ต้องพร้อมก่อน hydrate ไม่งั้นข้อความฝั่งเบราว์เซอร์ไม่ตรงกับที่เซิร์ฟเวอร์วาด จึงไม่ใส่ async */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        {lang === "en" && <script nonce={nonce} src={`/api/lang/en?v=${process.env.VERCEL_GIT_COMMIT_SHA ?? "dev"}`} />}
       </head>
       <body className="min-h-full">
         <Splash />
         <AuthSync uid={user?.id ?? "guest"} />
         <PwaRegister />
         <Topbar user={user} unread={unreadChat} unreadNotif={unreadNotif} />
-        <AppShell user={user} unreadChat={unreadChat} unreadNotif={unreadNotif} isAdmin={isAdmin}>
+        <AppShell user={user} unreadChat={unreadChat} unreadNotif={unreadNotif} isAdmin={isAdmin} adminTodo={adminTodo ? adminTodo.pending + adminTodo.openReports + adminTodo.openFeedback : 0} lang={lang}>
           {children}
         </AppShell>
         <LoginRequiredModal />

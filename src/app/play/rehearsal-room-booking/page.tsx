@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import BackButton from "@/components/BackButton";
 import { db } from "@/lib/db";
 import { addDays, bangkokToday, formatDay, isRealDay } from "@/lib/day";

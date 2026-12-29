@@ -1,5 +1,5 @@
 import { PageBanner, thaiNum } from "@/components/Brand";
-import Link from "next/link";
+import Link from "@/components/Link";
 import ProjectCard from "@/components/ProjectCard";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { listProjectsByCategory } from "@/lib/queries";
