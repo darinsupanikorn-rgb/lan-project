@@ -251,7 +251,7 @@ export async function updateProfileActionImpl(formData: FormData) {
     .slice(0, 12);
   const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
   if (websiteRaw && !isValidProjectUrl(websiteRaw)) {
-    redirect("/settings?error=website#profile");
+    redirect("/settings?s=profile&error=website");
   }
   const website = websiteRaw;
 

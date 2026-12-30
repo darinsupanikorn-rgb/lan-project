@@ -31,6 +31,8 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
   if (!user) redirect("/login?next=/settings");
   if (user.banned) redirect("/login?banned=1");
 
+  // ฟอร์มเดียวกันแยกเป็นสองหน้า (รูป / ข้อมูล) — บันทึกแล้วกลับหน้าเดิม
+  const back = `/settings?s=${formData.get("section") === "photo" ? "photo" : "profile"}`;
   const name = cleanUgcText(formData.get("name"), 60, { singleLine: true });
   const bio = cleanUgcText(formData.get("bio"), 400);
   const emailRaw = cleanUgcText(formData.get("email"), 120, { singleLine: true });
@@ -41,7 +43,7 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
     .filter(Boolean)
     .slice(0, 12);
   const websiteRaw = String(formData.get("website") ?? "").trim().slice(0, 200);
-  if (websiteRaw && !isValidProjectUrl(websiteRaw)) redirect("/settings?error=website#profile");
+  if (websiteRaw && !isValidProjectUrl(websiteRaw)) redirect(`${back}&error=website`);
   const website = websiteRaw;
   const avatarKey = String(formData.get("avatar") ?? "blue");
   const pair = AVATAR_PAIRS[avatarKey] ?? AVATAR_PAIRS.blue;
@@ -67,18 +69,18 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
 
   if (usernameRaw && usernameRaw !== user.username) {
     if (!/^[a-z0-9_]{3,24}$/.test(usernameRaw)) {
-      redirect("/settings?error=username_format#profile");
+      redirect(`${back}&error=username_format`);
     }
 
     const last = user.usernameChangedAt ? new Date(user.usernameChangedAt).getTime() : 0;
     if (last && Date.now() - last < 30 * 24 * 60 * 60 * 1000) {
-      redirect("/settings?error=username_cooldown#profile");
+      redirect(`${back}&error=username_cooldown`);
     }
 
     const clash = await db
       .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
       .get(usernameRaw, user.id);
-    if (clash || isReservedUsername(usernameRaw)) redirect("/settings?error=username_taken#profile");
+    if (clash || isReservedUsername(usernameRaw)) redirect(`${back}&error=username_taken`);
 
     username = usernameRaw;
     usernameChangedAt = now();
@@ -92,37 +94,37 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
     } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
       safeEmail = emailRaw;
     } else {
-      redirect("/settings?error=email#profile");
+      redirect(`${back}&error=email`);
     }
   }
   const emailChanged = safeEmail.toLowerCase() !== user.email.toLowerCase();
-  if (emailChanged && isReservedEmail(safeEmail)) redirect("/settings?error=email#profile");
+  if (emailChanged && isReservedEmail(safeEmail)) redirect(`${back}&error=email`);
 
   // อัปโหลดหลังตรวจช่องข้อความเสร็จ — บังคับโควต้าอัปโหลด (reserveUploadQuota) และลบไฟล์ทันทีหากบันทึกไม่ผ่าน
   const ip = await requestIp();
   const newUploads: string[] = [];
   let uploadedAvatar = "";
   if (avatarFile instanceof File && avatarFile.size > 0) {
-    if (!isValidUploadCandidate(avatarFile, "image")) redirect("/settings?error=avatar#profile");
-    if (!(await reserveUploadQuota(user.id, ip))) redirect("/settings?error=upload_slow#profile");
+    if (!isValidUploadCandidate(avatarFile, "image")) redirect(`${back}&error=avatar`);
+    if (!(await reserveUploadQuota(user.id, ip))) redirect(`${back}&error=upload_slow`);
     uploadedAvatar = await saveUpload(avatarFile, "image", user.id);
-    if (!uploadedAvatar) redirect("/settings?error=avatar#profile");
+    if (!uploadedAvatar) redirect(`${back}&error=avatar`);
     newUploads.push(uploadedAvatar);
   }
   let uploadedCover = "";
   if (coverFile instanceof File && coverFile.size > 0) {
     if (!isValidUploadCandidate(coverFile, "image")) {
       await deleteUploadsIfUnreferenced(newUploads);
-      redirect("/settings?error=avatar#profile");
+      redirect(`${back}&error=avatar`);
     }
     if (!(await reserveUploadQuota(user.id, ip))) {
       await deleteUploadsIfUnreferenced(newUploads);
-      redirect("/settings?error=upload_slow#profile");
+      redirect(`${back}&error=upload_slow`);
     }
     uploadedCover = await saveUpload(coverFile, "image", user.id);
     if (!uploadedCover) {
       await deleteUploadsIfUnreferenced(newUploads);
-      redirect("/settings?error=avatar#profile");
+      redirect(`${back}&error=avatar`);
     }
     newUploads.push(uploadedCover);
   }
@@ -136,12 +138,12 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
         const emailClash = await tx
           .prepare("SELECT 1 AS x FROM users WHERE email <> '' AND lower(email) = lower(?) AND id <> ?")
           .get(safeEmail, user.id);
-        if (emailClash) redirect("/settings?error=email#profile");
+        if (emailClash) redirect(`${back}&error=email`);
       }
       const userClash = await tx
         .prepare("SELECT 1 AS x FROM users WHERE lower(username) = lower(?) AND id <> ?")
         .get(username, user.id);
-      if (userClash) redirect("/settings?error=username_taken#profile");
+      if (userClash) redirect(`${back}&error=username_taken`);
 
       // อ่านรูปเดิมจาก DB ใน transaction (ไม่เชื่อค่าใน session ที่อาจเก่า/มี 2 แท็บชนกัน)
       const current = await tx
@@ -187,7 +189,7 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
     await deleteUploadsIfUnreferenced(newUploads);
     const e = err as { code?: string; message?: string };
     if (e?.code === "23505" || /duplicate key|unique/i.test(e?.message ?? "")) {
-      redirect("/settings?error=username_taken#profile");
+      redirect(`${back}&error=username_taken`);
     }
     throw err;
   }
@@ -199,7 +201,7 @@ export async function updateProfileSettingsActionImpl(formData: FormData) {
   updateTag("projects");
   revalidatePath("/settings");
   revalidatePath(`/u/${username}`);
-  redirect("/settings?saved=profile#profile");
+  redirect(`${back}&saved=profile`);
 }
 
 export async function updatePasswordActionImpl(formData: FormData) {
@@ -211,13 +213,13 @@ export async function updatePasswordActionImpl(formData: FormData) {
   const next = String(formData.get("next") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
-  if (next.length < 8) redirect("/settings?error=short#account");
-  if (next !== confirm) redirect("/settings?error=mismatch#account");
+  if (next.length < 8) redirect("/settings?s=account&error=short");
+  if (next !== confirm) redirect("/settings?s=account&error=mismatch");
 
-  if (Buffer.byteLength(next) > 4096) redirect("/settings?error=long#account");
-  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?error=pass_slow#account");
+  if (Buffer.byteLength(next) > 4096) redirect("/settings?s=account&error=long");
+  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?s=account&error=pass_slow");
   await transaction(async tx => {
-    if (!await proveCurrentPassword(tx, user.id, current)) redirect("/settings?error=wrongpass#account");
+    if (!await proveCurrentPassword(tx, user.id, current)) redirect("/settings?s=account&error=wrongpass");
     await tx.prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?").run(await hashPassword(next), user.id);
     await tx.prepare("DELETE FROM sila_private.sessions WHERE user_id = ?").run(user.id);
   });
@@ -238,7 +240,7 @@ export async function updateSecurityActionImpl(formData: FormData) {
   }
 
   revalidatePath("/settings");
-  redirect("/settings?saved=security#account");
+  redirect("/settings?s=account&saved=security");
 }
 
 export async function updateNotificationsActionImpl(formData: FormData) {
@@ -254,7 +256,7 @@ export async function updateNotificationsActionImpl(formData: FormData) {
   );
 
   revalidatePath("/settings");
-  redirect("/settings?saved=notifications#notifications");
+  redirect("/settings?s=notifications&saved=notifications");
 }
 
 export async function updateAppearanceActionImpl(formData: FormData) {
@@ -280,7 +282,7 @@ export async function updateAppearanceActionImpl(formData: FormData) {
 
   revalidatePath("/settings");
   revalidatePath("/");
-  redirect("/settings?saved=appearance#appearance");
+  redirect("/settings?s=appearance&saved=appearance");
 }
 
 export async function updatePrivacyActionImpl(formData: FormData) {
@@ -301,7 +303,7 @@ export async function updatePrivacyActionImpl(formData: FormData) {
   updateTag("projects");
   revalidatePath("/settings");
   revalidatePath(`/u/${user.username}`);
-  redirect("/settings?saved=privacy#privacy");
+  redirect("/settings?s=privacy&saved=privacy");
 }
 
 export async function deleteAccountActionImpl(formData: FormData) {
@@ -310,13 +312,13 @@ export async function deleteAccountActionImpl(formData: FormData) {
   if (user.banned) redirect("/login?banned=1");
 
   const confirm = String(formData.get("confirm") ?? "");
-  if (confirm !== user.username) redirect("/settings?error=confirm#danger");
+  if (confirm !== user.username) redirect("/settings?s=danger&error=confirm");
 
-  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?error=pass_slow#danger");
+  if (!(await allowAttempt("prove-password", user.id, "-", PROVE_PASSWORD))) redirect("/settings?s=danger&error=pass_slow");
   let uploads: string[] = [];
   await transaction(async tx => {
     if (!await proveCurrentPassword(tx, user.id, String(formData.get("password") ?? ""))) {
-      redirect("/settings?error=wrongpass#danger");
+      redirect("/settings?s=danger&error=wrongpass");
     }
     uploads = await deleteAccountData(tx, user.id);
   });

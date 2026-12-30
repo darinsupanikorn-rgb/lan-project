@@ -347,9 +347,9 @@ try {
   const owner = await login(baseA, 'owner');
 
   // A1: settings avatar upload -> file on disk + DB
-  let r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('a1.png') });
+  let r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('a1.png') });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   let ownerRow = await one("select avatar_url, cover_url from users where id='owner'");
   const avatarA = ownerRow.avatar_url;
   assert.match(avatarA, /^\/uploads\/image-[a-z0-9-]+\.png$/);
@@ -357,9 +357,9 @@ try {
   console.log('PASS settings avatar A upload saved (disk + DB)');
 
   // A2: replace avatar -> old avatar file removed
-  let snap = await withSnap(() => submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('a2.png') }));
+  let snap = await withSnap(() => submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('a2.png') }));
   assert.equal(snap.res.status, 303);
-  assert.equal(snap.res.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(snap.res.headers.get('location'), '/settings?s=photo&saved=profile');
   ownerRow = await one("select avatar_url, cover_url from users where id='owner'");
   const avatarB = ownerRow.avatar_url;
   assert.notEqual(avatarB, avatarA);
@@ -370,44 +370,44 @@ try {
 
   // A3: avatar ok but cover upload fails -> newly uploaded avatar must be discarded
   snap = await withSnap(() =>
-    submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('a3.png'), coverFile: badPng() }),
+    submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('a3.png'), coverFile: badPng() }),
   );
   assert.equal(snap.res.status, 303);
-  assert.equal(snap.res.headers.get('location'), '/settings?error=avatar#profile');
+  assert.equal(snap.res.headers.get('location'), '/settings?s=photo&error=avatar');
   ownerRow = await one("select avatar_url, cover_url from users where id='owner'");
   assert.equal(ownerRow.avatar_url, avatarB, 'avatar unchanged after cover failure');
   assert.deepEqual(snap.added, [], 'newly uploaded avatar discarded when cover fails');
   console.log('PASS settings cover failure discards newly uploaded avatar');
 
   // A4: invalid avatar rejected, no file left
-  snap = await withSnap(() => submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: badPng() }));
+  snap = await withSnap(() => submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: badPng() }));
   assert.equal(snap.res.status, 303);
-  assert.equal(snap.res.headers.get('location'), '/settings?error=avatar#profile');
+  assert.equal(snap.res.headers.get('location'), '/settings?s=photo&error=avatar');
   assert.deepEqual(snap.added, []);
   ownerRow = await one("select avatar_url from users where id='owner'");
   assert.equal(ownerRow.avatar_url, avatarB);
   console.log('PASS invalid avatar upload rejected with no leftovers');
 
   // A5: cover upload + removeCover
-  r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { coverFile: png('c1.png') });
+  r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { coverFile: png('c1.png') });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   ownerRow = await one("select avatar_url, cover_url from users where id='owner'");
   const cover1 = ownerRow.cover_url;
   assert.ok(exists(cover1), 'cover exists on disk');
   assert.equal(ownerRow.avatar_url, avatarB, 'avatar unchanged');
-  r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { removeCover: 'on' });
+  r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { removeCover: 'on' });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   ownerRow = await one("select avatar_url, cover_url from users where id='owner'");
   assert.equal(ownerRow.cover_url, '');
   assert.ok(!exists(cover1), 'removed cover file deleted');
   console.log('PASS settings cover upload + removeCover deletes file');
 
   // A6: removeAvatar deletes old avatar file
-  r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { removeAvatar: 'on' });
+  r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { removeAvatar: 'on' });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   ownerRow = await one("select avatar_url from users where id='owner'");
   assert.equal(ownerRow.avatar_url, '');
   assert.ok(!exists(avatarB), 'removed avatar file deleted');
@@ -563,7 +563,7 @@ try {
   await q(`create trigger qa_fail_user before update on users for each row
     when (new.name = 'QA_ROLLBACK_USER') execute function qa_fail()`);
   snap = await withSnap(() =>
-    submit(baseA, '/settings', owner, 'name="avatarFile"', {
+    submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', {
       name: 'QA_ROLLBACK_USER',
       avatarFile: png('rbavatar.png'),
     }),
@@ -581,13 +581,13 @@ try {
     `insert into projects (id, slug, author_id, title, tagline, category, published_at, updated_at, gallery)
      values ('broken', 'qa-broken-gallery', 'peer', 'Broken', 't', 'c', '2026-01-01', '2026-01-01', 'not-json')`,
   );
-  r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('i.png') });
+  r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('i.png') });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   const avatarI = (await one("select avatar_url from users where id='owner'")).avatar_url;
   assert.ok(exists(avatarI), 'avatar I saved');
   snap = await withSnap(() =>
-    submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('j.png') }),
+    submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('j.png') }),
   );
   assert.equal(snap.res.status, 303);
   const avatarJ = (await one("select avatar_url from users where id='owner'")).avatar_url;
@@ -595,7 +595,7 @@ try {
   assert.ok(exists(avatarJ), 'avatar J saved');
   assert.ok(exists(avatarI), 'old avatar kept: ref check failed closed on broken gallery');
   await q("update projects set gallery='[]' where id='broken'");
-  r = await submit(baseA, '/settings', owner, 'name="avatarFile"', { avatarFile: png('k.png') });
+  r = await submit(baseA, '/settings?s=photo', owner, 'name="avatarFile"', { avatarFile: png('k.png') });
   assert.equal(r.status, 303);
   const avatarK = (await one("select avatar_url from users where id='owner'")).avatar_url;
   assert.ok(exists(avatarK));
@@ -608,12 +608,12 @@ try {
 
   // A18: delete account removes avatar, cover, project files, gallery and profile-review images
   const deleter = await login(baseA, 'deleter');
-  r = await submit(baseA, '/settings', deleter, 'name="avatarFile"', {
+  r = await submit(baseA, '/settings?s=photo', deleter, 'name="avatarFile"', {
     avatarFile: png('dav.png'),
     coverFile: png('dcov.png'),
   });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   const delUser = await one("select avatar_url, cover_url from users where id='deleter'");
   assert.ok(exists(delUser.avatar_url) && exists(delUser.cover_url));
   r = await submit(baseA, '/new', deleter, 'name="title"', {
@@ -648,7 +648,7 @@ try {
   const targetReview = await one("select id, image_url from profile_reviews where body='QA review on deleter'");
   assert.ok(targetReview?.image_url && exists(targetReview.image_url));
   // delete the account
-  r = await submit(baseA, '/settings', deleter, 'class="danger-form"', {
+  r = await submit(baseA, '/settings?s=danger', deleter, 'class="danger-form"', {
     confirm: 'deleter',
     password: PASSWORD,
   });
@@ -839,14 +839,14 @@ try {
 
   // B7: storage-backed server actions (mock storage)
   const act = await login(baseB, 'act');
-  r = await submit(baseB, '/settings', act, 'name="avatarFile"', { avatarFile: png('b1.png') });
+  r = await submit(baseB, '/settings?s=photo', act, 'name="avatarFile"', { avatarFile: png('b1.png') });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/settings?saved=profile#profile');
+  assert.equal(r.headers.get('location'), '/settings?s=photo&saved=profile');
   let actRow = await one("select avatar_url from users where id='act'");
   const av1 = nameOf(actRow.avatar_url);
   assert.ok(mock.state.objects.has(av1), 'avatar uploaded to mock storage');
   assert.ok(exists(actRow.avatar_url), 'avatar mirrored on disk');
-  r = await submit(baseB, '/settings', act, 'name="avatarFile"', { avatarFile: png('b2.png') });
+  r = await submit(baseB, '/settings?s=photo', act, 'name="avatarFile"', { avatarFile: png('b2.png') });
   assert.equal(r.status, 303);
   actRow = await one("select avatar_url from users where id='act'");
   const av2 = nameOf(actRow.avatar_url);

@@ -460,3 +460,21 @@
 .ai-fs .ai-go:hover { background: none; text-decoration: underline; }
 .ai-fs .ai-clear { border: 0; background: none; }
 .ai-fs .chat-exit { border: 0; background: none; box-shadow: none; }
+
+/* ── ตั้งค่า: หน้าแรกเป็นรายการหมวด กดแล้วเห็นเฉพาะหมวดนั้น ── */
+.set-page { max-width: 680px; }
+.set-page .page-title { margin-bottom: 16px; }
+.set-menu { margin-bottom: 24px; border-top: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.set-menu a { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); color: var(--ink); }
+.set-menu a > span { flex: 1; min-width: 0; }
+.set-menu b { display: block; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.set-menu small { font-size: 14px; color: var(--ink-2); }
+.set-menu a::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 6px; border: solid var(--ink-3); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.set-menu a:hover b { color: var(--blue); }
+.set-menu a.danger b { color: var(--red-ink); }
+.set-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 12px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.set-back::before { content: ""; width: 9px; height: 9px; margin-left: 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.set-back:hover { color: var(--blue); }
+.set-page .check-line { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; }
+.set-page .check-line input { flex: none; width: 20px; height: 20px; margin: 0; }
+.set-page .conduct-box { margin-top: 24px; }

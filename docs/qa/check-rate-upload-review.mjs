@@ -341,7 +341,7 @@ try {
   await loginUser(baseA, 'up1', jarUp1, '203.0.116.5');
   let okUploads = 0, slowUploads = 0;
   for (let i = 0; i < 22; i++) {
-    const r = await submit(baseA, '/settings', jarUp1, '203.0.116.5', 'name="avatarFile"', { avatarFile: png(`u${i}.png`) });
+    const r = await submit(baseA, '/settings?s=photo', jarUp1, '203.0.116.5', 'name="avatarFile"', { avatarFile: png(`u${i}.png`) });
     const loc = r.headers.get('location') || '';
     if (loc.includes('saved=profile')) okUploads++;
     else if (loc.includes('error=upload_slow')) slowUploads++;
@@ -357,7 +357,7 @@ try {
     const jar = makeJar();
     await loginUser(baseA, u, jar, '203.0.116.90');
     for (let k = 0; k < 15; k++) {
-      const r = await submit(baseA, '/settings', jar, '203.0.116.90', 'name="avatarFile"', { avatarFile: png(`${u}-${k}.png`) });
+      const r = await submit(baseA, '/settings?s=photo', jar, '203.0.116.90', 'name="avatarFile"', { avatarFile: png(`${u}-${k}.png`) });
       assert.ok((r.headers.get('location') || '').includes('saved=profile'), `${u} shared-IP upload #${k + 1} should succeed`);
     }
   }

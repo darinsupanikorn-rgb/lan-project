@@ -947,5 +947,18 @@
  "✉ ส่งข้อความ": "✉ Message",
  "✓ ตรวจแล้ว": "✓ Checked",
  "🎲 โปรเจคเกมที่ถูกสุ่มสัปดาห์นี้": "🎲 This week's random game",
- "👋 บอกอายุ อาชีพ และสิ่งที่สนใจเพิ่มหน่อยไหม? เพื่อให้ฟีดตรงกับคุณ": "👋 Tell us your age, job and interests so your feed fits you?"
+ "👋 บอกอายุ อาชีพ และสิ่งที่สนใจเพิ่มหน่อยไหม? เพื่อให้ฟีดตรงกับคุณ": "👋 Tell us your age, job and interests so your feed fits you?",
+  "รูปโปรไฟล์และหน้าปก": "Profile picture and cover",
+  "รูป สี และภาพหน้าปก": "Picture, colour and cover image",
+  "ชื่อ ประวัติย่อ และช่องทางติดต่อ": "Name, bio and contact details",
+  "รหัสผ่านและบัญชี Google": "Password and Google account",
+  "อีเมล กระดิ่ง และแชท": "Email, bell and chat",
+  "ภาษาและเวลา": "Language and time",
+  "ไทย / English และเขตเวลา": "Thai / English and time zone",
+  "ใครเห็นโปรไฟล์ของคุณ": "Who can see your profile",
+  "ลบข้อมูลทั้งหมดถาวร": "Permanently delete all your data",
+  "คิวตรวจโปรเจค ความคิดเห็น และผู้ใช้": "Review queue, feedback and users",
+  "หมวดการตั้งค่า": "Settings sections",
+  "บันทึกรูป": "Save picture",
+  "สีปัจจุบัน — เลือกสีด้านล่างแล้วกดบันทึก": "Current colour. Pick one below, then save"
 }

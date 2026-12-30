@@ -4220,70 +4220,6 @@ body::after {
    Settings page
    ============================================================ */
 
-.settings-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 0 18px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  position: sticky;
-  top: 62px;
-  z-index: 20;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(10px);
-}
-
-.settings-nav a {
-  font-size: 12.5px;
-  padding: 6px 13px;
-  border-radius: 100px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-2);
-  transition: all 0.15s;
-}
-
-.settings-nav a:hover {
-  border-color: var(--blue-2);
-  color: var(--blue);
-}
-
-.settings-sec {
-  margin-bottom: 18px;
-  scroll-margin-top: 120px;
-}
-
-.settings-head {
-  margin-bottom: 18px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.settings-head h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.settings-head h2::before {
-  content: "";
-  width: 3px;
-  height: 15px;
-  border-radius: 2px;
-  background: var(--blue);
-}
-
-.settings-head p {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
 .settings-div {
   height: 1px;
   background: var(--line);
@@ -5171,33 +5107,10 @@ video.video-frame {
     margin-bottom: 18px;
   }
 
-  .settings-nav {
-    top: 54px;
-    margin: 0 -14px 16px;
-    padding: 10px 14px;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-  }
 
-  .settings-nav::-webkit-scrollbar {
-    display: none;
-  }
 
-  .settings-nav a {
-    flex: 0 0 auto;
-    font-size: 12px;
-    padding: 6px 12px;
-  }
 
-  .settings-sec {
-    padding: 14px;
-    border-radius: 11px;
-  }
 
-  .settings-head h2 {
-    font-size: 16px;
-  }
 
   .field-row {
     grid-template-columns: 1fr;
@@ -5712,7 +5625,6 @@ video.video-frame {
 .notif-text a,
 .about li strong,
 .problem .lbl,
-.settings-head h2,
 .block h2,
 .panel-title,
 .side-group-title {
@@ -7632,7 +7544,6 @@ button.q-chip {
 .ft-hero h2,
 .page-title,
 .gf-title,
-.settings-head h2,
 .block h2 {
   font-weight: 300;
 }
@@ -7773,7 +7684,6 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
    Pass 32 — ตัวหนังสือบางลงอีก (ป้ายในหน้าตั้งค่า) + รูปว่างในวงกลม
    ============================================================ */
 
-.settings-sec strong,
 .role-opt strong,
 .toggle-row strong,
 .danger-zone strong {
@@ -12686,17 +12596,8 @@ button.q-chip {
   }
 
   /* Settings sub-nav becomes horizontally scrollable chips */
-  .settings-nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
   .settings-nav::-webkit-scrollbar {
     display: none;
-  }
-  .settings-nav a {
-    white-space: nowrap;
-    flex: 0 0 auto;
   }
 }
 
