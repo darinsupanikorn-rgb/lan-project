@@ -813,6 +813,8 @@
  "เหตุผลที่รายงาน": "Reason for report",
  "เอารูปหน้าปกออก": "Remove cover image",
  "แก้ปัญหา:": "Solves:",
+ "{#0} ผลงาน · {#1} ผู้ติดตาม": "{0} projects · {1} followers",
+ "ลิงก์ใช้งาน": "Live link",
  "แก้ปัญหาอะไร": "Problem it solves",
  "แก้โปรไฟล์ ความเป็นส่วนตัว และการแจ้งเตือนของบัญชีคุณ": "Edit your profile, privacy and notifications",
  "แก้ไข": "Edit",

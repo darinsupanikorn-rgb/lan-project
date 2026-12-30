@@ -1,0 +1,304 @@
+/* ============================================================
+   หน้าโปรเจค (/p/[slug]) — ผลงานเด่นที่สุด ที่เหลือเรียบ
+   ทุกกฎอยู่ใต้ .pj จึงไม่กระทบหน้าอื่น
+   ============================================================ */
+
+.pj { padding-top: 12px; }
+
+/* ตัวหนังสือสีเทาเข้มขึ้น + เขียวเข้มขึ้น ให้อ่านชัดบนพื้นของหน้า (โหมดมืดใช้สีเดิม) */
+:root:not([data-theme="dark"]) .pj { --ink-3: #56657b; --green: #0a7849; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .pj { --ink-3: #7d8fa6; --green: #3ecf8e; }
+}
+
+/* ── บนสุด: ย้อนกลับ + เส้นทาง ─────────────────────────────── */
+.pj > .crumbs { display: none; }
+
+/* มือถือ: ปุ่มย้อนกลับเป็นวงกลมลอยบนปก ชื่อปุ่มยังอยู่ให้โปรแกรมอ่านหน้าจอ */
+.pj > .back-btn {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin: 2px 0 0 -2px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #0f172a;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.pj > .back-btn .back-txt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── ปก ───────────────────────────────────────────────────── */
+.pj-cover {
+  position: relative;
+  width: 100vw;
+  margin: -12px 0 0 calc(50% - 50vw);
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2);
+}
+
+.pj-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ยังไม่มีรูป: ประโยคของเจ้าของโปรเจคคือปก */
+.pj-say {
+  display: flex;
+  align-items: flex-end;
+  background: #2251e8;
+}
+
+.pj-say p {
+  margin: 0;
+  padding: 72px 20px 26px;
+  max-width: 17em;
+  color: #fff;
+  font-size: clamp(26px, 7.6vw, 34px);
+  font-weight: 700;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.pj-say p.long { font-size: 22px; line-height: 1.5; }
+
+.pj-say .dot {
+  display: inline-block;
+  width: 0.24em;
+  height: 0.24em;
+  margin-left: 0.12em;
+  border-radius: 50%;
+  background: #f06a1d;
+}
+
+/* ── หัวเรื่อง + เจ้าของ ───────────────────────────────────── */
+.pj-head h1 {
+  margin: 22px 0 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.pj-tagline {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.pj-by {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+.pj-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.pj-who > span:last-child { min-width: 0; }
+
+.pj-who b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pj-count { color: var(--ink-3); font-size: 13px; }
+
+.pj-who .av { flex: none; width: 38px; height: 38px; font-size: 15px; }
+
+.pj .pj-by .btn {
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pj .pj-by .btn.soft { color: var(--ink-3); }
+
+/* ── ปุ่ม: เด่นปุ่มเดียว ที่เหลือไม่มีกล่อง ────────────────── */
+.pj-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 0;
+}
+
+.pj .pj-cta .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.pj .pj-cta .btn:not(.green):hover { color: var(--blue); }
+
+.pj .pj-cta .btn.green {
+  flex: 1 0 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  background: #0b7d4d;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.pj .pj-cta .btn.green:hover { background: #096a41; }
+.pj .pj-cta .btn.green:disabled { background: var(--surface-2); color: var(--ink-3); opacity: 1; }
+
+.pj .pj-cta .btn.danger-ghost { color: #b42318; }
+[data-theme="dark"] .pj .pj-cta .btn.danger-ghost { color: #ff9b91; }
+
+/* ฟอร์มยืนยันลบ: ปุ่มจริงต้องดูเป็นปุ่ม */
+.pj .pj-cta .btn.danger {
+  width: 100%;
+  justify-content: center;
+  background: #b42318;
+  color: #fff;
+}
+
+.pj .pj-cta .btn.danger:hover { background: #912018; color: #fff; }
+
+.pj .pj-cta details[open] { flex: 1 0 100%; }
+.pj .pj-cta details .form { margin: 4px 0 12px; }
+
+.pj .pj-cta details input {
+  width: 100%;
+  min-height: 46px;
+  margin: 6px 0 10px;
+  padding: 0 44px 0 14px;
+  border: 1px solid var(--ink-3);
+  border-radius: 10px;
+  background: var(--panel, var(--bg));
+  color: var(--ink);
+  font-size: 16px;
+}
+
+/* ── เนื้อหา ───────────────────────────────────────────────── */
+.pj-body { min-width: 0; }
+
+.pj .block h2,
+.pj .pj-facts h2 {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.pj .block h2::before { display: none; }
+
+.pj .block.about p,
+.pj .block.about li {
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.pj .pj-problem p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.pj-facts { margin-top: 28px; }
+.pj-facts .v.bad { color: #b42318; }
+[data-theme="dark"] .pj-facts .v.bad { color: #ff9b91; }
+
+@media (max-width: 350px) {
+  .pj .pj-cta .btn:not(.green) { min-width: 40px; padding: 0 2px; font-size: 13.5px; }
+}
+
+@media (min-width: 768px) {
+  .pj > .crumbs { display: flex; margin: 0 0 12px 92px; min-height: 36px; align-items: center; }
+
+  .pj > .back-btn {
+    width: auto;
+    height: 36px;
+    margin: 0;
+    display: inline-flex;
+    gap: 6px;
+    background: none;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+
+  .pj > .back-btn .back-txt { position: static; width: auto; height: auto; clip-path: none; }
+
+  .pj-cover {
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 20px;
+    aspect-ratio: 16 / 9;
+  }
+
+  .pj-cover.pj-say { aspect-ratio: 5 / 2; }
+  .pj-say p { padding: 40px 48px; font-size: 44px; }
+  .pj-say p.long { font-size: 30px; max-width: 24em; }
+
+  .pj-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 0 56px;
+    align-items: start;
+    margin-top: 26px;
+  }
+
+  .pj-head h1 { margin-top: 0; font-size: 42px; }
+  .pj-by { gap: 20px; }
+  .pj .pj-by .btn { margin-left: 0; }
+
+  .pj-cta { justify-content: flex-start; }
+  .pj .pj-cta > :not(.green, details[open]) { flex: 0 0 50%; }
+  .pj .pj-cta .btn:not(.green, .danger) { justify-content: flex-start; }
+
+  .pj-facts { margin-top: 20px; }
+}

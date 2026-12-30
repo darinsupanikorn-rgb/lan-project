@@ -2,7 +2,6 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import Avatar from "@/components/Avatar";
-import CoverArt from "@/components/CoverArt";
 import DeleteProjectButton from "@/components/DeleteProjectButton";
 import ShareButton from "@/components/ShareButton";
 import AutoText from "@/components/AutoText";
@@ -23,7 +22,7 @@ import { isPlayable } from "@/lib/playables";
 import { getCurrentUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 import { statusMeta } from "@/lib/status";
-import { currentLang, localizeProjects, translateFields, translateTexts } from "@/lib/translate";
+import { currentLang, localizeProjects, translateTexts } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -101,10 +100,9 @@ export default async function ProjectPage({
       ? "finance"
       : null;
   const lang = await currentLang();
-  const [comments, following, [maker]] = await Promise.all([
+  const [comments, following] = await Promise.all([
     listComments(project.id, user?.id ?? null),
     user ? isFollowing(user.id, dev.id) : Promise.resolve(false),
-    translateFields([{ bio: dev.bio }], ["bio"], { send: () => dev.visibility === "public" }),
   ]);
   const t = await translateTexts(
     tab === "comments"
@@ -114,9 +112,13 @@ export default async function ProjectPage({
   );
   const video = parseVideo(project.videoUrl);
   const isMine = user?.id === dev.id;
+  // ยังไม่มีรูปปก → ใช้ประโยคที่เจ้าของเขียนเป็นปกแทน (ยาวเกินไปใช้คำโปรย แล้วคงหัวข้อ "แก้ปัญหาอะไร" ไว้ข้างล่าง)
+  const problem = project.problem?.trim() ?? "";
+  const problemOnCover = !project.coverUrl && problem.length > 0 && problem.length <= 160;
+  const say = project.coverUrl ? "" : (problemOnCover ? problem : project.tagline || project.title).replace(/[\s.]+$/, "");
 
   return (
-    <main className="page">
+    <main className="page pj">
       <BackButton />
 
       <nav className="crumbs">
@@ -129,34 +131,39 @@ export default async function ProjectPage({
 
       <ViewPing slug={project.slug} />
 
-      <div className="detail">
-        <div>
-          <div className="gallery">
-            <div className={`shot ${project.gradient}`}>
-              <span className={`badge ${badge.className}`}>{badge.label}</span>
-              {project.coverUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img className="cover-img" src={project.coverUrl} alt={project.title} />
-              ) : (
-                <CoverArt seed={project.slug} title={project.title} />
-              )}
-            </div>
-          </div>
+      <div className={`pj-cover ${project.coverUrl ? "" : "pj-say"}`}>
+        {project.coverUrl ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={project.coverUrl} alt={project.title} />
+        ) : (
+          <p className={say.length > 70 ? "long" : undefined}>
+            {problemOnCover && <span className="sr-only">แก้ปัญหาอะไร</span>}
+            {say}
+            <span className="dot" aria-hidden="true" />
+          </p>
+        )}
+      </div>
 
-          <div className="title-row">
-            <h1>{project.title}</h1>
-            <div className="chips-top">
-              <span className={`tag ${badge.className}`}>{badge.label}</span>
-              {project.free && <span className="tag free">ฟรี</span>}
-            </div>
-          </div>
-
-          <p className="tagline">{project.tagline}</p>
+      <div className="pj-grid">
+        <header className="pj-head">
+          <h1>{project.title}</h1>
+          {(!project.coverUrl && !problemOnCover) || <p className="pj-tagline">{project.tagline}</p>}
           {translated && (
             <Link className="tr-note" href={original ? `/p/${project.slug}` : `/p/${project.slug}?original=1`} scroll={false} replace>
               {original ? "ดูคำแปล" : "แปลอัตโนมัติ · ดูต้นฉบับ"}
             </Link>
           )}
+
+          <div className="pj-by">
+            <Link className="pj-who" href={`/u/${dev.username}`}>
+              <Avatar user={dev} />
+              <span>
+                <b>{dev.name}</b>
+                <span className="pj-count">{`${dev.projects} ผลงาน · ${dev.followers} ผู้ติดตาม`}</span>
+              </span>
+            </Link>
+            {!isMine && <FollowButton username={dev.username} following={following} guest={!user} />}
+          </div>
 
           {project.moderationStatus !== "approved" && (
             <p className={`alert ${project.moderationStatus === "pending" ? "" : "bad"}`} role="note">
@@ -178,7 +185,20 @@ export default async function ProjectPage({
             </p>
           )}
 
-          <div className="cta">
+          {isMine && error === "wrongpass" && (
+            <p className="alert bad" role="alert">
+              รหัสผ่านไม่ถูกต้อง — โปรเจคยังอยู่ครบ กรุณาลองอีกครั้ง
+            </p>
+          )}
+
+          {isMine && error === "slowpass" && (
+            <p className="alert bad" role="alert">
+              ลองรหัสผ่านหลายครั้งเกินไป — รอ 15 นาทีแล้วลองใหม่
+            </p>
+          )}
+        </header>
+
+          <div className="pj-cta">
             {isPlayable(project.slug) ? (
               <Link className="btn green" href={`/play/${project.slug}`}>
                 เล่นเลย ↗
@@ -199,15 +219,6 @@ export default async function ProjectPage({
                 );
               })()
             )}
-
-            {(() => {
-              const repo = project.links.find((l) => l.kind === "repo" && l.href && l.href !== "#");
-              return repo ? (
-                <a className="btn" href={repo.href} target="_blank" rel="noopener noreferrer">
-                  ดูโค้ด
-                </a>
-              ) : null;
-            })()}
 
             <LikeButton
               projectId={project.id}
@@ -233,6 +244,15 @@ export default async function ProjectPage({
 
             <ShareButton title={project.title} />
 
+            {(() => {
+              const repo = project.links.find((l) => l.kind === "repo" && l.href && l.href !== "#");
+              return repo ? (
+                <a className="btn" href={repo.href} target="_blank" rel="noopener noreferrer">
+                  ดูโค้ด
+                </a>
+              ) : null;
+            })()}
+
             {isMine && (
               <>
                 <Link className="btn soft" href={`/p/${project.slug}/edit`}>
@@ -243,18 +263,7 @@ export default async function ProjectPage({
             )}
           </div>
 
-          {isMine && error === "wrongpass" && (
-            <p className="alert bad" role="alert">
-              รหัสผ่านไม่ถูกต้อง — โปรเจคยังอยู่ครบ กรุณาลองอีกครั้ง
-            </p>
-          )}
-
-          {isMine && error === "slowpass" && (
-            <p className="alert bad" role="alert">
-              ลองรหัสผ่านหลายครั้งเกินไป — รอ 15 นาทีแล้วลองใหม่
-            </p>
-          )}
-
+          <div className="pj-body">
           <nav className="tabs" aria-label="ส่วนของหน้าโปรเจค">
             <Link href={`/p/${project.slug}`} scroll={false} className={tab === "overview" ? "on" : undefined} aria-current={tab === "overview" ? "page" : undefined}>
               ภาพรวม
@@ -293,10 +302,12 @@ export default async function ProjectPage({
             </div>
           )}
 
-          <div className="problem" id="overview" data-reveal suppressHydrationWarning>
-            <div className="lbl">แก้ปัญหาอะไร</div>
-            <p>{project.problem || "ยังไม่ได้ระบุปัญหา"}</p>
-          </div>
+          {problem && !problemOnCover && (
+            <div className="block pj-problem" data-reveal suppressHydrationWarning>
+              <h2>แก้ปัญหาอะไร</h2>
+              <p>{problem}</p>
+            </div>
+          )}
 
           <div className="block about" data-reveal suppressHydrationWarning>
             <h2>เกี่ยวกับโปรเจค</h2>
@@ -422,47 +433,9 @@ export default async function ProjectPage({
           )}
         </div>
 
-        {/* ---------------- RIGHT ---------------- */}
-        <aside className="side-col">
-          <div className="panel">
-            <div className="panel-title">นักพัฒนา</div>
-            <div className="creator-top">
-              <Avatar user={dev} />
-              <div>
-                <div className="creator-name">{dev.name}</div>
-                <div className="creator-handle">@{dev.username}</div>
-              </div>
-            </div>
-            <p className="creator-bio">{maker.bio}</p>
-            <div className="creator-stats">
-              <div>
-                <b>{dev.projects}</b>ผลงาน
-              </div>
-              <div>
-                <b>{dev.followers}</b>ผู้ติดตาม
-              </div>
-            </div>
-            <div className="creator-actions">
-              {isMine ? (
-                <Link className="btn soft" href="/settings">
-                  แก้ไขโปรไฟล์
-                </Link>
-              ) : (
-                <>
-                  <FollowButton username={dev.username} following={following} guest={!user} />
-                  <Link className="btn" href={`/chat/${dev.username}`}>
-                    แชท
-                  </Link>
-                </>
-              )}
-              <Link className="btn soft creator-profile" href={`/u/${dev.username}`}>
-                ดูโปรไฟล์
-              </Link>
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel-title">รายละเอียด</div>
+        {/* ---------------- รายละเอียด ---------------- */}
+        <aside className="pj-facts">
+            <h2>รายละเอียด</h2>
             <div className="meta-row">
               <span className="k">สถานะ</span>
               <span
@@ -479,9 +452,17 @@ export default async function ProjectPage({
                 {status.th}
               </span>
             </div>
+            {badge.className === "dead" && (
+              <div className="meta-row">
+                <span className="k">ลิงก์ใช้งาน</span>
+                <span className="v bad">{badge.label}</span>
+              </div>
+            )}
             <div className="meta-row">
               <span className="k">หมวดหมู่</span>
-              <span className="v">{project.category}</span>
+              <span className="v link">
+                <Link href={`/c/${encodeURIComponent(project.category)}`}>{project.category}</Link>
+              </span>
             </div>
             <div className="meta-row">
               <span className="k">ราคา</span>
@@ -532,7 +513,6 @@ export default async function ProjectPage({
             <Link className="report" href={`/report/${project.slug}`}>
               ⚑ รายงานโปรเจคนี้
             </Link>
-          </div>
         </aside>
       </div>
     </main>

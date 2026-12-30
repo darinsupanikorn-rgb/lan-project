@@ -15,7 +15,7 @@ export default function BackButton({ fallback = "/" }: { fallback?: string }) {
         else router.push(fallback);
       }}
     >
-      ← ย้อนกลับ
+      <span aria-hidden="true">←</span> <span className="back-txt">ย้อนกลับ</span>
     </button>
   );
 }
