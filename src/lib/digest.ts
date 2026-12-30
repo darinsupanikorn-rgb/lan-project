@@ -101,7 +101,7 @@ export function buildDigest(
   const count = items.length;
   const latestAt = items[0]?.at ?? null;
   const notifUrl = `${baseUrl.replace(/\/+$/, "")}/notifications`;
-  const settingsUrl = `${baseUrl.replace(/\/+$/, "")}/settings#notifications`;
+  const settingsUrl = `${baseUrl.replace(/\/+$/, "")}/settings?s=notifications`;
   const subject = `สรุปการแจ้งเตือน Lan Project · ${count} รายการ`;
 
   const text = [

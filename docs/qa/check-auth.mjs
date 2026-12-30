@@ -89,7 +89,7 @@ try {
   assert.equal(await count('sila_private.sessions'),0);
   console.log('PASS invalid credential, passwordless and suspended login denied');
   let cookie = await validLogin();
-  const settings = async c => (await (await get('/settings',c)).text()).includes('class="danger-form"');
+  const settings = async c => (await (await get('/settings?s=danger',c)).text()).includes('class="danger-form"');
   assert.equal(await settings(cookie),true);
   assert.equal(await settings('sila_uid=owner'),false);
   assert.equal(await settings('sila_session=owner'),false);
@@ -101,7 +101,7 @@ try {
   console.log('PASS verified session, cookie flags, legacy/raw ID denial, expiry and logout');
   const first = await validLogin(); cookie = await validLogin();
   const replacement = randomBytes(24).toString('hex');
-  const changed = await submit('/settings',cookie,'name="current"',{current:password,next:replacement,confirm:replacement});
+  const changed = await submit('/settings?s=account',cookie,'name="current"',{current:password,next:replacement,confirm:replacement});
   assert.match(changed.headers.get('location'),/changed=1/);
   assert.equal(await count('sila_private.sessions'),0);
   assert.equal(await settings(first),false);
@@ -144,11 +144,11 @@ try {
   for(const proof of [undefined,'incorrect']) {
     const fields = {confirm:'owner'};
     if(proof) fields.password=proof;
-    const r=await submit('/settings',cookie,'class="danger-form"',fields);
-    assert.equal(r.headers.get('location'),'/settings?error=wrongpass#danger');
+    const r=await submit('/settings?s=danger',cookie,'class="danger-form"',fields);
+    assert.equal(r.headers.get('location'),'/settings?s=danger&error=wrongpass');
     assert.equal(await count('users'),4);
   }
-  const deleted=await submit('/settings',cookie,'class="danger-form"',{confirm:'owner',password:replacement});
+  const deleted=await submit('/settings?s=danger',cookie,'class="danger-form"',{confirm:'owner',password:replacement});
   assert.equal(deleted.headers.get('location'),'/');
   assert.deepEqual((await client.query('select id from users order by id')).rows.map(r=>r.id),['banned','demo','peer']);
   assert.equal(await count('sila_private.sessions'),0);

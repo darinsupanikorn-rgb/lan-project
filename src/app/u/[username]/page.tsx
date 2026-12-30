@@ -129,7 +129,7 @@ export default async function ProfilePage({
             <Motif name="prasat" />
           )}
           {isMine && (
-            <Link className="cover-edit" href="/settings" aria-label={dev.coverUrl ? "แก้ไขหน้าปก" : "เพิ่มหน้าปก"}>
+            <Link className="cover-edit" href="/settings?s=photo" aria-label={dev.coverUrl ? "แก้ไขหน้าปก" : "เพิ่มหน้าปก"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z" />
                 <circle cx="12" cy="13" r="3.4" />
@@ -142,7 +142,7 @@ export default async function ProfilePage({
             <Avatar user={dev} className="avatar" />
             <div className="prof-actions">
               {isMine ? (
-                <Link className="btn soft" href="/settings">แก้ไขโปรไฟล์</Link>
+                <Link className="btn soft" href="/settings?s=profile">แก้ไขโปรไฟล์</Link>
               ) : (
                 <>
                   <Link className="btn soft" href={`/chat/${dev.username}`}>ส่งข้อความ</Link>
