@@ -19,6 +19,7 @@ import { createProfilePostAction, deleteProfilePostAction } from "@/app/actions"
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
+import { localizeProjects, translateFields } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -109,13 +110,16 @@ export default async function ProfilePage({
     );
   }
 
+  // โปรไฟล์ที่ไม่ได้เปิดสาธารณะไม่ถูกส่งไปแปล
+  const send = () => dev.visibility === "public";
   // ยิงทุกคิวรีของโปรไฟล์พร้อมกัน (และข้ามทั้งหมดถ้าโปรไฟล์ถูกซ่อนด้านบน)
-  const [own, forked, myRating, creditCount, posts] = await Promise.all([
-    listProjectsByAuthor(dev.id, me?.id ?? null),
-    listForkedProjects(dev.id, me?.id ?? null),
+  const [own, forked, myRating, creditCount, posts, [about]] = await Promise.all([
+    listProjectsByAuthor(dev.id, me?.id ?? null).then((l) => localizeProjects(l)),
+    listForkedProjects(dev.id, me?.id ?? null).then((l) => localizeProjects(l)),
     !isMine && me ? myRatingFor(me.id, dev.id) : Promise.resolve(0),
     profilePostCount(dev.id),
-    activeTab === "credit" ? listProfilePosts(dev.id) : Promise.resolve([]),
+    activeTab === "credit" ? listProfilePosts(dev.id).then((l) => translateFields(l, ["body"], { send })) : Promise.resolve([]),
+    translateFields([{ bio: dev.bio }], ["bio"], { send }),
   ]);
 
   return (
@@ -156,7 +160,7 @@ export default async function ProfilePage({
             {dev.verified && <span className="verified" title="ยืนยันแล้ว">✓</span>}
           </div>
           <p className="profile-handle">@{dev.username}</p>
-          {dev.bio && <p className="bio">{dev.bio}</p>}
+          {about.bio && <p className="bio">{about.bio}</p>}
           <div className="stats">
             <span><b>{dev.followers.toLocaleString("th-TH")}</b> ผู้ติดตาม</span>
             <span><b>{dev.following.toLocaleString("th-TH")}</b> กำลังติดตาม</span>

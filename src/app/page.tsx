@@ -10,6 +10,7 @@ import TourGuide, { type TourStep } from "@/components/TourGuide";
 import { getHomeFeed } from "@/lib/queries";
 import { categoriesFor } from "@/lib/interests";
 import { getCurrentUser } from "@/lib/session";
+import { localizeProjects, translateFields } from "@/lib/translate";
 
 const GREETINGS = [
   "วันนี้อยากลองแอปอะไร?",
@@ -30,10 +31,17 @@ export default async function HomePage() {
   const recCats = user ? categoriesFor(user.interests) : [];
 
   // ดึงฟีดหน้าแรกที่ผ่าน Quality Gate + Author Cap และ Server Cache (ลดคอขวด DB ตอนคนเข้าพร้อมกัน)
-  const { featured, popular, newest, cats, game, news, recs, chips } = await getHomeFeed(
-    viewerId,
-    recCats,
-  );
+  const feed = await getHomeFeed(viewerId, recCats);
+  const { cats, chips } = feed;
+  const [featured, popular, newest, recs, [weekly = null], news] = await Promise.all([
+    localizeProjects(feed.featured),
+    localizeProjects(feed.popular),
+    localizeProjects(feed.newest),
+    localizeProjects(feed.recs),
+    localizeProjects(feed.game.featured ? [feed.game.featured] : []),
+    translateFields(feed.news, ["title", "body"]),
+  ]);
+  const game = { ...feed.game, featured: weekly };
 
   const items: CatItem[] = cats.map((c, i) => ({
     label: c.category,

@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { timeAgo } from "@/lib/format";
 import Avatar from "@/components/Avatar";
 import MarkNotifSeen from "@/components/MarkNotifSeen";
+import { currentLang, translateFields } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,11 @@ export default async function NotificationsPage() {
   const me = await getCurrentUser();
   if (!me) return <GuestGate title="การแจ้งเตือน" text="ที่นี่จะบอกเมื่อมีคนถูกใจ คอมเมนต์ หรือติดตามคุณ" next="/notifications" />;
 
-  const items = await notificationsFor(me.id);
+  const lang = await currentLang();
+  const items = await translateFields(await notificationsFor(me.id), lang === "en" ? ["projectTitle", "body"] : ["body"], {
+    to: lang,
+    send: () => me.visibility === "public",
+  });
 
   return (
     <main className="narrow">

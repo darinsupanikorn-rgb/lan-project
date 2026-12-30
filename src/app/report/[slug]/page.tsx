@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createReportAction } from "@/app/actions";
 import { getProject } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,9 @@ export default async function ReportPage({
 }) {
   const { slug } = await params;
   const { sent, error } = await searchParams;
-  const project = await getProject(slug, (await getCurrentUser())?.id);
-  if (!project) notFound();
+  const original = await getProject(slug, (await getCurrentUser())?.id);
+  if (!original) notFound();
+  const [project] = await localizeProjects([original]);
 
   if (sent) {
     return (

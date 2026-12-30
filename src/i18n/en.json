@@ -960,5 +960,9 @@
   "คิวตรวจโปรเจค ความคิดเห็น และผู้ใช้": "Review queue, feedback and users",
   "หมวดการตั้งค่า": "Settings sections",
   "บันทึกรูป": "Save picture",
-  "สีปัจจุบัน — เลือกสีด้านล่างแล้วกดบันทึก": "Current colour. Pick one below, then save"
+  "สีปัจจุบัน — เลือกสีด้านล่างแล้วกดบันทึก": "Current colour. Pick one below, then save",
+  "แปลอัตโนมัติ · ดูต้นฉบับ": "Translated automatically · See original",
+  "ดูคำแปล": "See translation",
+  "การแปลอัตโนมัติ": "Automatic translation",
+  "ถ้าผู้ชมใช้คนละภาษากับข้อความ ระบบจะส่งข้อความนั้นไปแปลด้วย Google Gemini แล้วเก็บคำแปลไว้ ใช้กับโปรเจคและโปรไฟล์ที่เปิดสาธารณะ คอมเมนต์ ข่าว และความคิดเห็นถึงผู้ดูแล อีเมล เบอร์โทร และลิงก์ในข้อความถูกซ่อนก่อนส่ง ข้อความแชทไม่ถูกส่งไปแปล": "When a viewer uses a different language from the text, the text is sent to Google Gemini for translation and the result is stored. This applies to public projects and profiles, comments, news and feedback to the admins. Emails, phone numbers and links are hidden before sending. Chat messages are never sent."
 }

@@ -5,6 +5,7 @@ import { submitGameResultAction } from "@/app/actions";
 import { currentGame, issueGameSession } from "@/lib/queries";
 import { SITE_NAME } from "@/lib/site";
 import { getCurrentUser } from "@/lib/session";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,9 @@ export default async function GamePage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const me = await getCurrentUser();
-  const game = await currentGame(me?.id ?? null);
+  const current = await currentGame(me?.id ?? null);
+  const [featured = null] = await localizeProjects(current.featured ? [current.featured] : []);
+  const game = { ...current, featured };
   const { saved, error } = await searchParams;
 
   // ออก play session token โดยล้างใบเก่าที่ยังไม่ได้ใช้ทิ้งก่อนเสมอ (มี active token ได้สูงสุด 1 ใบต่อคน)

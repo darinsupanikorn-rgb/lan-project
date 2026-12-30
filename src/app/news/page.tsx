@@ -3,11 +3,12 @@ import Link from "@/components/Link";
 import NewsTable from "@/components/NewsTable";
 import { weeklyNews } from "@/lib/queries";
 import { weekId } from "@/lib/week";
+import { translateFields } from "@/lib/translate";
 
 export const metadata = { title: "ข่าวประจำสัปดาห์ — Lan Project" };
 
 export default async function NewsPage() {
-  const all = await weeklyNews(undefined, 60);
+  const all = await translateFields(await weeklyNews(undefined, 60), ["title", "body"]);
   const groups = new Map<string, typeof all>();
   for (const n of all) {
     const list = groups.get(n.week) ?? [];
