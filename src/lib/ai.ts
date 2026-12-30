@@ -1,5 +1,5 @@
 import { listProjects, listProjectsByCategory, searchProjects, type ProjectView } from "./queries";
-import { MAX_QUERY_LENGTH, normalizeText } from "./search";
+import { MAX_QUERY_LENGTH, normalizeText, rankProjects } from "./search";
 
 /**
  * แชทบอทของลาน: ตอบวิธีใช้เว็บจากคู่มือด้านล่าง + ค้นโปรเจคด้วยตัวจัดอันดับเดียวกับหน้า /search
@@ -177,6 +177,29 @@ const CATEGORY_WORDS: [string, string[]][] = [
   ["เครื่องมือ", ["เครื่องมือ"]],
 ];
 
+/** คนถามหาหมวดนี้มักหมายถึงอะไร — ใช้เรียงในหมวด เพราะเจ้าของโปรเจคเลือกหมวดเองและบางตัวอยู่ผิดหมวด */
+const CATEGORY_TOPIC: Record<string, string> = {
+  เกม: "เกม เล่น ปาร์ตี้ ด่าน",
+  การศึกษา: "เรียน การบ้าน อ่านหนังสือ ข้อสอบ",
+  การเงิน: "เงิน รายจ่าย เก็บเงิน ภาษี",
+  ธุรกิจ: "ธุรกิจ ขายของ หน้าร้าน",
+  สุขภาพ: "สุขภาพ หมอ ออกกำลังกาย รอบเดือน",
+  ดนตรี: "ดนตรี เพลง กีตาร์",
+  ครีเอทีฟ: "วิดีโอ ถ่ายภาพ ออกแบบ ศิลปะ",
+  ท่องเที่ยว: "เที่ยว ทริป แผนที่",
+};
+
+/** ตรงเรื่องมาก่อน แล้วค่อยดูจำนวนถูกใจ */
+function sortByTopic(category: string, projects: ProjectView[]): ProjectView[] {
+  const docs = projects.map((p) => ({ ...p, id: `topic:${p.id}`, slug: p.slug, category: "", tech: "" }));
+  const score = new Map<string, number>();
+  // รอบสองใช้ชื่อหมวดเอง เก็บตัวที่ตรงหลวม ๆ ไว้เหนือตัวที่ไม่เกี่ยวเลย
+  for (const [topic, factor] of [[CATEGORY_TOPIC[category] ?? category, 1], [category, 0.01]] as const) {
+    for (const { doc, score: s } of rankProjects(topic, docs, { minCoverage: 0 })) score.set(doc.slug, (score.get(doc.slug) ?? 0) + s * factor);
+  }
+  return [...projects].sort((a, b) => (score.get(b.slug) ?? 0) - (score.get(a.slug) ?? 0) || b.likes - a.likes);
+}
+
 const HOW_TO = /ยังไง|อย่างไร|ไงดี|ตรงไหน|ที่ไหน|วิธี|คืออะไร|ได้ไหม|ได้มั้ย|ต้อง|ทำไม|ไม่ได้/;
 const WANTS_APP = /อยากได้|หาแอป|หาแอพ|หาเว็บ|หาโปรเจค|แนะนำ|มีแอป|มีแอพ|มีเว็บ|มีโปรเจค|ตัวช่วย|แอปช่วย|แอพช่วย|แอปสำหรับ|แอพสำหรับ/;
 const PAGE = 3;
@@ -241,8 +264,8 @@ async function browse(query: string, viewerId: string | null, seen: string[]): P
   const all = category
     ? await listProjectsByCategory(category, viewerId)
     : await listProjects({ order: newest ? "new" : "popular", limit: 24, viewerId, qualityGate: "shelf", maxPerAuthor: 24 });
-  const usable = all.filter((p) => !p.author.banned && p.moderationStatus === "approved" && p.linkStatus !== "dead");
-  if (category) usable.sort((a, b) => b.likes - a.likes);
+  const live = all.filter((p) => !p.author.banned && p.moderationStatus === "approved" && p.linkStatus !== "dead");
+  const usable = category ? sortByTopic(category, live) : live;
   const projects = usable.filter((p) => !seen.includes(p.slug)).slice(0, PAGE);
   if (!projects.length) {
     return reply(seen.length ? "ครบแล้วครับ ไม่มีตัวอื่นแล้ว" : "ยังไม่มีโปรเจคในหมวดนี้ครับ", { href: "/apps", hrefLabel: "ดูแอปทั้งหมด" });

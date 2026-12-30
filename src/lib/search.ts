@@ -33,7 +33,8 @@ const MAX_CONCEPTS = 10;
 const SAME: string[][] = [
   ["ติว", "สอบ", "ข้อสอบ", "ทบทวน", "ติวเตอร์", "ไฟนอล", "midterm", "quiz"],
   ["อ่านหนังสือ", "ทบทวน", "ท่องหนังสือ", "ท่องจำ"],
-  ["การบ้าน", "โจทย์", "เฉลย"],
+  ["เรียน", "การเรียน", "เรียนหนังสือ", "นักเรียน", "ผู้เรียน", "การศึกษา"],
+  ["การบ้าน", "ทำการบ้าน", "โจทย์", "เฉลย"],
   ["คณิต", "คณิตศาสตร์", "เลข", "math"],
   ["วิทยาศาสตร์", "วิทย์", "science"],
   ["เคมี", "ธาตุ", "ตารางธาตุ", "chemistry"],
@@ -74,14 +75,37 @@ const SAME: string[][] = [
   ["ฟัง", "เสียง", "อ่านออกเสียง"],
   ["ของสะสม", "ตลาด", "ซื้อขาย"],
   ["เอไอ", "ai", "ปัญญาประดิษฐ์"],
+  ["จับเวลา", "ตั้งเวลา", "นับเวลา", "โฟกัส", "สมาธิ", "โพโมโดโร", "timer", "pomodoro", "focus"],
+  ["แชท", "คุย", "พูดคุย", "หาเพื่อน", "เพื่อนคุย", "คอมมูนิตี้", "community", "chat"],
+  ["อาหาร", "ทำอาหาร", "สูตรอาหาร", "ร้านอาหาร", "กับข้าว", "กิน", "เมนู", "ลาบ", "recipe"],
+  ["ถ่ายภาพ", "ถ่ายรูป", "กล้อง", "photography"],
+  ["แต่งรูป", "แต่งภาพ"],
+  ["วาดรูป", "วาดภาพ", "ศิลปะ", "ศิลปิน", "นักวาด", "art"],
+  ["กฎหมาย", "กฏหมาย", "ทนาย", "ทนายความ", "legal", "law"],
+  ["ส่งไฟล์", "แชร์ไฟล์", "โอนไฟล์"],
+  ["หุ่นยนต์", "โรบอท", "robot"],
+  ["หนัง", "ภาพยนตร์", "ซีรีส์", "อนิเมะ", "movie", "anime"],
+  ["ยา", "กินยา"],
+  ["รหัสผ่าน", "password"],
+  ["ตรวจสอบ", "ตรวจเช็ก", "ตรวจเช็ค"],
+  ["แปลภาษา", "แปล", "translate"],
+  ["เขียนโค้ด", "โปรแกรมมิ่ง", "coding"],
+  ["พิมพ์ดีด", "พิมพ์สัมผัส", "คีย์บอร์ด", "keyboard", "typing"],
+  ["สัตว์เลี้ยง", "น้องหมา", "น้องแมว"],
 ];
+
+/** คนพิมพ์ "เรียน" หมายถึงอะไรก็ได้ในนี้ */
+const STUDY = ["การบ้าน", "ข้อสอบ", "อ่านหนังสือ", "ติวเตอร์", "บทเรียน", "คณิต", "วิทยาศาสตร์", "ธาตุ", "เซลล์", "คำศัพท์"];
 
 /** เรื่องใกล้เคียง — ใช้เสริมเมื่อไม่มีตัวที่ตรงกว่า (น้ำหนักน้อย) */
 const RELATED: Record<string, string[]> = {
   ติว: ["อ่านหนังสือ"],
   สอบ: ["อ่านหนังสือ"],
-  เรียน: ["การศึกษา"],
-  การบ้าน: ["การศึกษา"],
+  เรียน: STUDY,
+  การเรียน: STUDY,
+  เรียนหนังสือ: STUDY,
+  การศึกษา: STUDY,
+  การบ้าน: ["การศึกษา", "ส่งงาน"],
   เงิน: ["การเงิน", "รายจ่าย"],
   เก็บเงิน: ["รายจ่าย"],
   ใบเสร็จ: ["บัญชี"],
@@ -172,7 +196,7 @@ type Prepared = { source: string; fields: Field[] };
 
 function prepareField(text: string, weight: number): Field {
   // "บัญชีส่วนตัว/บัญชีผู้ใช้" คือบัญชีสมาชิก ไม่ใช่การทำบัญชี
-  const normalized = normalizeText(text).replace(/บัญชี(?=ส่วนตัว|ผู้ใช้|ของคุณ|ของผู้ใช้|สมาชิก)/g, "");
+  const normalized = normalizeText(text).replace(/บัญชี(?=ส่วนตัว|ผู้ใช้|ของคุณ|ของผู้ใช้|สมาชิก)|(?<=หรือ|สร้าง|สมัคร|ไม่มี|ไม่ใช้|ไม่ต้องมี)บัญชี/g, "");
   const segs = segment(normalized);
   return {
     text: normalized,
@@ -197,6 +221,11 @@ function prepare(doc: SearchDoc): Prepared {
   return fresh;
 }
 
+/** คำที่ขึ้นต้นเหมือนกันแต่คนละความหมาย */
+const NOT_PREFIX: Record<string, string[]> = { หนัง: ["หนังสือ"], สอบ: ["สอบถาม"] };
+/** คำที่ลงท้ายเหมือนกันแต่คนละความหมาย: "ตรวจสอบ" ไม่ใช่เรื่องสอบ */
+const NOT_SUFFIX: Record<string, string[]> = { สอบ: ["ตรวจสอบ", "ทดสอบ"] };
+
 const isThai = (s: string) => /[\u0e00-\u0e7f]/.test(s);
 
 /**
@@ -206,8 +235,15 @@ const isThai = (s: string) => /[\u0e00-\u0e7f]/.test(s);
 function matchQuality(term: string, field: Field): number {
   let best = 0;
   for (let at = field.text.indexOf(term); at !== -1; at = field.text.indexOf(term, at + 1)) {
+    if (Object.hasOwn(NOT_PREFIX, term) && NOT_PREFIX[term].some((w) => field.text.startsWith(w, at))) continue;
+    if (Object.hasOwn(NOT_SUFFIX, term) && NOT_SUFFIX[term].some((w) => field.text.endsWith(w, at + term.length))) continue;
     const starts = field.starts.has(at);
-    if (starts && field.ends.has(at + term.length)) return 1;
+    if (starts && field.ends.has(at + term.length)) {
+      // คำสองตัวอักษรที่เป็นหางของชื่อเฉพาะ เช่น "ยา" ใน "ลียา"
+      if (term.length <= 2 && isThai(term) && field.segs.some((x) => x.text.length <= 2 && isThai(x.text) && x.start + x.text.length === at)) continue;
+      return 1;
+    }
+
     if (starts && term.length >= (isThai(term) ? 4 : 3)) best = Math.max(best, 0.8);
     else if (isThai(term) && term.length >= 5) best = Math.max(best, 0.7);
   }
@@ -289,13 +325,14 @@ function expand(term: string, factor = 1): Map<string, number> {
     const w = normalizeText(word);
     if ((terms.get(w) ?? 0) < weight) terms.set(w, weight);
   };
-  for (const group of SAME) if (group.includes(term)) group.forEach((w) => put(w, 0.6 * factor));
+  for (const group of SAME) if (group.includes(term)) group.forEach((w) => put(w, 0.7 * factor));
   (Object.hasOwn(RELATED, term) ? RELATED[term] : []).forEach((w) => put(w, 0.35 * factor));
   return terms;
 }
 
 function parseQuery(query: string, docs: Prepared[]): Concept[] {
-  const text = normalizeText(query.slice(0, MAX_QUERY_LENGTH));
+  // "เครื่องมือช่วยเรียน" คือเรื่องเรียน ไม่ใช่เรื่องเครื่องมือ
+  const text = normalizeText(query.slice(0, MAX_QUERY_LENGTH)).replace(/^เครื่องมือ(?=ช่วย|สำหรับ|ที่)/, "");
   const segs = segment(text);
   const known = (word: string) =>
     SYNONYM_WORDS.has(word) || docs.some((d) => d.fields.some((f) => matchQuality(word, f) >= (word.length >= 4 ? 0.8 : 1)));
@@ -381,13 +418,16 @@ export function rankProjects<T extends SearchDoc>(
   if (!compact) return [];
 
   // คะแนนของแต่ละแนวคิดในแต่ละโปรเจค
+  // เจอแค่ในคำอธิบายยาว ๆ มักเป็นคำที่ผ่านมาเฉย ๆ ไม่ใช่เรื่องของแอปนั้น → นับว่าอ่อน
+  const strong = new Set<number>();
   const table = concepts.map((concept) =>
-    ready.map((doc) => {
+    ready.map((doc, i) => {
       let best = 0;
       let extra = 0;
       for (const [term, factor] of concept.terms) {
         for (const field of doc.fields) {
           const value = matchQuality(term, field) * factor * field.weight;
+          if (value && field.weight >= 1.5) strong.add(i);
           if (value > best) {
             extra += best;
             best = value;
@@ -415,9 +455,10 @@ export function rankProjects<T extends SearchDoc>(
       covered += weights[c];
     });
     const title = ready[i].fields[0].text.replace(/\s+/g, "");
-    const exact = title === compact ? 12 : compact.length >= 4 && title.includes(compact) ? 4 : 0;
+    const exact = title === compact ? 12 : title.includes(compact) && (compact.length >= 6 || (compact.length >= 4 && matchQuality(phrase, ready[i].fields[0]) === 1)) ? 4 : 0;
     const coverage = exact ? 1 : total ? covered / total : 0;
     if (!exact && (!sum || coverage < minCoverage)) return;
+    if (!exact && !strong.has(i) && (minCoverage >= 0.5 || strong.size)) return;
     hits.push({ doc, score: sum * (0.4 + 0.6 * coverage) + exact, coverage });
   });
   if (!hits.length) return [];

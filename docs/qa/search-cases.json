@@ -93,4 +93,15 @@
 ["เรียนทำอาหาร",["mini-restaurant"]],
 ["แปลภาษาญี่ปุ่น",[]],
 ["%",[]],["' OR 1=1 --",[]],["ๆๆๆๆ",[]]
-]}
+],
+"everyday":[
+["การเรียน",["tutor-ai","voice-notes","exam-bank","study-plan","flashcard-master","gpa-calc","note-scribe","mock-exam-generator","study-planner","math-step-solver","math-photo-solver"]],
+["เรียน",["tutor-ai","voice-notes","exam-bank","study-plan","flashcard-master","gpa-calc","note-scribe","mock-exam-generator","study-planner","math-step-solver","math-photo-solver"]],
+["แอปช่วยเรียน",["tutor-ai","voice-notes","exam-bank","study-plan","flashcard-master","gpa-calc","note-scribe","mock-exam-generator","study-planner","math-step-solver","math-photo-solver"]],
+["เครื่องมือช่วยเรียน",["tutor-ai","voice-notes","exam-bank","study-plan","flashcard-master","gpa-calc","note-scribe","mock-exam-generator","study-planner","math-step-solver","math-photo-solver"]],
+["หนัง",[]],
+["รหัสผ่าน",[]],
+["หาเพื่อน",["gamer-community-hub"]],
+["รายรับรายจ่าย",["money-tracker","receipt-ledger"]]
+]
+}
