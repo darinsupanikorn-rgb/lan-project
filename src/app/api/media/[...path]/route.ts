@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { isAdminSessionUser } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { optimizeMediaForServe } from "@/lib/image-optimize";
 import { visibleOwner } from "@/lib/queries";
@@ -113,8 +114,9 @@ export async function GET(
   if (!packaged) {
     isPublic = await canAccess(url, null);
     if (!isPublic) {
+      // แอดมินต้องเห็นรูป/วิดีโอของโปรเจคที่ยังไม่อนุมัติ ไม่งั้นตรวจไม่ได้
       const me = await getCurrentUser();
-      if (!me || !(await canAccess(url, me.id))) {
+      if (!me || !((await canAccess(url, me.id)) || (await isAdminSessionUser(me)))) {
         return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
       }
     }

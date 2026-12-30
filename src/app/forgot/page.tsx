@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { forgotPasswordAction } from "@/app/actions";
 
 export const metadata = { title: "ลืมรหัสผ่าน — Lan Project" };

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { createFeedbackAction } from "@/app/actions";
 import { safeLocalPath } from "@/lib/safe-path";
 import { getCurrentUser } from "@/lib/session";
@@ -97,7 +97,9 @@ export default async function FeedbackPage({
         </label>
 
         {user && (
-          <p className="page-sub">ส่งในชื่อ @{user.username} — เราจะเห็นว่าข้อความนี้มาจากคุณ</p>
+          <p className="page-sub">
+            ส่งในชื่อ @{user.username} — แอดมินจะตอบกลับทางแชท หรือ <Link href="/contact">แชทกับแอดมินเลย</Link>
+          </p>
         )}
 
         <button className="btn primary form-submit" type="submit">

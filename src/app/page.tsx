@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import CategoryRail, { type CatItem } from "@/components/CategoryRail";
 import EmptyProjects from "@/components/EmptyProjects";

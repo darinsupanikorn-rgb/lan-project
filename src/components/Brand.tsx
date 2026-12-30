@@ -3,7 +3,7 @@
    ทุกชิ้นเป็น server component: ไม่มี JavaScript ส่งไปที่เครื่องผู้ใช้
    แอนิเมชันทั้งหมดเป็น CSS และหยุดเองถ้าเครื่องตั้ง "ลดการเคลื่อนไหว"
    ============================================================ */
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ProjectView } from "@/lib/queries";
 
 /* ---------- เลขไทย: 1 → "๐๑" ---------- */

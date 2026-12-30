@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import {
   adminResolveProjectReportAction,
@@ -75,14 +75,17 @@ function ProjectItem({ p, children }: { p: Row; children: React.ReactNode }) {
   const live = sanitizeExternalHref(p.live_url);
   return (
     <li className="mq-item">
-      <Link className={`mq-cover ${p.gradient ?? "g1"}`} href={`/p/${p.slug}`} aria-label={`เปิดดู ${p.title}`}>
-        {p.cover_url && (
+      {/* หน้า /p ของโปรเจคที่ยังไม่อนุมัติเปิดได้เฉพาะเจ้าของ รูปจึงเปิดภาพเต็มแทน */}
+      <a className={`mq-cover ${p.gradient ?? "g1"}`} href={p.cover_url || undefined} target="_blank" rel="noopener noreferrer" aria-label={p.cover_url ? `ดูรูป ${p.title}` : undefined}>
+        {p.cover_url ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={p.cover_url} alt="" loading="lazy" />
+        ) : (
+          <span>ไม่ได้ใส่รูป</span>
         )}
-      </Link>
+      </a>
       <div className="mq-body">
-        <h2><Link href={`/p/${p.slug}`}>{p.title}</Link></h2>
+        <h2>{(p.moderation_status ?? "approved") === "approved" ? <Link href={`/p/${p.slug}`}>{p.title}</Link> : p.title}</h2>
         <p className="mq-meta">
           <Link href={`/u/${p.author_username}`}>@{p.author_username}</Link>
           {p.category && ` · ${p.category}`} · {timeAgo(p.created_at)}

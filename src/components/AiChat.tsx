@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect, useRef, useState } from "react";
 import { askAiAction, clearAiAction, type AiAnswer } from "@/app/actions";
 import { AiIntro, AiMark } from "@/components/Brand";

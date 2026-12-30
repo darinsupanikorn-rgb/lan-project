@@ -1,7 +1,12 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { isAdminSessionUser } from "@/lib/admin";
-import { getAdminStats } from "@/lib/admin-stats";
+import { adminSetFeedbackAction } from "@/app/actions";
+import Avatar from "@/components/Avatar";
+import PendingSubmit from "@/components/PendingSubmit";
+import TranslateLink from "@/components/TranslateLink";
+import { countAdminTodo, getAudience, getFeedback, getNewestUsers, getSignups, getTotals } from "@/lib/admin-stats";
+import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -70,33 +75,148 @@ function Bars({ rows }: { rows: { label: string; count: number }[] }) {
   );
 }
 
-export default async function AdminPage() {
+const SECTIONS = [
+  { key: "feedback", label: "ความคิดเห็น" },
+  { key: "growth", label: "ผู้สมัครใหม่" },
+  { key: "totals", label: "ตัวเลขรวม" },
+  { key: "people", label: "สมัครล่าสุด" },
+  { key: "audience", label: "ผู้ใช้เป็นใคร" },
+] as const;
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+async function Feedback({ myUsername }: { myUsername: string }) {
+  const items = await getFeedback();
+  if (!items.length) return <p className="dk-none">ยังไม่มีความคิดเห็น</p>;
+  return (
+    <ul className="fb-list">
+      {items.map((f) => {
+        const email = /^[^\s@,;?&]+@[^\s@,;?&]+\.[^\s@,;?&]+$/.test(f.contact) ? f.contact : "";
+        return (
+          <li key={f.id} className={f.done ? "done" : undefined}>
+            {f.user ? (
+              <Link className="fb-who" href={`/u/${f.user.username}`}>
+                <Avatar user={f.user} />
+                <span><b>{f.user.name}</b><small>@{f.user.username}</small></span>
+              </Link>
+            ) : (
+              <span className="fb-who">
+                <span className="av fb-guest" aria-hidden="true">?</span>
+                <span><b>ผู้เยี่ยมชม</b><small>{f.contact || "ไม่ได้ทิ้งช่องทางติดต่อ"}</small></span>
+              </span>
+            )}
+            <p>{f.body}</p>
+            <small className="fb-meta">
+              {FEEDBACK_KINDS[f.kind] ?? "อื่น ๆ"} · {timeAgo(f.createdAt)}
+              {f.user && f.contact && ` · ${f.contact}`}
+              {f.pagePath && ` · ${f.pagePath}`}
+            </small>
+            <div className="fb-actions">
+              {f.user && f.user.username !== myUsername && (
+                <Link className="btn primary" href={`/chat/${f.user.username}`}>แชท</Link>
+              )}
+              {!f.user && email && <a className="btn primary" href={`mailto:${email}`}>ตอบทางอีเมล</a>}
+              <form action={adminSetFeedbackAction}>
+                <input type="hidden" name="id" value={f.id} />
+                <input type="hidden" name="status" value={f.done ? "open" : "done"} />
+                <PendingSubmit className="btn soft" pendingLabel="กำลังบันทึก…">
+                  {f.done ? "ยังไม่อ่าน" : "อ่านแล้ว"}
+                </PendingSubmit>
+              </form>
+              <TranslateLink text={f.body} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+async function Growth() {
+  const s = await getSignups();
+  const g = s.growthPct;
+  return (
+    <div className="dk-growth">
+      <div className="dk-growth-text">
+        <p className="dk-hero"><b>{nf.format(s.users)}</b><span>ผู้ใช้ทั้งหมด</span></p>
+        <p className="dk-delta">
+          7 วันล่าสุดสมัครใหม่ {nf.format(s.last7)} คน
+          {g !== null &&
+            (g === 0
+              ? " เท่ากับ 7 วันก่อนหน้า"
+              : ` ${g > 0 ? "เพิ่มขึ้น" : "ลดลง"} ${nf.format(Math.abs(g))}% จาก 7 วันก่อนหน้า`)}
+        </p>
+      </div>
+      <SignupChart values={s.daily} labels={s.dayLabels} />
+    </div>
+  );
+}
+
+async function Totals() {
+  const rows = await getTotals();
+  return (
+    <dl className="dk-figs dk-figs-wide">
+      {rows.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{nf.format(r.count)}</dd></div>)}
+    </dl>
+  );
+}
+
+async function People() {
+  const users = await getNewestUsers();
+  return (
+    <ul className="dk-people">
+      {users.map((u) => (
+        <li key={u.username}>
+          <Link className="fb-who" href={`/u/${u.username}`}>
+            <Avatar user={u} />
+            <span><b>{u.name}</b><small>@{u.username}</small></span>
+          </Link>
+          <span>{dateFmt.format(new Date(u.createdAt))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function Audience() {
+  const a = await getAudience();
+  return (
+    <div className="dk-cols2">
+      <section className="dk-sec">
+        <h2>ช่วงอายุ</h2>
+        <Bars rows={a.ages} />
+        {a.averageAge !== null && <p className="dk-none">เฉลี่ย {a.averageAge} ปี นับเฉพาะคนที่ระบุอายุ</p>}
+      </section>
+      <section className="dk-sec"><h2>กลุ่มผู้ใช้</h2><Bars rows={a.groups} /></section>
+      {a.interests.length > 0 && (
+        <section className="dk-sec"><h2>สิ่งที่คนสนใจ</h2><Bars rows={a.interests} /></section>
+      )}
+    </div>
+  );
+}
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
   const me = await getCurrentUser();
   if (!me || !(await isAdminSessionUser(me))) notFound();
 
-  const s = await getAdminStats();
-  const updated = dateFmt.format(new Date());
-
-  const todo = s.content.pending + s.content.openReports;
-  const growth = s.signups.growthPct;
+  const { s } = await searchParams;
+  const open: SectionKey | undefined = SECTIONS.find((x) => x.key === s)?.key;
+  const todo = await countAdminTodo();
+  const queue = todo.pending + todo.openReports;
 
   return (
     <main className="narrow narrow-wide desk">
       <header className="dk-head">
-        <div>
-          <h1>ภาพรวมระบบ</h1>
-          <p>ข้อมูล ณ {updated} น.</p>
-        </div>
+        <h1>ภาพรวมระบบ</h1>
         <Link className="btn soft" href="/admin/users">ผู้ใช้ทั้งหมด</Link>
       </header>
 
-      <Link className={`dk-todo ${todo > 0 ? "has-work" : ""}`} href="/admin/moderation">
+      <Link className={`dk-todo ${queue > 0 ? "has-work" : ""}`} href="/admin/moderation">
         <span>
-          {todo > 0 ? (
+          {queue > 0 ? (
             <>
-              <b>มี {nf.format(todo)} เรื่องรอคุณตัดสิน</b>
+              <b>มี {nf.format(queue)} เรื่องรอคุณตัดสิน</b>
               <small>
-                โปรเจครอตรวจ {nf.format(s.content.pending)} · รายงาน {nf.format(s.content.openReports)}
+                โปรเจครอตรวจ {nf.format(todo.pending)} · รายงาน {nf.format(todo.openReports)}
               </small>
             </>
           ) : (
@@ -106,92 +226,29 @@ export default async function AdminPage() {
             </>
           )}
         </span>
-        <span className="dk-todo-go">{todo > 0 ? "ไปตรวจ" : "เปิดคิว"}</span>
+        <span className="dk-todo-go">{queue > 0 ? "ไปตรวจ" : "เปิดคิว"}</span>
       </Link>
 
-      <section className="dk-growth">
-        <div className="dk-growth-text">
-          <p className="dk-hero">
-            <b>{nf.format(s.totals.users)}</b>
-            <span>ผู้ใช้ทั้งหมด</span>
-          </p>
-          <p className="dk-delta">
-            7 วันล่าสุดสมัครใหม่ {nf.format(s.signups.daily.slice(-7).reduce((a, b) => a + b, 0))} คน
-            {growth !== null &&
-              (growth === 0
-                ? " เท่ากับ 7 วันก่อนหน้า"
-                : ` ${growth > 0 ? "เพิ่มขึ้น" : "ลดลง"} ${nf.format(Math.abs(growth))}% จาก 7 วันก่อนหน้า`)}
-          </p>
-        </div>
-        <SignupChart values={s.signups.daily} labels={s.signups.dayLabels} />
-      </section>
-
-      <dl className="dk-figs dk-figs-wide">
-        <div><dt>โปรเจค</dt><dd>{nf.format(s.content.projects)}</dd></div>
-        <div><dt>คอมเมนต์</dt><dd>{nf.format(s.content.comments)}</dd></div>
-        <div><dt>ถูกใจ</dt><dd>{nf.format(s.content.likes)}</dd></div>
-        <div><dt>เล่นมินิเกม</dt><dd>{nf.format(s.content.gamePlayers)}</dd></div>
-        <div><dt>ล็อกอินอยู่</dt><dd>{nf.format(s.content.activeUsers)}</dd></div>
-        <div><dt>ใช้ Google</dt><dd>{nf.format(s.totals.google)}</dd></div>
-        <div><dt>มีอีเมล</dt><dd>{nf.format(s.totals.withEmail)}</dd></div>
-        <div><dt>ถูกระงับ</dt><dd>{nf.format(s.totals.banned)}</dd></div>
-      </dl>
-
-      <div className="dk-cols2">
-        <section className="dk-sec">
-          <h2>ความคิดเห็นล่าสุด</h2>
-          {s.feedback.recent.length === 0 ? (
-            <p className="dk-none">ยังไม่มีความคิดเห็น</p>
-          ) : (
-            <ul className="dk-comments">
-              {s.feedback.recent.map((f) => (
-                <li key={f.id}>
-                  <p>{f.body}</p>
-                  <span>
-                    {FEEDBACK_KINDS[f.kind] ?? "อื่น ๆ"} ·{" "}
-                    {f.username ? <Link href={`/u/${f.username}`}>@{f.username}</Link> : "ผู้เยี่ยมชม"} ·{" "}
-                    {dateFmt.format(new Date(f.createdAt))}
-                    {f.contact && ` · ติดต่อ ${f.contact}`}
-                    {f.pagePath && ` · หน้า ${f.pagePath}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="dk-sec">
-          <h2>สมัครล่าสุด</h2>
-          <ul className="dk-people">
-            {s.recent.map((u) => (
-              <li key={u.username}>
-                <Link href={`/u/${u.username}`}>
-                  <b>{u.name}</b>
-                  <span>@{u.username}</span>
-                </Link>
-                <span>{dateFmt.format(new Date(u.createdAt))}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="dk-sec">
-          <h2>ช่วงอายุ</h2>
-          <Bars rows={s.ageBuckets} />
-          {s.averageAge !== null && <p className="dk-none">เฉลี่ย {s.averageAge} ปี นับเฉพาะคนที่ระบุอายุ</p>}
-        </section>
-
-        <section className="dk-sec">
-          <h2>กลุ่มผู้ใช้</h2>
-          <Bars rows={s.audience} />
-        </section>
-
-        {s.interests.length > 0 && (
-          <section className="dk-sec">
-            <h2>สิ่งที่คนสนใจ</h2>
-            <Bars rows={s.interests} />
-          </section>
-        )}
+      {/* กดหัวข้อไหนเปิดเฉพาะหัวข้อนั้น กดซ้ำเพื่อปิด — ส่วนที่ไม่ได้เปิดไม่ถูกดึงข้อมูล */}
+      <div className="dk-menu">
+        {SECTIONS.map((x) => (
+          <div key={x.key} className={open === x.key ? "open" : undefined}>
+            <Link href={open === x.key ? "/admin" : `/admin?s=${x.key}`} scroll={false} aria-expanded={open === x.key}>
+              <span>{x.label}</span>
+              {x.key === "feedback" && todo.openFeedback > 0 && <b>{nf.format(todo.openFeedback)} ใหม่</b>}
+              <i aria-hidden="true" />
+            </Link>
+            {open === x.key && (
+              <section className="dk-panel" aria-label={x.label}>
+                {x.key === "feedback" && <Feedback myUsername={me.username} />}
+                {x.key === "growth" && <Growth />}
+                {x.key === "totals" && <Totals />}
+                {x.key === "people" && <People />}
+                {x.key === "audience" && <Audience />}
+              </section>
+            )}
+          </div>
+        ))}
       </div>
     </main>
   );

@@ -81,6 +81,19 @@ export async function getContactAdmin(): Promise<{ id: string; username: string 
   return (await find("role = ?", "admin")) ?? (names.length ? null : ((await find("lower(username) = ?", "solodev")) ?? null));
 }
 
+/** แอดมินกับผู้ใช้คุยกันได้โดยไม่ต้องติดตาม: แอดมินทักใครก็ได้ · ผู้ใช้ตอบแอดมินที่ทักมาก่อนได้ */
+export async function adminChatAllowed(meId: string, otherId: string): Promise<boolean> {
+  const { db } = await import("./db");
+  const rows = await db
+    .prepare("SELECT id, username, role, email FROM users WHERE id = ANY(?)")
+    .all<{ id: string; username: string; role: string | null; email: string | null }>([meId, otherId]);
+  if (isAdminUser(rows.find((r) => r.id === meId))) return true;
+  if (!isAdminUser(rows.find((r) => r.id === otherId))) return false;
+  return Boolean(
+    await db.prepare("SELECT 1 AS x FROM messages WHERE from_id = ? AND to_id = ? LIMIT 1").get(otherId, meId),
+  );
+}
+
 /** รายการชื่อแอดมินแบบ SQL literal (ผ่านการกรอง regex แล้ว ปลอดภัยต่อการฝังในสตริง SQL) */
 export function adminSqlList(): string {
   return adminUsernames().map((n) => `'${n}'`).join(",");

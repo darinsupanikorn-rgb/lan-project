@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** ช่องว่างแบบเรียบ ๆ — ไม่ตกแต่งเยอะ */
 export default function EmptyProjects({

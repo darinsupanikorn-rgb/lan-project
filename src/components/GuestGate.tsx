@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** หน้าที่ผูกกับบัญชี: บอกว่าทำอะไรได้ แทนการเด้งไปหน้าเข้าสู่ระบบ */
 export default function GuestGate({ title, text, next }: { title: string; text: string; next: string }) {

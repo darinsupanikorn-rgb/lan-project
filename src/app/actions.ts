@@ -24,6 +24,7 @@ import {
   adminSetModerationActionImpl,
   adminResolveUserReportActionImpl,
   adminResolveProjectReportActionImpl,
+  adminSetFeedbackActionImpl,
 } from "@/lib/actions/moderation";
 import {
   createProjectActionImpl,
@@ -42,6 +43,7 @@ import {
   updateAppearanceActionImpl,
   updatePrivacyActionImpl,
   deleteAccountActionImpl,
+  setLanguageActionImpl,
   setThemePreferenceActionImpl,
 } from "@/lib/actions/settings";
 import {
@@ -121,6 +123,10 @@ export async function adminResolveUserReportAction(formData: FormData) {
   return adminResolveUserReportActionImpl(formData);
 }
 
+export async function adminSetFeedbackAction(formData: FormData) {
+  return adminSetFeedbackActionImpl(formData);
+}
+
 export async function adminResolveProjectReportAction(formData: FormData) {
   return adminResolveProjectReportActionImpl(formData);
 }
@@ -177,6 +183,10 @@ export async function updatePrivacyAction(formData: FormData) {
 
 export async function deleteAccountAction(formData: FormData) {
   return deleteAccountActionImpl(formData);
+}
+
+export async function setLanguageAction(lang: string) {
+  return setLanguageActionImpl(lang);
 }
 
 export async function setThemePreferenceAction(theme: string) {

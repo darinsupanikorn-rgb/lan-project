@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { createReportAction } from "@/app/actions";
 import { getProject } from "@/lib/queries";

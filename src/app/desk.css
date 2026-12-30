@@ -335,11 +335,11 @@
     left: 14px !important; right: 14px !important; bottom: calc(12px + env(safe-area-inset-bottom)) !important;
     max-width: 480px; margin: 0 auto; padding: 5px !important; align-items: center;
     border: 1px solid #ffffffa6 !important; border-radius: 34px !important;
-    background: #ffffff80 !important;
-    -webkit-backdrop-filter: blur(18px) saturate(1.8) !important; backdrop-filter: blur(18px) saturate(1.8) !important;
+    background: #ffffffb3 !important;
+    -webkit-backdrop-filter: blur(8px) !important; backdrop-filter: blur(8px) !important;
     box-shadow: 0 10px 30px #0f172a2b, inset 0 1px 0 #ffffffd9 !important;
   }
-  [data-theme="dark"] .shell nav.bottom-nav { border-color: #ffffff24 !important; background: #14202f8c !important; box-shadow: 0 10px 30px #00000080, inset 0 1px 0 #ffffff1f !important; }
+  [data-theme="dark"] .shell nav.bottom-nav { border-color: #ffffff24 !important; background: #14202fbf !important; box-shadow: 0 10px 30px #00000080, inset 0 1px 0 #ffffff1f !important; }
   .shell .bottom-nav .bn-item { height: 54px; padding: 0 !important; justify-content: center; gap: 2px; border-radius: 28px; color: var(--ink) !important; font-size: 11.5px !important; }
   .shell .bottom-nav .bn-item span { color: inherit; font-size: 11.5px !important; }
   .shell .bottom-nav .bn-item .si { width: 22px; height: 22px; }
@@ -390,3 +390,48 @@
 .cr-failed { margin: 0; padding: 8px 16px; color: var(--red); font-size: 14.5px; }
 .cal { min-width: 0; padding-inline: 10px; }
 .cal-cell { min-width: 0; }
+
+/* ── แถบรอเปลี่ยนหน้า ─────────────────────────────────────── */
+.nav-pending { position: fixed; top: 0; left: 0; z-index: 9999; width: 100%; height: 3px; background: var(--orange); transform-origin: left; animation: nav-pending 6s cubic-bezier(.1, .7, .2, 1) both; pointer-events: none; }
+@keyframes nav-pending { from { transform: scaleX(0); } to { transform: scaleX(.95); } }
+
+/* ── แดชบอร์ดแอดมิน: เปิดทีละหัวข้อ ─────────────────────────── */
+.dk-menu { margin-top: 20px; border-top: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.dk-menu > div { border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.dk-menu > div > a { display: flex; align-items: center; gap: 10px; min-height: 58px; color: var(--ink); font-size: 17px; font-weight: 600; }
+.dk-menu > div > a > span:first-child { flex: 1; }
+.dk-menu > div > a > b { padding: 2px 10px; border-radius: 999px; background: #2251e8; color: #fff; font-size: 13px; }
+.dk-menu > div > a > i { width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dk-menu > .open > a > i { margin-top: 4px; transform: rotate(225deg); }
+.dk-panel { padding: 4px 0 24px; }
+.dk-panel .dk-growth, .dk-panel .dk-figs { margin-top: 8px; }
+.dk-panel .dk-sec:first-child { margin-top: 12px; }
+.dk-panel .dk-people li { align-items: center; }
+
+.fb-list { list-style: none; margin: 0; padding: 0; }
+.fb-list li { padding: 16px 0; }
+.fb-list li + li { border-top: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.fb-list li.done > p, .fb-list li.done .fb-who { opacity: .6; }
+.fb-who { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
+.fb-who .av { flex: none; width: 40px; height: 40px; }
+.fb-who > span:not(.av) { min-width: 0; overflow-wrap: anywhere; }
+.fb-who b { display: block; margin: 0; font-size: 15px; line-height: 1.4; }
+.fb-who small { font-size: 13px; color: var(--ink-3); }
+.fb-guest { display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--ink-3); }
+.fb-list p { margin: 10px 0 4px; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-meta { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+.fb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.tr-link { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.fb-actions .tr-link { min-height: 42px; padding: 0 6px; }
+.mq-cover > span { display: grid; place-items: center; height: 100%; padding: 6px; color: #fff; font-size: 12px; text-align: center; }
+
+/* ── สลับภาษา ─────────────────────────────────────────────── */
+.lang-switch { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.lang-switch button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px #0f172a26; }
+.dw .lang-switch { flex: none; display: grid; margin: 12px 14px 0; }
+
+/* ── ลื่นขึ้นบนมือถือ: เบลอฉากหลังต้องวาดใหม่ทุกเฟรมตอนเลื่อน เหลือไว้เฉพาะบาร์ล่าง ── */
+@media (max-width: 900px) {
+  .shell .topbar, html[data-theme] .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--bg) !important; }
+}
