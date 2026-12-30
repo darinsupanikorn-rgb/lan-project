@@ -435,3 +435,28 @@
 @media (max-width: 900px) {
   .shell .topbar, html[data-theme] .topbar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--bg) !important; }
 }
+
+/* ── แชทไม่มีกรอบ: เนื้อหาวางบนพื้นหน้าเดียวกัน คั่นด้วยเส้นบางเท่าที่จำเป็น ── */
+.cx .cx-list { padding: 0; border-radius: 0; background: none; }
+.cx .cx-row { position: relative; padding: 12px 4px; border-radius: 12px; }
+.cx .cx-row + .cx-row::before { content: ""; position: absolute; top: 0; right: 4px; left: 68px; height: 1px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.cx .cx-av { background: color-mix(in srgb, var(--blue) 13%, var(--bg)); }
+
+[data-theme] .ai-fs.chat-fs { background: var(--bg); }
+.ai-fs .chat-head { padding-bottom: 10px; border-bottom: 0; }
+.ai-fs .ai-panel, .ai-fs .chat-panel { border-radius: 0; background: none; box-shadow: none; }
+.ai-fs .ai-scroll { padding: 12px 4px 8px; }
+.ai-fs .ai-bubble.bot { align-self: stretch; max-width: 640px; padding: 4px 0 10px; border: 0; border-radius: 0; background: none; }
+.ai-fs .ai-bubble.bot p { font-size: 16px; color: var(--ink); }
+.ai-fs .ai-projects { display: grid; gap: 0; margin-top: 8px; }
+.ai-fs .ai-project { display: grid; gap: 2px; padding: 14px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ai-fs .ai-project + .ai-project { border-top: 1px solid color-mix(in srgb, var(--ink) 11%, transparent); }
+.ai-fs .ai-project b { font-size: 16px; font-weight: 700; }
+.ai-fs .ai-project span { font-size: 14.5px; line-height: 1.55; }
+.ai-fs .ai-project em { font-size: 13px; color: var(--ink-3); }
+.ai-fs .ai-project:hover b { color: var(--blue); }
+.ai-fs .ai-composer { padding: 8px 0 4px; background: none; }
+.ai-fs .ai-go { min-height: 40px; margin-top: 6px; padding: 0; border: 0; background: none; font-weight: 700; }
+.ai-fs .ai-go:hover { background: none; text-decoration: underline; }
+.ai-fs .ai-clear { border: 0; background: none; }
+.ai-fs .chat-exit { border: 0; background: none; box-shadow: none; }
