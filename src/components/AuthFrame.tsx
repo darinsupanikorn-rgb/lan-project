@@ -2,11 +2,12 @@ import Link from "@/components/Link";
 import AuthStory, { type AuthStats } from "@/components/AuthStory";
 import { BrandTicker } from "@/components/Brand";
 import { categoryCounts, listProjects, type ProjectView } from "@/lib/queries";
+import { localizeProjects } from "@/lib/translate";
 
 /** โปรเจคสำหรับสไลด์ข้างฟอร์ม — ถ้าดึงไม่ได้ก็แค่ไม่โชว์สไลด์ หน้าเข้าสู่ระบบต้องใช้ได้เสมอ */
 async function showcaseProjects(): Promise<ProjectView[]> {
   try {
-    return await listProjects({ order: "popular", limit: 6, maxPerAuthor: 1, qualityGate: "hero" });
+    return await localizeProjects(await listProjects({ order: "popular", limit: 6, maxPerAuthor: 1, qualityGate: "hero" }));
   } catch {
     return [];
   }

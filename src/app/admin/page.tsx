@@ -4,10 +4,11 @@ import { isAdminSessionUser } from "@/lib/admin";
 import { adminSetFeedbackAction } from "@/app/actions";
 import Avatar from "@/components/Avatar";
 import PendingSubmit from "@/components/PendingSubmit";
-import TranslateLink from "@/components/TranslateLink";
+import AutoText from "@/components/AutoText";
 import { countAdminTodo, getAudience, getFeedback, getNewestUsers, getSignups, getTotals } from "@/lib/admin-stats";
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
+import { currentLang, translateTexts } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,7 @@ type SectionKey = (typeof SECTIONS)[number]["key"];
 async function Feedback({ myUsername }: { myUsername: string }) {
   const items = await getFeedback();
   if (!items.length) return <p className="dk-none">ยังไม่มีความคิดเห็น</p>;
+  const t = await translateTexts(items.map((f) => ({ text: f.body })), await currentLang());
   return (
     <ul className="fb-list">
       {items.map((f) => {
@@ -104,7 +106,7 @@ async function Feedback({ myUsername }: { myUsername: string }) {
                 <span><b>ผู้เยี่ยมชม</b><small>{f.contact || "ไม่ได้ทิ้งช่องทางติดต่อ"}</small></span>
               </span>
             )}
-            <p>{f.body}</p>
+            <AutoText text={f.body} translated={t(f.body)} />
             <small className="fb-meta">
               {FEEDBACK_KINDS[f.kind] ?? "อื่น ๆ"} · {timeAgo(f.createdAt)}
               {f.user && f.contact && ` · ${f.contact}`}
@@ -122,7 +124,6 @@ async function Feedback({ myUsername }: { myUsername: string }) {
                   {f.done ? "ยังไม่อ่าน" : "อ่านแล้ว"}
                 </PendingSubmit>
               </form>
-              <TranslateLink text={f.body} />
             </div>
           </li>
         );

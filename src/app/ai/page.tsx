@@ -2,6 +2,7 @@ import AiChat, { type AiTurn } from "@/components/AiChat";
 import { aiSuggestions } from "@/lib/ai";
 import { aiHistory, getProjectsBySlugs } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const metadata = { title: "แชทบอท — Lan Project" };
 async function loadTurns(userId: string): Promise<AiTurn[]> {
   const history = await aiHistory(userId);
   const projects = new Map(
-    (await getProjectsBySlugs(history.flatMap((m) => m.meta.projects ?? []), userId)).map((p) => [p.slug, p]),
+    (await localizeProjects(await getProjectsBySlugs(history.flatMap((m) => m.meta.projects ?? []), userId))).map((p) => [p.slug, p]),
   );
   const turns: AiTurn[] = [];
   let question: { id: string; q: string } | null = null;

@@ -4,6 +4,7 @@ import Avatar from "@/components/Avatar";
 import ProjectCard from "@/components/ProjectCard";
 import { listProjects, popularSearchChips, searchProjects, searchUsers } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function SearchPage({
 
   // ยิงพร้อมกันทั้ง 3 ชุด (ผลค้นหา/ผู้ใช้/ชิป) — เดิมทำเรียงคิว + ยิง searchProjects หลายครั้งทุกโหลด
   const qTrim = q.trim();
-  const [results, userHits, chips] = await Promise.all([
+  const [found, userHits, chips] = await Promise.all([
     qTrim
       ? searchProjects(q, viewerId)
       : listProjects({
@@ -35,10 +36,12 @@ export default async function SearchPage({
     popularSearchChips(),
   ]);
 
+  const results = await localizeProjects(found);
+
   // ค้นไม่เจอ → อย่าปล่อยให้หน้าว่าง
   const popular =
     qTrim && !results.length && !userHits.length
-      ? await listProjects({ limit: 4, viewerId, qualityGate: "shelf", maxPerAuthor: 2 })
+      ? await localizeProjects(await listProjects({ limit: 4, viewerId, qualityGate: "shelf", maxPerAuthor: 2 }))
       : [];
 
   return (

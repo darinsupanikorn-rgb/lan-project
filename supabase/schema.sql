@@ -478,3 +478,14 @@ CREATE INDEX IF NOT EXISTS idx_users_digest_sent_at
   WHERE digest_sent_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_digest_checked_at
   ON public.users (digest_checked_at ASC NULLS FIRST, id ASC);
+
+-- ---- 2026-12-30: automatic translations ----
+CREATE TABLE IF NOT EXISTS public.translations (
+  key text PRIMARY KEY,
+  lang text NOT NULL CHECK (lang IN ('th', 'en')),
+  text text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_translations_created_at ON public.translations (created_at);
+ALTER TABLE public.translations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.translations FROM PUBLIC, anon, authenticated;

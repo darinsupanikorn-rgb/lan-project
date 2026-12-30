@@ -5,6 +5,7 @@ import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { listProjectsByCategory } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export default async function CategoryPage({
   const { category } = await params;
   const name = decodeURIComponent(category);
   const me = await getCurrentUser();
-  const projects = await listProjectsByCategory(name, me?.id ?? null);
+  const projects = await localizeProjects(await listProjectsByCategory(name, me?.id ?? null));
 
   return (
     <>

@@ -72,4 +72,5 @@ Global CSS is layered by import order in `src/app/layout.tsx`: `globals` → `co
 
 - Import `Link` from `@/components/Link`, not `next/link`. It prefetches only after touch/hover; the default prefetches every visible link (24–45 server requests per page).
 - Write UI text in Thai as usual. `src/i18n` is the JSX runtime (`jsxImportSource`): when the `lan_lang` cookie is `en` it swaps strings found in `src/i18n/en.json` and leaves everything else (including user content) as is. Add the English next to any new Thai string; `{#0}` matches a number, `{0}` any text. Text passed outside JSX (metadata, `alert`) is not translated.
+- User-written content is translated by `src/lib/translate.ts` (memory → `src/i18n/projects-en.json` → `translations` table → Gemini, needs `GEMINI_API_KEY`). Pages call `localizeProjects` / `translateFields` / `translateTexts` on data just before rendering; edit forms, search ranking and `/admin/moderation` keep the original. Never pass private chat messages to it: text is sent to an outside service.
 - `src/i18n/current.ts` reads the cookie through a Next internal module. After upgrading Next run `node docs/qa/check-i18n.mjs <url>`.

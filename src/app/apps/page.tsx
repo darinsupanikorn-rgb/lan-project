@@ -4,6 +4,7 @@ import ProjectCard from "@/components/ProjectCard";
 import { listAllProjectsForApps } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/session";
 import { SITE_NAME } from "@/lib/site";
+import { localizeProjects } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export const metadata = {
 
 export default async function AppsPage() {
   const me = await getCurrentUser();
-  const projects = await listAllProjectsForApps(me?.id ?? null);
+  const projects = await localizeProjects(await listAllProjectsForApps(me?.id ?? null));
 
   const groups = new Map<string, typeof projects>();
   for (const p of projects) {

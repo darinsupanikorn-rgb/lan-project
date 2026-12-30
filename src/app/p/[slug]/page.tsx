@@ -5,7 +5,7 @@ import Avatar from "@/components/Avatar";
 import CoverArt from "@/components/CoverArt";
 import DeleteProjectButton from "@/components/DeleteProjectButton";
 import ShareButton from "@/components/ShareButton";
-import TranslateLink from "@/components/TranslateLink";
+import AutoText from "@/components/AutoText";
 import ViewPing from "@/components/ViewPing";
 import CommentForm from "@/components/CommentForm";
 import CommentActions from "@/components/CommentActions";
@@ -23,6 +23,7 @@ import { isPlayable } from "@/lib/playables";
 import { getCurrentUser } from "@/lib/session";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 import { statusMeta } from "@/lib/status";
+import { currentLang, localizeProjects, translateFields, translateTexts } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,9 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = await getProject(slug, (await getCurrentUser())?.id);
-  if (!project) return { title: `ไม่พบโปรเจค — ${SITE_NAME}`, robots: { index: false } };
+  const found = await getProject(slug, (await getCurrentUser())?.id);
+  if (!found) return { title: `ไม่พบโปรเจค — ${SITE_NAME}`, robots: { index: false } };
+  const [project] = await localizeProjects([found]);
 
   const isPublicIndexable =
     project.moderationStatus === "approved" &&
@@ -73,19 +75,21 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string; tab?: string }>;
+  searchParams: Promise<{ error?: string; tab?: string; original?: string }>;
 }) {
   const { slug } = await params;
-  const { error, tab: tabParam } = await searchParams;
+  const { error, tab: tabParam, original } = await searchParams;
   // แท็บแยกหน้ากันจริง (?tab=comments / ?tab=tech) — ค่าอื่นหรือไม่ใส่ = ภาพรวม
   const tab: "overview" | "comments" | "tech" =
     tabParam === "comments" || tabParam === "tech" ? tabParam : "overview";
   const user = await getCurrentUser();
-  const project = await getProject(slug, user?.id);
-  if (!project) {
+  const source = await getProject(slug, user?.id);
+  if (!source) {
     notFound();
   }
-
+  const [localized] = await localizeProjects([source], true);
+  const project = original ? source : localized;
+  const translated = (["title", "tagline", "problem", "description"] as const).some((k) => localized[k] !== source[k]);
 
   const dev = project.author;
   const status = statusMeta[project.status];
@@ -96,10 +100,18 @@ export default async function ProjectPage({
     : /การเงิน/.test(project.category)
       ? "finance"
       : null;
-  const [comments, following] = await Promise.all([
+  const lang = await currentLang();
+  const [comments, following, [maker]] = await Promise.all([
     listComments(project.id, user?.id ?? null),
     user ? isFollowing(user.id, dev.id) : Promise.resolve(false),
+    translateFields([{ bio: dev.bio }], ["bio"], { send: () => dev.visibility === "public" }),
   ]);
+  const t = await translateTexts(
+    tab === "comments"
+      ? comments.flatMap((c) => [c, ...c.replies]).map((c) => ({ text: c.body, send: source.moderationStatus === "approved" && dev.visibility === "public" }))
+      : [],
+    lang,
+  );
   const video = parseVideo(project.videoUrl);
   const isMine = user?.id === dev.id;
 
@@ -140,6 +152,11 @@ export default async function ProjectPage({
           </div>
 
           <p className="tagline">{project.tagline}</p>
+          {translated && (
+            <Link className="tr-note" href={original ? `/p/${project.slug}` : `/p/${project.slug}?original=1`} scroll={false} replace>
+              {original ? "ดูคำแปล" : "แปลอัตโนมัติ · ดูต้นฉบับ"}
+            </Link>
+          )}
 
           {project.moderationStatus !== "approved" && (
             <p className={`alert ${project.moderationStatus === "pending" ? "" : "bad"}`} role="note">
@@ -352,8 +369,7 @@ export default async function ProjectPage({
                       </span>
                     )}
                   </div>
-                  <p className="cmt-body">{c.body}</p>
-                  <TranslateLink text={c.body} />
+                  <AutoText className="cmt-body" text={c.body} translated={t(c.body)} />
                   <div className="cmt-acts">
                     <CommentLikeButton
                       commentId={c.id}
@@ -380,8 +396,7 @@ export default async function ProjectPage({
                             </Link>
                             <span className="cmt-time">{timeAgo(r.createdAt)}</span>
                           </div>
-                          <p className="cmt-body">{r.body}</p>
-                          <TranslateLink text={r.body} />
+                          <AutoText className="cmt-body" text={r.body} translated={t(r.body)} />
                           <div className="cmt-acts">
                             <CommentLikeButton
                               commentId={r.id}
@@ -418,7 +433,7 @@ export default async function ProjectPage({
                 <div className="creator-handle">@{dev.username}</div>
               </div>
             </div>
-            <p className="creator-bio">{dev.bio}</p>
+            <p className="creator-bio">{maker.bio}</p>
             <div className="creator-stats">
               <div>
                 <b>{dev.projects}</b>ผลงาน

@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { db } from "@/lib/db";
 import { timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
+import { currentLang, translateFields } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) return <GuestGate title="แดชบอร์ด" text="ดูยอดเข้าชมและคอมเมนต์ของแอปที่คุณลงไว้" next="/dashboard" />;
 
-  const [projects, recentComments] = await Promise.all([
+  const [ownProjects, latest] = await Promise.all([
     db
       .prepare(
         `SELECT p.id, p.slug, p.title, p.views, coalesce(p.plays, 0) AS plays, p.moderation_status,
@@ -63,6 +64,12 @@ export default async function DashboardPage() {
          LIMIT 6`,
       )
       .all<CommentRow>(user.id),
+  ]);
+  const isPublic = user.visibility === "public";
+  const lang = await currentLang();
+  const [projects, recentComments] = await Promise.all([
+    translateFields(ownProjects, lang === "en" ? ["title"] : [], { to: lang, send: (p) => isPublic && p.moderation_status === "approved" }),
+    translateFields(latest, lang === "en" ? ["body", "project_title"] : ["body"], { to: lang, send: () => isPublic }),
   ]);
 
   const sum = (pick: (p: ProjectStat) => number | null) =>

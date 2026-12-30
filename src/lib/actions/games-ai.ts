@@ -12,6 +12,7 @@ import { getCurrentUser, getCurrentUserLite } from "@/lib/session";
 import { AI_ASK_IP, GAME_DAILY_SAVE_MAX, GAME_SUBMIT_IP, attemptHash } from "@/lib/rate-limit";
 import { allowAttempt } from "@/lib/rate-limit-store";
 import { clientIp as requestIp } from "@/lib/request-ip";
+import { localizeProjects } from "../translate";
 
 /* ---------------- ผู้ช่วย AI (แชทเก็บประวัติ) ---------------- */
 
@@ -63,7 +64,7 @@ export async function askAiActionImpl(question: string, context?: { topic?: stri
 
   return {
     text: reply.text,
-    projects: reply.projects.map((p) => ({
+    projects: (await localizeProjects(reply.projects)).map((p) => ({
       slug: p.slug,
       title: p.title,
       tagline: p.tagline,
