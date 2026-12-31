@@ -7,6 +7,7 @@ import "./compact.css";
 import "./calm.css";
 import "./brand.css";
 import "./desk.css";
+import "./project.css";
 import AppShell from "@/components/AppShell";
 import AuthSync from "@/components/AuthSync";
 import { Splash } from "@/components/Brand";
