@@ -66,9 +66,9 @@ export const metadata: Metadata = {
     title: SITE_NAME,
     statusBarStyle: "default",
   },
-  // ไอคอนแท็บและผลค้นหา Google มาจาก src/app/favicon.ico ("ล." เห็นชัดในวงกลมเล็ก)
+  // ไอคอนแท็บและผลค้นหา Google มาจาก src/app/favicon.ico ("ล." ขาวบนพื้นน้ำเงิน เห็นชัดในวงกลมเล็ก)
   icons: {
-    apple: "/logo.png",
+    apple: "/icon-apple.png",
   },
 };
 
