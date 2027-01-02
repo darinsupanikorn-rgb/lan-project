@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { BrandSeal, thaiNum } from "@/components/Brand";
+import { BrandSeal, padNum } from "@/components/Brand";
 import { TOUR_OPEN_EVENT } from "@/lib/tour";
 
 /**
@@ -218,7 +218,7 @@ export default function TourGuide({ steps }: { steps: TourStep[] }) {
           <div className="tour-kicker">
             <span className="tour-dot" aria-hidden="true" />
             ทัวร์ลาน
-            <span className="tour-step">{thaiNum(index + 1)} / {thaiNum(steps.length)}</span>
+            <span className="tour-step">{padNum(index + 1)} / {padNum(steps.length)}</span>
           </div>
           <div className="tour-progress" aria-hidden="true">
             <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />

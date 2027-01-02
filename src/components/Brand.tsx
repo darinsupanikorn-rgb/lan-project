@@ -6,9 +6,9 @@
 import Link from "@/components/Link";
 import type { ProjectView } from "@/lib/queries";
 
-/* ---------- เลขไทย: 1 → "๐๑" ---------- */
-const TH_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
-export function thaiNum(n: number, width = 2) {
+/* ---------- เลขไทย: 1 → "01" ---------- */
+const TH_DIGITS = "0123456789";
+export function padNum(n: number, width = 2) {
   return String(n)
     .padStart(width, "0")
     .replace(/\d/g, (d) => TH_DIGITS[Number(d)]);
@@ -44,7 +44,7 @@ export function BrandTicker({ items = TICKER }: { items?: string[] }) {
   );
 }
 
-/* ---------- หัวข้อมีเลขลำดับ: "๐๑ —— คำโปรย" + หัวข้อใหญ่ ---------- */
+/* ---------- หัวข้อมีเลขลำดับ: "01 —— คำโปรย" + หัวข้อใหญ่ ---------- */
 export function BrandHead({
   num,
   kicker,
@@ -67,7 +67,7 @@ export function BrandHead({
       <div className="bh-kicker">
         {num > 0 && (
           <>
-            <span className="bh-num">{thaiNum(num)}</span>
+            <span className="bh-num">{padNum(num)}</span>
             <span className="bh-line" aria-hidden="true" />
           </>
         )}
@@ -201,7 +201,7 @@ export function ProblemFix({ items, num }: { items: ProjectView[]; num: number }
           {items.map((p, i) => (
             <li key={p.id}>
               <Link href={`/p/${p.slug}`} className="pf-item">
-                <span className="pf-num">{thaiNum(i + 1)}</span>
+                <span className="pf-num">{padNum(i + 1)}</span>
                 <span className="pf-problem">
                   <small>ปัญหา</small>
                   <span className="pf-quote">“{p.problem.trim()}”</span>

@@ -2,7 +2,7 @@
 
 import Link from "@/components/Link";
 import { useEffect, useState } from "react";
-import { BrandHead, thaiNum } from "@/components/Brand";
+import { BrandHead, padNum } from "@/components/Brand";
 
 export type CatItem = { label: string; count: number; cls: string; href: string };
 
@@ -51,7 +51,7 @@ export default function CategoryRail({ items, num = 0 }: { items: CatItem[]; num
         }}>
           {items.map((category, i) => (
             <Link className={`category-tile brand-tile category-tone-${i % 5}`} href={category.href} key={category.label} aria-label={`${category.label} ${category.count} โปรเจค`}>
-              <span className="category-index" aria-hidden="true">{thaiNum(i + 1)}</span>
+              <span className="category-index" aria-hidden="true">{padNum(i + 1)}</span>
               <span className="category-tint" aria-hidden="true" />
               <span className="category-name">{category.label}</span>
               <span className="category-count">{category.count} โปรเจค</span>

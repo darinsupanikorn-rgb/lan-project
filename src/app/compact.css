@@ -81,7 +81,7 @@
 }
 
 .hero .eyebrow {
-  font-size: 10.5px;
+  font-size: 13px;
   margin-bottom: 8px;
 }
 
@@ -121,7 +121,7 @@
 
 .home .more,
 .sec-head .more {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .home .search-sec {
@@ -137,13 +137,13 @@
 }
 
 .home .q-chip {
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 5px 10px;
   border-radius: 7px;
 }
 
 .home .chip-label {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .shelf {
@@ -181,7 +181,7 @@
 .badge {
   top: 8px;
   left: 8px;
-  font-size: 8.5px;
+  font-size: 13px;
   padding: 2px 6px;
 }
 
@@ -196,7 +196,7 @@
 .project-card .cat,
 .cat,
 .card-meta .cat {
-  font-size: 11.5px;
+  font-size: 13px;
   margin-bottom: 3px;
 }
 
@@ -208,7 +208,7 @@
 
 .project-card .card-body .what,
 .card-body .what {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -220,14 +220,14 @@
 }
 
 .project-card .stats-mini {
-  font-size: 10.5px;
+  font-size: 13px;
   gap: 8px;
 }
 
 .card-foot .av {
   width: 20px;
   height: 20px;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 /* ── หมวดหมู่: ไทล์ใหญ่ขึ้นนิดนึง ─────────────────────────── */
@@ -269,11 +269,11 @@
 }
 
 .home .gs-main b {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .home .gs-main span {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -281,7 +281,7 @@
   min-height: 30px;
   height: 30px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 7px;
 }
 
@@ -315,7 +315,7 @@
   .bn-item,
   .bottom-nav .bn-item {
     padding: 5px 0 4px;
-    font-size: 9.5px;
+    font-size: 13px;
     gap: 1px;
   }
 
@@ -367,7 +367,7 @@
 }
 
 .bento-label {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-3);
 }
@@ -383,7 +383,7 @@
 }
 
 .bento-note {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -491,7 +491,7 @@
 /* มือถือ: ป้ายหมวดหมู่บนการ์ดกลับมาใหญ่พออ่าน (Owner ขอให้ใหญ่ขึ้น) */
 @media (max-width: 767px) {
   .shell-main .card .card-body .cat {
-    font-size: 11px !important;
+    font-size: 13px !important;
   }
 }
 

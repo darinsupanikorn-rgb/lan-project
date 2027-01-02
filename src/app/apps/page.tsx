@@ -1,4 +1,4 @@
-import { BrandHead, thaiNum } from "@/components/Brand";
+import { BrandHead, padNum } from "@/components/Brand";
 import EmptyProjects from "@/components/EmptyProjects";
 import ProjectCard from "@/components/ProjectCard";
 import { listAllProjectsForApps } from "@/lib/queries";
@@ -48,15 +48,15 @@ export default async function AppsPage() {
         <dl className="ab-stats">
           <div>
             <dt>โปรเจค</dt>
-            <dd>{thaiNum(projects.length, 1)}</dd>
+            <dd>{padNum(projects.length, 1)}</dd>
           </div>
           <div>
             <dt>หมวดหมู่</dt>
-            <dd>{thaiNum(ordered.length, 1)}</dd>
+            <dd>{padNum(ordered.length, 1)}</dd>
           </div>
           <div>
             <dt>คนสร้าง</dt>
-            <dd>{thaiNum(makers, 1)}</dd>
+            <dd>{padNum(makers, 1)}</dd>
           </div>
         </dl>
         {ordered.length > 1 && (
@@ -64,7 +64,7 @@ export default async function AppsPage() {
             {ordered.map(([category, list], i) => (
               <a href={`#${anchor(i)}`} key={category}>
                 {category}
-                <span>{thaiNum(list.length, 1)}</span>
+                <span>{padNum(list.length, 1)}</span>
               </a>
             ))}
           </nav>
@@ -80,7 +80,7 @@ export default async function AppsPage() {
         <section className="sec apps-sec" key={category} id={anchor(i)}>
           <BrandHead
             num={i + 1}
-            kicker={`${thaiNum(list.length, 1)} โปรเจค`}
+            kicker={`${padNum(list.length, 1)} โปรเจค`}
             title={category}
             href={`/c/${encodeURIComponent(category)}`}
             moreLabel="หมวดนี้ทั้งหมด ›"

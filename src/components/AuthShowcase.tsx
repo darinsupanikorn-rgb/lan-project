@@ -3,7 +3,7 @@
 import Link from "@/components/Link";
 import { useEffect, useState } from "react";
 import type { ProjectView } from "@/lib/queries";
-import { thaiNum } from "@/components/Brand";
+import { padNum } from "@/components/Brand";
 
 const INTERVAL_MS = 5000;
 
@@ -51,7 +51,7 @@ export default function AuthShowcase({ projects }: { projects: ProjectView[] }) 
               )}
             </span>
             <span className="as-info">
-              <span className="as-num">{thaiNum(i + 1)}</span>
+              <span className="as-num">{padNum(i + 1)}</span>
               <span className="as-meta">
                 <small>{p.category}</small>
                 <b>{p.title}</b>

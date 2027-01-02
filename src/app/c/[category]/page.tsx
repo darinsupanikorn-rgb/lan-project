@@ -1,4 +1,4 @@
-import { PageBanner, thaiNum } from "@/components/Brand";
+import { PageBanner, padNum } from "@/components/Brand";
 import Link from "@/components/Link";
 import ProjectCard from "@/components/ProjectCard";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
@@ -56,7 +56,7 @@ export default async function CategoryPage({
       <PageBanner
         kicker={<Link href="/apps">หมวดหมู่ · ดูทุกหมวด ›</Link>}
         title={name}
-        sub={`${thaiNum(projects.length, 1)} โปรเจคในหมวดนี้`}
+        sub={`${padNum(projects.length, 1)} โปรเจคในหมวดนี้`}
       />
     <main className="narrow narrow-wide cat-page">
       {projects.length === 0 ? (

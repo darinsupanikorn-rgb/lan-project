@@ -5,20 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import type { NewsItem } from "@/lib/queries";
 
 const INTERVAL_MS = 6000;
-const TH_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
-const th = (v: string | number) => String(v).replace(/\d/g, (d) => TH_DIGITS[Number(d)]);
 
-/** "2026-W52" → "สัปดาห์ที่ ๕๒" */
+/** "2026-W52" → "สัปดาห์ที่ 52" */
 function weekLabel(week: string) {
   const m = /W(\d+)/.exec(week);
-  return m ? `สัปดาห์ที่ ${th(Number(m[1]))}` : "ข่าวล่าสุด";
+  return m ? `สัปดาห์ที่ ${Number(m[1])}` : "ข่าวล่าสุด";
 }
 
 /** วันที่แบบไทย ใช้เวลาไทยตายตัว (เซิร์ฟเวอร์กับมือถือได้ผลเหมือนกัน) */
 function dateLabel(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("th-TH-u-nu-thai", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
+  return d.toLocaleDateString("th-TH-u-nu-latn", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
 }
 const RESUME_AFTER_TOUCH_MS = 7000;
 
@@ -71,7 +69,7 @@ export default function NewsBar({ items }: { items: NewsItem[] }) {
       <div className="nb-head">
         <span className="nb-tag">ข่าว</span>
         <span className="nb-title">ข่าวประจำสัปดาห์</span>
-        <span className="nb-count">{th(items.length)} เรื่อง</span>
+        <span className="nb-count">{items.length} เรื่อง</span>
       </div>
 
       <div className="nb-viewport">

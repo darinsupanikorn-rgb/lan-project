@@ -54,22 +54,20 @@
   }
 }
 
-/* ── 2. หัวข้อ: ตัวแคบ หนา = บุคลิกของลาน ───────────────────── */
+/* ── 2. หัวข้อ: หนา อ่านง่าย ───────────────────── */
 h1,
 h2,
 .sec-head h2,
 .brand-head h2 {
-  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-family: var(--font-display), "Leelawadee UI", sans-serif;
+  font-weight: 700;
   letter-spacing: -0.2px;
 }
 
 /* ชื่อการ์ด/หัวข้อย่อย: กว้างปกติ อ่านง่าย */
 h3,
 .card-body h3 {
-  font-family: var(--font-text), "Noto Sans Thai", sans-serif;
-  font-stretch: 100%;
+  font-family: var(--font-text), "Leelawadee UI", sans-serif;
   font-weight: 600;
 }
 
@@ -98,7 +96,7 @@ h3,
   overflow: hidden;
   background: var(--brand-black);
   color: #fff;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.2px;
 }
@@ -139,7 +137,7 @@ h3,
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-3);
 }
@@ -554,7 +552,7 @@ h3,
 .pf-num {
   align-self: flex-end;
   margin-bottom: -18px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #94a3b8;
 }
@@ -562,7 +560,7 @@ h3,
 .pf-problem small,
 .pf-fix small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: #94a3b8;
 }
@@ -762,7 +760,7 @@ h3,
 
 .mf-door small {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-3);
 }
@@ -835,7 +833,7 @@ h3,
   .manifesto {
     margin-top: 72px;
     padding: 0 32px;
-    grid-template-columns: 1.1fr 1fr 1fr;
+    grid-template-columns: 1.45fr 1fr 1fr;
     gap: 20px;
     align-items: stretch;
   }
@@ -883,8 +881,7 @@ h3,
 /* หัวหน้าเพจ (ชื่อโปรเจค ชื่อโปรไฟล์ ชื่อหน้า) — CSS เก่าหลายที่ตั้งน้ำหนักบางไว้
    ตัวแคบถ้าบางจะดูจาง จึงบังคับให้หนาเสมอ */
 h1 {
-  font-weight: 800 !important;
-  font-stretch: 75% !important;
+  font-weight: 700 !important;
 }
 
 /* ============================================================
@@ -1000,8 +997,7 @@ h1 {
   color: var(--tile-ink);
   text-shadow: none;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 24px;
 }
 
@@ -1043,7 +1039,6 @@ h1 {
   .shell-main .brand-tile .category-name {
     color: var(--ink);
     font-family: var(--font-text), sans-serif;
-    font-stretch: 100%;
     font-weight: 600;
   }
 
@@ -1051,7 +1046,7 @@ h1 {
     position: static;
     color: var(--ink-3);
     opacity: 1;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 
@@ -1079,7 +1074,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
 }
@@ -1096,8 +1091,7 @@ h1 {
   display: block;
   margin-top: 4px;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 19px;
   line-height: 1.25;
 }
@@ -1105,7 +1099,7 @@ h1 {
 .sb-note {
   display: block;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -1175,10 +1169,9 @@ h1 {
 .ls-word {
   position: relative;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 64px;
-  line-height: 1;
+  line-height: 1.25;
   letter-spacing: -1px;
 }
 
@@ -1261,7 +1254,7 @@ h1 {
   display: grid;
   align-items: end;
   font-size: clamp(38px, 5.4vw, 92px);
-  line-height: 1.08;
+  line-height: 1.25;
   padding-right: 0;
   min-height: 0;
 }
@@ -1343,7 +1336,7 @@ h1 {
 /* หัวข้อหมวด: ใช้ BrandHead แล้ว ไม่ต้องขยาย h2 แยก */
 .home .category-gallery .brand-head h2 {
   font-size: clamp(28px, 3.4vw, 44px);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.2px;
 }
 
@@ -1423,10 +1416,9 @@ h1 {
 .wg-body h3 {
   margin: 0;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(30px, 3.4vw, 46px);
-  line-height: 1.1;
+  line-height: 1.25;
   color: #fff;
 }
 
@@ -1738,8 +1730,7 @@ h1 {
 .tour-bubble h3 {
   margin: 0 0 4px;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 24px;
   line-height: 1.2;
 }
@@ -1865,8 +1856,7 @@ h1 {
 
 .nb-title {
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 24px;
   color: var(--ink);
 }
@@ -2048,10 +2038,9 @@ h1 {
 
 .ai-fs .chat-head-name {
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 22px;
-  line-height: 1.1;
+  line-height: 1.25;
 }
 
 .ai-fs .chat-head-handle {
@@ -2107,10 +2096,9 @@ h1 {
 .ai-intro-title {
   margin: 0;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(36px, 5vw, 58px);
-  line-height: 1.08;
+  line-height: 1.25;
   color: var(--ink);
 }
 
@@ -2147,7 +2135,7 @@ h1 {
 }
 
 .ai-fs .ai-card::before {
-  content: counter(aiq, thai);
+  content: counter(aiq);
   font-size: 13px;
   font-weight: 700;
   color: var(--blue);
@@ -2290,14 +2278,14 @@ h1 {
 .ai-fs .ai-hint {
   margin: 8px 0 0;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .ai-fs .ai-note {
   padding: 4px 28px 18px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--ink-3);
 }
@@ -2408,10 +2396,9 @@ body:has(.auth-v2.has-story) {
 .st-title {
   margin: 12px 0 0;
   font-family: var(--font-display, var(--font-text)), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(48px, 7.4vw, 112px);
-  line-height: 0.98;
+  line-height: 1.25;
   letter-spacing: -0.5px;
   color: #fff;
 }
@@ -2443,10 +2430,9 @@ body:has(.auth-v2.has-story) {
 .st-stats dd {
   margin: 0;
   font-family: var(--font-display, var(--font-text)), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(40px, 4.4vw, 64px);
-  line-height: 1;
+  line-height: 1.25;
 }
 
 .st-stats dt {
@@ -2475,7 +2461,7 @@ body:has(.auth-v2.has-story) {
 }
 
 .st-label b {
-  font-weight: 800;
+  font-weight: 700;
   color: #fff;
 }
 
@@ -2511,7 +2497,7 @@ body:has(.auth-v2.has-story) {
 }
 
 .st-steps li::before {
-  content: counter(st, thai);
+  content: counter(st);
   position: absolute;
   left: 18px;
   top: 18px;
@@ -2522,7 +2508,7 @@ body:has(.auth-v2.has-story) {
   border-radius: 50%;
   background: #fff;
   color: #2251e8;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .st-steps b {
@@ -2557,8 +2543,7 @@ body:has(.auth-v2.has-story) {
   display: block;
   margin-bottom: 8px;
   font-family: var(--font-display, var(--font-text)), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 24px;
 }
 
@@ -2599,8 +2584,7 @@ body:has(.auth-v2.has-story) {
 .st-end p {
   margin: 0;
   font-family: var(--font-display, var(--font-text)), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(28px, 3vw, 40px);
 }
 
@@ -2831,10 +2815,9 @@ body:has(.auth-v2.has-story) {
 .apps-banner .ab-title {
   margin: 8px 0 0;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(44px, 6vw, 84px);
-  line-height: 1;
+  line-height: 1.25;
   color: #fff;
 }
 
@@ -2861,8 +2844,7 @@ body:has(.auth-v2.has-story) {
 .ab-stats dd {
   margin: 0;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: clamp(34px, 3.6vw, 52px);
   line-height: 1;
 }
@@ -2911,7 +2893,7 @@ body:has(.auth-v2.has-story) {
   border-radius: 999px;
   background: #fff;
   color: #0f172a;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3136,8 +3118,7 @@ body:has(.auth-v2.has-story) {
   background: var(--blue);
   color: #fff;
   font-family: var(--font-display), sans-serif;
-  font-stretch: 75%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 22px;
 }
 
