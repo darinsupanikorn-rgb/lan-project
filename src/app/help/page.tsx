@@ -18,7 +18,7 @@ export default function HelpPage() {
       </PageBanner>
     <main className="narrow help-page">
       <section className="help-section">
-        <span className="help-section-mascot help-num" aria-hidden="true">๐๑</span>
+        <span className="help-section-mascot help-num" aria-hidden="true">01</span>
         <div>
           <h2>สำหรับคนที่มาดูแอป</h2>
           <ul>
@@ -31,7 +31,7 @@ export default function HelpPage() {
       </section>
 
       <section className="help-section">
-        <span className="help-section-mascot help-num" aria-hidden="true">๐๒</span>
+        <span className="help-section-mascot help-num" aria-hidden="true">02</span>
         <div>
           <h2>สำหรับนักพัฒนา</h2>
           <ul>

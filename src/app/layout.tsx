@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans_Thai } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import "./globals.css";
 import "./community.css";
@@ -20,13 +20,11 @@ import { countAdminTodo } from "@/lib/admin-stats";
 import { unreadMessages, unreadNotifications } from "@/lib/queries";
 import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-/* Noto Sans Thai — ไฟล์เดียวใช้ทั้งเนื้อหาและหัวข้อ
-   เนื้อหา = กว้างปกติ / หัวข้อ = แคบ หนา (แกน wdth) → ไม่ต้องโหลด Mitr แยกอีกตัว */
-const text = Noto_Sans_Thai({
+/* IBM Plex Sans Thai — ใช้ทั้งเนื้อหาและหัวข้อ (ไม่ใช่ variable font จึงระบุความหนาที่ใช้) */
+const text = IBM_Plex_Sans_Thai({
   variable: "--font-text",
   subsets: ["thai", "latin"],
-  axes: ["wdth"],
-  // ไม่ระบุ weight = โหลดเป็น "variable font" ไฟล์เดียว ได้ทุกความหนา
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
 

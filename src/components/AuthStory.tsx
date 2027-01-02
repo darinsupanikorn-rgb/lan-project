@@ -1,5 +1,5 @@
 import AuthShowcase from "@/components/AuthShowcase";
-import { thaiNum } from "@/components/Brand";
+import { padNum } from "@/components/Brand";
 import type { ProjectView } from "@/lib/queries";
 
 export type AuthStats = { projects: number; categories: number };
@@ -37,15 +37,15 @@ export default function AuthStory({
         </p>
         <dl className="st-stats">
           <div>
-            <dd>{thaiNum(stats.projects, 1)}</dd>
+            <dd>{padNum(stats.projects, 1)}</dd>
             <dt>โปรเจคบนลาน</dt>
           </div>
           <div>
-            <dd>{thaiNum(stats.categories, 1)}</dd>
+            <dd>{padNum(stats.categories, 1)}</dd>
             <dt>หมวดหมู่</dt>
           </div>
           <div>
-            <dd>๐</dd>
+            <dd>0</dd>
             <dt>บาท ค่าใช้จ่าย</dt>
           </div>
         </dl>
@@ -53,7 +53,7 @@ export default function AuthStory({
 
       <section className="st-block">
         <div className="st-label">
-          <b>๐๑</b> ใช้ยังไง
+          <b>01</b> ใช้ยังไง
         </div>
         <ol className="st-steps">
           <li>
@@ -73,7 +73,7 @@ export default function AuthStory({
 
       <section className="st-block">
         <div className="st-label">
-          <b>๐๒</b> คุณจะได้อะไร
+          <b>02</b> คุณจะได้อะไร
         </div>
         <div className="st-gets">
           <div>
@@ -98,7 +98,7 @@ export default function AuthStory({
       {projects.length > 0 && (
         <section className="st-block">
           <div className="st-label">
-            <b>๐๓</b> ตัวอย่างบนลานตอนนี้
+            <b>03</b> ตัวอย่างบนลานตอนนี้
           </div>
           <AuthShowcase projects={projects} />
         </section>

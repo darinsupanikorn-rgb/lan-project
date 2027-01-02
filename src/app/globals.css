@@ -79,7 +79,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-body), "Noto Sans Thai", "Leelawadee UI", "Sukhumvit Set",
+  font-family: var(--font-body), "Leelawadee UI", "Sukhumvit Set",
     "Thonburi", -apple-system, "Segoe UI", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.7;
@@ -341,7 +341,7 @@ textarea {
 }
 
 .side-title {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -429,7 +429,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -475,7 +475,7 @@ textarea {
   align-items: center;
   gap: 8px;
   color: #9fb4c9;
-  font-size: 12.5px;
+  font-size: 13px;
   margin-left: 6px;
 }
 
@@ -515,7 +515,7 @@ textarea {
 }
 
 .sec-head .more {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   transition: color 0.16s;
 }
@@ -604,7 +604,7 @@ textarea {
   top: 10px;
   left: 10px;
   z-index: 2;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -639,7 +639,7 @@ textarea {
 }
 
 .cat {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -660,7 +660,7 @@ textarea {
 
 .card-body .what {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--ink-3);
   white-space: nowrap;
@@ -685,7 +685,7 @@ textarea {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: #fff;
   background: linear-gradient(140deg, var(--av-a, #1a6ef5), var(--av-b, #0f9d58));
@@ -694,7 +694,7 @@ textarea {
 .card-foot .av {
   width: 20px;
   height: 20px;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .dev {
@@ -710,7 +710,7 @@ textarea {
 }
 
 .dev-name {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
@@ -722,7 +722,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   flex: 0 0 auto;
 }
@@ -757,7 +757,7 @@ textarea {
 }
 
 .crumbs {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-bottom: 14px;
   display: flex;
@@ -819,7 +819,7 @@ textarea {
 .shot .badge {
   top: 12px;
   left: 12px;
-  font-size: 10px;
+  font-size: 13px;
   padding: 4px 10px;
   border-radius: 6px;
 }
@@ -829,7 +829,7 @@ textarea {
   right: 12px;
   bottom: 12px;
   z-index: 2;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #dfe9f3;
   background: rgba(6, 14, 24, 0.68);
   backdrop-filter: blur(6px);
@@ -891,7 +891,7 @@ textarea {
 }
 
 .tag {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -989,7 +989,7 @@ textarea {
 }
 
 .tabs a .n {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-left: 4px;
 }
@@ -1027,7 +1027,7 @@ textarea {
 }
 
 .problem .lbl {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -1070,7 +1070,7 @@ textarea {
 }
 
 .tech span {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 11px;
   border-radius: 7px;
   background: var(--surface-2);
@@ -1092,7 +1092,7 @@ textarea {
 }
 
 .cmt-head .cnt {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1105,7 +1105,7 @@ textarea {
 .cmt-form .av {
   width: 34px;
   height: 34px;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
@@ -1170,7 +1170,7 @@ textarea {
 }
 
 .cmt-time {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1185,7 +1185,7 @@ textarea {
   display: flex;
   gap: 14px;
   margin-top: 7px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1193,7 +1193,7 @@ textarea {
   background: none;
   border: none;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   transition: color 0.14s;
 }
@@ -1236,7 +1236,7 @@ textarea {
 }
 
 .panel-title {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1264,12 +1264,12 @@ textarea {
 }
 
 .creator-handle {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .creator-bio {
-  font-size: 12.8px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.6;
   margin: 0 0 13px;
@@ -1279,7 +1279,7 @@ textarea {
   display: flex;
   gap: 16px;
   margin-bottom: 13px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1308,7 +1308,7 @@ textarea {
   gap: 10px;
   padding: 9px 0;
   border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .meta-row:first-of-type {
@@ -1343,7 +1343,7 @@ textarea {
 .report {
   display: block;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-top: 12px;
   padding-top: 12px;
@@ -1415,7 +1415,7 @@ textarea {
   background: var(--blue);
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 13px;
   color: #fff;
   font-weight: 500;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
@@ -1463,7 +1463,7 @@ textarea {
 }
 
 .skills span {
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 3px 9px;
   border-radius: 6px;
   background: var(--surface);
@@ -1476,7 +1476,7 @@ textarea {
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
-  font-size: 12.8px;
+  font-size: 13px;
 }
 
 .links a {
@@ -1550,7 +1550,7 @@ textarea {
 }
 
 .hl-name {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   text-align: center;
   white-space: nowrap;
@@ -1565,7 +1565,7 @@ textarea {
 }
 
 .hl .count {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1653,7 +1653,7 @@ textarea {
 }
 
 .pover .d {
-  font-size: 11.5px;
+  font-size: 13px;
   color: #c3d0de;
   line-height: 1.45;
   margin-bottom: 7px;
@@ -1666,7 +1666,7 @@ textarea {
 .pover .m {
   display: flex;
   gap: 12px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #dfe8f2;
 }
 
@@ -1679,7 +1679,7 @@ textarea {
   position: absolute;
   top: 9px;
   z-index: 3;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1961,7 +1961,7 @@ textarea {
   top: 9px;
   left: 9px;
   z-index: 2;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #eef5fc;
   background: rgba(6, 14, 24, 0.5);
@@ -2207,7 +2207,7 @@ textarea {
     height: 100px;
   }
   .catcard-label {
-    font-size: 11.5px;
+    font-size: 13px;
     padding: 5px 12px;
   }
   .cat-arrow {
@@ -2295,7 +2295,7 @@ textarea {
 }
 
 .side-user-handle {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -2334,7 +2334,7 @@ textarea {
 
 /* --- links --- */
 .side-group-title {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2380,7 +2380,7 @@ textarea {
 
 .side-badge {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   background: var(--blue);
   color: #fff;
@@ -2459,7 +2459,7 @@ h1, h2, h3, h4, h5, h6,
 .creator-stats b,
 .tab,
 .table th {
-  font-family: var(--font-display), "Noto Sans Thai", "Leelawadee UI",
+  font-family: var(--font-display), "Leelawadee UI",
     -apple-system, "Segoe UI", system-ui, sans-serif;
 }
 
@@ -2516,7 +2516,7 @@ body::after {
 
 .sec-head .idx {
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.14em;
   color: var(--ink-3);
@@ -2543,7 +2543,7 @@ body::after {
 }
 
 .cat {
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
 }
 
@@ -2575,7 +2575,7 @@ body::after {
 .hero .eyebrow {
   font-family: var(--font-mono), monospace;
   letter-spacing: 0.2em;
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 /* 8. card title: line-height แน่นขึ้น */
@@ -2635,7 +2635,7 @@ body::after {
 
 .ft-no {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.16em;
   color: var(--blue);
   background: var(--blue-soft);
@@ -2649,7 +2649,7 @@ body::after {
 }
 
 .ft-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   font-family: var(--font-mono), monospace;
 }
@@ -2676,7 +2676,7 @@ body::after {
 }
 
 .ft-eyebrow {
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #7fe0b0;
@@ -2715,7 +2715,7 @@ body::after {
 .ft-cat {
   display: block;
   font-family: var(--font-mono), monospace;
-  font-size: 9.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--blue);
@@ -2731,7 +2731,7 @@ body::after {
 
 .ft-what {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -2744,7 +2744,7 @@ body::after {
   margin-top: 10px;
   padding-top: 9px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -2761,7 +2761,7 @@ body::after {
 
 .ft-num {
   font-family: var(--font-mono), monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   letter-spacing: 0.04em;
 }
@@ -2803,13 +2803,13 @@ body::after {
 .side-user-handle,
 .creator-bio,
 .card-meta .cat {
-  font-family: var(--font-body), "Noto Sans Thai", "Leelawadee UI",
+  font-family: var(--font-body), "Leelawadee UI",
     -apple-system, "Segoe UI", system-ui, sans-serif;
   letter-spacing: 0.005em;
 }
 
 .cat {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.06em;
 }
 
@@ -2871,7 +2871,7 @@ body::after {
 
 .catcard-label {
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.03em;
 }
 
@@ -2991,7 +2991,7 @@ body::after {
 .search input,
 .cmt-input,
 .ft-text {
-  font-family: var(--font-body), "Noto Sans Thai", "Leelawadee UI",
+  font-family: var(--font-body), "Leelawadee UI",
     -apple-system, "Segoe UI", system-ui, sans-serif;
 }
 
@@ -3012,17 +3012,17 @@ body::after {
 }
 
 .side-group-title {
-  font-size: 9.5px;
+  font-size: 13px;
   letter-spacing: 0.16em;
 }
 
 .cat {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.1em;
 }
 
 .card-body .what {
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.005em;
 }
 
@@ -3045,12 +3045,12 @@ body::after {
 
 .side-group-title,
 .panel-title {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.15em;
 }
 
 .cat {
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.11em;
 }
 
@@ -3086,7 +3086,7 @@ body::after {
 }
 
 .crumbs {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .nav a {
@@ -3099,11 +3099,11 @@ body::after {
 }
 
 .hl-name {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .pover .d {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 /* ============================================================
@@ -3118,22 +3118,22 @@ body::after {
 
 .side-group-title,
 .panel-title {
-  font-size: 9.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
 }
 
 .cat {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.08em;
 }
 
 .card-body .what {
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0;
 }
 
 .meta-row {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .cmt-body,
@@ -3159,7 +3159,7 @@ body::after {
 }
 
 .crumbs {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .nav a {
@@ -3172,11 +3172,11 @@ body::after {
 }
 
 .hl-name {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .pover .d {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 /* ---------- /font-test : small text ---------- */
@@ -3212,7 +3212,7 @@ body::after {
 }
 
 .ft-sf-label {
-  font-size: 9.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -3312,7 +3312,7 @@ body::after {
 .catcard-label {
   color: #0c1620;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   padding: 6px 17px;
   border-radius: 100px;
@@ -3378,9 +3378,9 @@ body::after {
 
 /* ---------- 4. eyebrow ใน hero: ภาษาไทย → ต้องเป็น Mitr ไม่ใช่ mono ---------- */
 .hero .eyebrow {
-  font-family: var(--font-display), "Noto Sans Thai", "Leelawadee UI", sans-serif;
+  font-family: var(--font-display), "Leelawadee UI", sans-serif;
   font-weight: 500;
-  font-size: 11.5px;
+  font-size: 13px;
   letter-spacing: 0.14em;
   color: #8ce9bd;
 }
@@ -3389,7 +3389,7 @@ body::after {
 .pin,
 .tab,
 .field-label {
-  font-family: var(--font-display), "Noto Sans Thai", "Leelawadee UI", sans-serif;
+  font-family: var(--font-display), "Leelawadee UI", sans-serif;
 }
 
 /* ============================================================
@@ -3400,7 +3400,7 @@ body::after {
 .catcard-label {
   color: #0b151f;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.03em;
   padding: 7px 16px;
   border-radius: 5px;
@@ -3424,7 +3424,7 @@ body::after {
 .side-group-title {
   color: var(--blue);
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: 13px;
   letter-spacing: 0.16em;
 }
 
@@ -3535,7 +3535,7 @@ body::after {
 
 /* ---------- 2. search เป็นหัวข้อของตัวเอง ---------- */
 .search-sec .sec-head .more {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -3639,7 +3639,7 @@ body::after {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   font-weight: 500;
   letter-spacing: 0.05em;
@@ -3720,7 +3720,7 @@ body::after {
 
 .form-danger p {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -3768,7 +3768,7 @@ body::after {
 }
 
 .login-handle {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -3797,7 +3797,7 @@ body::after {
 .topbar-user .av {
   width: 28px;
   height: 28px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .topbar-user-name {
@@ -3836,12 +3836,12 @@ body::after {
   position: absolute;
   top: -5px;
   right: -5px;
-  min-width: 17px;
-  height: 17px;
+  min-width: 19px;
+  height: 19px;
   border-radius: 100px;
   background: var(--red);
   color: #fff;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   display: grid;
   place-items: center;
@@ -3873,7 +3873,7 @@ body::after {
 
 .cmt-acts a {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .cmt-acts a:hover {
@@ -3937,13 +3937,13 @@ body::after {
 }
 
 .chat-row-time {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   flex: 0 0 auto;
 }
 
 .chat-row-last {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -3987,7 +3987,7 @@ body::after {
 }
 
 .chat-head-handle {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -4038,7 +4038,7 @@ body::after {
 }
 
 .bubble-time {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -4091,7 +4091,7 @@ body::after {
 }
 
 .notif-quote {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   background: var(--surface-2);
   border-left: 2px solid var(--line-2);
@@ -4101,7 +4101,7 @@ body::after {
 }
 
 .notif-time {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-top: 3px;
 }
@@ -4114,7 +4114,7 @@ body::after {
 }
 
 .sort-chip {
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 6px 14px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -4173,7 +4173,7 @@ body::after {
   background: var(--surface-2);
   padding: 2px 6px;
   border-radius: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-family: var(--font-mono), monospace;
 }
 
@@ -4288,7 +4288,7 @@ body::after {
 }
 
 .avatar-label {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -4314,7 +4314,7 @@ body::after {
 
 .toggle-row p {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -4373,7 +4373,7 @@ body::after {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -4445,7 +4445,7 @@ body::after {
 
 .radio-row em {
   font-style: normal;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -4466,7 +4466,7 @@ body::after {
 
 .danger-zone p {
   margin: 4px 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.7;
 }
@@ -4476,7 +4476,7 @@ body::after {
   padding: 1px 6px;
   border-radius: 4px;
   font-family: var(--font-mono), monospace;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .danger-form {
@@ -4594,7 +4594,7 @@ video.video-frame {
 
 .field input[type="file"]::file-selector-button {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 6px 12px;
   margin-right: 10px;
   border-radius: 7px;
@@ -4720,7 +4720,7 @@ video.video-frame {
     justify-content: center;
     gap: 2px;
     padding: 7px 0 5px;
-    font-size: 10px;
+    font-size: 13px;
     color: var(--ink-3);
     border-radius: 10px;
     transition: color 0.15s;
@@ -4746,7 +4746,7 @@ video.video-frame {
     justify-content: flex-end;
     gap: 2px;
     padding-bottom: 3px;
-    font-size: 10px;
+    font-size: 13px;
     color: var(--blue);
   }
 
@@ -4812,7 +4812,7 @@ video.video-frame {
   }
 
   .hero .eyebrow {
-    font-size: 10px;
+    font-size: 13px;
     margin-bottom: 8px;
   }
 
@@ -4849,7 +4849,7 @@ video.video-frame {
   }
 
   .catcard-label {
-    font-size: 11.5px;
+    font-size: 13px;
     padding: 6px 13px;
   }
 
@@ -4878,11 +4878,11 @@ video.video-frame {
   }
 
   .sec-head .more {
-    font-size: 11.5px;
+    font-size: 13px;
   }
 
   .sec-head .idx {
-    font-size: 9.5px;
+    font-size: 13px;
   }
 
   /* shelf: มือถือเป็น carousel */
@@ -4914,7 +4914,7 @@ video.video-frame {
   }
 
   .crumbs {
-    font-size: 11.5px;
+    font-size: 13px;
     margin-bottom: 10px;
   }
 
@@ -5002,7 +5002,7 @@ video.video-frame {
   .cmt-form .btn {
     height: 38px;
     padding: 0 14px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .cmt-input {
@@ -5057,7 +5057,7 @@ video.video-frame {
   }
 
   .handle {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .profile .bio {
@@ -5075,11 +5075,11 @@ video.video-frame {
   }
 
   .stats a {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .skills span {
-    font-size: 10.5px;
+    font-size: 13px;
   }
 
   .prof-actions {
@@ -5126,7 +5126,7 @@ video.video-frame {
   }
 
   .toggle-row p {
-    font-size: 11.5px;
+    font-size: 13px;
   }
 
   .theme-picker {
@@ -5160,7 +5160,7 @@ video.video-frame {
 
   .chat-head .btn {
     height: 32px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .chat-profile {
@@ -5216,7 +5216,7 @@ video.video-frame {
 
   .bn-item span,
   .bn-center-label {
-    font-size: 9.5px;
+    font-size: 13px;
   }
 }
 
@@ -5319,13 +5319,13 @@ video.video-frame {
 }
 
 .chip-label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-right: 2px;
 }
 
 .q-chip {
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 6px 13px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -5346,7 +5346,7 @@ video.video-frame {
   right: 9px;
   bottom: 9px;
   z-index: 2;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
   padding: 3px 8px;
@@ -5523,11 +5523,11 @@ video.video-frame {
 }
 
 .card-body .what {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .meta-row {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 @media (max-width: 900px) {
@@ -5982,7 +5982,7 @@ html[data-splash="seen"] .splash {
 }
 
 .splash-sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   animation: splash-in 0.5s 0.42s ease both;
 }
@@ -6156,7 +6156,7 @@ html[data-splash="seen"] .splash {
 
 /* ---------- ป้ายบทบาทบนโปรไฟล์ ---------- */
 .role-badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1;
   padding: 4px 10px;
@@ -6190,7 +6190,7 @@ html[data-splash="seen"] .splash {
 }
 
 .prof-meta span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -6207,7 +6207,7 @@ html[data-splash="seen"] .splash {
 }
 
 .trust-label {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -6234,7 +6234,7 @@ html[data-splash="seen"] .splash {
 
 .trust b {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--amber);
 }
 
@@ -6283,7 +6283,7 @@ html[data-splash="seen"] .splash {
 .role-opt em {
   display: block;
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   line-height: 1.45;
 }
@@ -6360,7 +6360,7 @@ html[data-splash="seen"] .splash {
 
 .news-table th {
   text-align: left;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   font-weight: 500;
   padding: 10px 14px;
@@ -6385,7 +6385,7 @@ html[data-splash="seen"] .splash {
 .nt-date {
   white-space: nowrap;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   width: 1%;
 }
 
@@ -6401,14 +6401,14 @@ html[data-splash="seen"] .splash {
 .nt-body {
   display: block;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 3px;
   line-height: 1.55;
 }
 
 .nt-tag {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 13px;
   padding: 3px 8px;
   border-radius: 100px;
   border: 1px solid var(--line-2);
@@ -6447,7 +6447,7 @@ html[data-splash="seen"] .splash {
 }
 
 .gs-main span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -6476,7 +6476,7 @@ html[data-splash="seen"] .splash {
 }
 
 .game-week span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -6487,7 +6487,7 @@ html[data-splash="seen"] .splash {
 
 .game-week em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   font-family: var(--font-mono);
 }
@@ -6505,7 +6505,7 @@ html[data-splash="seen"] .splash {
 }
 
 .gf-kicker {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -6529,7 +6529,7 @@ html[data-splash="seen"] .splash {
 }
 
 .gf-by {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -6569,7 +6569,7 @@ html[data-splash="seen"] .splash {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   color: var(--ink-3);
   background: var(--surface-2);
@@ -6602,7 +6602,7 @@ html[data-splash="seen"] .splash {
 }
 
 .gr-sub {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -6623,7 +6623,7 @@ html[data-splash="seen"] .splash {
 
 .vote-btn .num {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .game-join {
@@ -6754,7 +6754,7 @@ html[data-splash="seen"] .splash {
 }
 
 .gr-score {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
   font-family: var(--font-mono);
@@ -6789,7 +6789,7 @@ html[data-splash="seen"] .splash {
 
 .nb-tag {
   flex: 0 0 auto;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1;
   color: #fff;
@@ -6819,7 +6819,7 @@ html[data-splash="seen"] .splash {
 }
 
 .nb-slide b {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -6827,7 +6827,7 @@ html[data-splash="seen"] .splash {
 }
 
 .nb-slide span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -6864,7 +6864,7 @@ html[data-splash="seen"] .splash {
 
 .nb-all {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -6879,7 +6879,7 @@ html[data-splash="seen"] .splash {
   }
 
   .nb-slide b {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .news-bar {
@@ -6962,7 +6962,7 @@ html[data-splash="seen"] .splash {
     justify-content: center;
     gap: 2px;
     padding: 7px 0 5px;
-    font-size: 10px;
+    font-size: 13px;
     color: var(--ink-3);
     border-radius: 10px;
     transition: color 0.15s, background 0.15s;
@@ -7061,7 +7061,7 @@ html[data-splash="seen"] .splash {
    ============================================================ */
 
 .trust-count {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -7074,7 +7074,7 @@ html[data-splash="seen"] .splash {
 }
 
 .rate-label {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -7112,7 +7112,7 @@ html[data-splash="seen"] .splash {
 }
 
 .rate-mine {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -7153,7 +7153,7 @@ html[data-splash="seen"] .splash {
 .avatar-preview.empty {
   display: grid;
   place-items: center;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   text-align: center;
 }
@@ -7167,12 +7167,12 @@ html[data-splash="seen"] .splash {
 }
 
 .avatar-upload-main input[type="file"] {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
 .field-note {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   margin: 0;
   line-height: 1.5;
@@ -7182,7 +7182,7 @@ html[data-splash="seen"] .splash {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -7233,7 +7233,7 @@ html[data-splash="seen"] .splash {
 
 .dev-main em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -7241,7 +7241,7 @@ html[data-splash="seen"] .splash {
 }
 
 .dev-card .role-badge {
-  font-size: 10px;
+  font-size: 13px;
   padding: 3px 8px;
 }
 
@@ -7325,7 +7325,7 @@ html[data-splash="seen"] .splash {
 }
 
 .ai-who {
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   color: var(--blue);
   font-weight: 500;
@@ -7361,13 +7361,13 @@ html[data-splash="seen"] .splash {
 }
 
 .ai-project span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
 .ai-project em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -7403,7 +7403,7 @@ html[data-splash="seen"] .splash {
 
 .ai-note {
   margin-top: 18px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -7428,7 +7428,7 @@ html[data-splash="seen"] .splash {
 
 .ai-hint {
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -7440,7 +7440,7 @@ html[data-splash="seen"] .splash {
   margin-left: auto;
   flex: 0 0 auto;
   height: 32px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .ai-thread {
@@ -7489,7 +7489,7 @@ button.q-chip {
 }
 
 .rate-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -7516,7 +7516,7 @@ button.q-chip {
 }
 
 .rate-mine {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--amber);
 }
@@ -7665,7 +7665,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   background: var(--cat, var(--blue));
   color: #ffffff;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 5px 13px;
   text-shadow: none;
   box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--cat, var(--blue)) 80%, transparent);
@@ -7773,7 +7773,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   letter-spacing: 0.03em;
 }
@@ -7787,7 +7787,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   gap: 6px;
   padding: 7px 12px;
   border-radius: 9px;
-  font-size: 12px;
+  font-size: 13px;
   color: #fff;
   background: rgba(10, 18, 29, 0.68);
   backdrop-filter: blur(8px);
@@ -7834,7 +7834,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 .cover-preview.empty {
   display: grid;
   place-items: center;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   text-align: center;
 }
@@ -7862,7 +7862,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   .cover-edit {
     right: 8px;
     bottom: 8px;
-    font-size: 11px;
+    font-size: 13px;
     padding: 5px 9px;
   }
 
@@ -8001,7 +8001,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   }
 
   .stats a {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }
 
@@ -8042,7 +8042,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   }
 
   .stats a {
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
   }
 }
@@ -8187,7 +8187,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 }
 
 .mb-stat span {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8290,7 +8290,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 
 .mb-best {
   margin-top: 12px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   color: var(--ink-3) !important;
 }
 
@@ -8308,7 +8308,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 /* ---------- Mystery Box ---------- */
 .mb-kind {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--blue);
   background: var(--blue-soft);
   border-radius: 100px;
@@ -8377,7 +8377,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 }
 
 .mb-diff span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8401,7 +8401,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 
 .mb-online p {
   margin: 0 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8450,7 +8450,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 
 .mb-room-k {
   display: block;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8472,7 +8472,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   padding: 4px 10px 4px 4px;
   border: 1px solid var(--line);
@@ -8481,7 +8481,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 }
 
 .mb-vs {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8490,7 +8490,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -8517,7 +8517,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
   border-radius: 10px;
   background: var(--surface-2);
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -8529,7 +8529,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 .mb-result-row span {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .mb-result-row.top {
@@ -8592,13 +8592,13 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 }
 
 .apps-play-card span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
 .apps-play-card em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--blue);
   margin-top: 4px;
 }
@@ -8700,7 +8700,7 @@ html:not([data-theme="dark"]) .bottom-nav .bn-item.on {
 }
 
 .mb-menu span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-2);
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -8776,7 +8776,7 @@ button.q-chip {
 
 .fb-fretdot {
   text-align: center;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
   height: 16px;
 }
@@ -8786,7 +8786,7 @@ button.q-chip {
 }
 
 .fb-sname {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
   padding-left: 4px;
   white-space: nowrap;
@@ -8798,7 +8798,7 @@ button.q-chip {
   border-right: 1px solid var(--line);
   background: transparent;
   color: var(--ink-2);
-  font-size: 9.5px;
+  font-size: 13px;
   cursor: pointer;
   padding: 0;
   display: grid;
@@ -8826,7 +8826,7 @@ button.q-chip {
 }
 
 .fb-info {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   padding: 8px 12px;
   border-radius: 10px;
@@ -8866,7 +8866,7 @@ button.q-chip {
 }
 
 .chord b {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -8887,13 +8887,13 @@ button.q-chip {
 
 .ch-mark {
   fill: var(--ink-3);
-  font-size: 8px;
+  font-size: 13px;
   text-anchor: middle;
 }
 
 .ch-base {
   fill: var(--ink-3);
-  font-size: 8px;
+  font-size: 13px;
   text-anchor: middle;
 }
 
@@ -8909,7 +8909,7 @@ button.q-chip {
 
 .pt-scope {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -8942,7 +8942,7 @@ button.q-chip {
 
 .pt-cell em {
   font-style: normal;
-  font-size: 8px;
+  font-size: 13px;
   color: var(--ink-3);
   align-self: flex-start;
   margin-left: 3px;
@@ -8956,7 +8956,7 @@ button.q-chip {
 }
 
 .pt-cell span {
-  font-size: 8px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.2;
   white-space: nowrap;
@@ -9051,7 +9051,7 @@ button.q-chip {
 }
 
 .pt-meta h2 small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9064,7 +9064,7 @@ button.q-chip {
 
 .pt-cat {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 13px;
   padding: 3px 9px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -9072,7 +9072,7 @@ button.q-chip {
 }
 
 .pt-nums {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   margin-top: 6px;
 }
@@ -9098,7 +9098,7 @@ button.q-chip {
 }
 
 .pt-leg {
-  font-size: 10.5px;
+  font-size: 13px;
   padding: 4px 10px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -9269,7 +9269,7 @@ button.q-chip {
 }
 
 .cell-chip {
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 5px 11px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -9300,7 +9300,7 @@ button.q-chip {
 
 .cell-detail em {
   font-style: normal;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-left: 8px;
 }
@@ -9354,7 +9354,7 @@ button.q-chip {
 }
 
 .planner-sum span {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9405,7 +9405,7 @@ button.q-chip {
   align-items: baseline;
   gap: 10px;
   padding: 0 4px 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
   border-bottom: 1px solid var(--line);
   margin-bottom: 6px;
@@ -9413,7 +9413,7 @@ button.q-chip {
 
 .plan-group-head em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9443,7 +9443,7 @@ button.q-chip {
   border: 1.5px solid var(--line-2);
   background: var(--surface-2);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   cursor: pointer;
   display: grid;
@@ -9473,7 +9473,7 @@ button.q-chip {
 }
 
 .plan-main span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9484,7 +9484,7 @@ button.q-chip {
   padding: 1px 7px;
   border-radius: 100px;
   margin-right: 6px;
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 .plan-del {
@@ -9540,7 +9540,7 @@ button.q-chip {
 }
 
 .ps-k {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9551,7 +9551,7 @@ button.q-chip {
 }
 
 .ps-sub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -9575,7 +9575,7 @@ button.q-chip {
 }
 
 .ps-facts span {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9594,7 +9594,7 @@ button.q-chip {
 }
 
 .cal-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   margin-bottom: 8px;
   color: var(--ink);
@@ -9608,7 +9608,7 @@ button.q-chip {
 
 .cal-dow {
   text-align: center;
-  font-size: 9.5px;
+  font-size: 13px;
   color: var(--ink-3);
   padding-bottom: 2px;
 }
@@ -9618,7 +9618,7 @@ button.q-chip {
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 13px;
   border-radius: 7px;
   color: var(--ink-2);
 }
@@ -9661,7 +9661,7 @@ button.q-chip {
 }
 
 .cal-legend span {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   display: inline-flex;
   align-items: center;
@@ -9745,14 +9745,14 @@ button.q-chip {
 }
 
 .mk-cat {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .mk-sold {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--red);
   background: var(--red-soft);
   padding: 2px 8px;
@@ -9767,13 +9767,13 @@ button.q-chip {
 }
 
 .mk-cond {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .mk-card p {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.5;
 }
@@ -9795,18 +9795,18 @@ button.q-chip {
 }
 
 .mk-foot a {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .mk-btn {
   height: 30px;
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 0 12px;
 }
 
 .mk-done {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -9859,7 +9859,7 @@ button.q-chip {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .gc-feed {
@@ -9894,13 +9894,13 @@ button.q-chip {
 }
 
 .gc-who span {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .gc-game {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-2);
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -9927,7 +9927,7 @@ button.q-chip {
   background: transparent;
   color: var(--ink-3);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 8px;
   border-radius: 8px;
   cursor: pointer;
@@ -9958,7 +9958,7 @@ button.q-chip {
 .gc-cmt {
   display: flex;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .gc-cmt a {
@@ -9986,7 +9986,7 @@ button.q-chip {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .gc-cmt-form button {
@@ -9997,7 +9997,7 @@ button.q-chip {
   background: var(--surface);
   color: var(--ink-2);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -10043,13 +10043,13 @@ button.q-chip {
 }
 
 .rpg-sub {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .rpg-vs {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -10078,7 +10078,7 @@ button.q-chip {
 }
 
 .rpg-num {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   font-family: var(--font-mono);
 }
@@ -10101,7 +10101,7 @@ button.q-chip {
 }
 
 .rpg-line {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -10150,7 +10150,7 @@ button.q-chip {
   position: relative;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .snake-cell.body {
@@ -10166,7 +10166,7 @@ button.q-chip {
 }
 
 .snake-cell.food {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .snake-overlay {
@@ -10196,7 +10196,7 @@ button.q-chip {
 
 .snake-card p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   max-width: 240px;
 }
@@ -10309,19 +10309,19 @@ button.q-chip {
 }
 
 .exam-rev b {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .exam-rev p {
   margin: 4px 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
 .exam-rev span {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -10386,7 +10386,7 @@ button.q-chip {
 }
 
 .rr-room-head span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -10399,7 +10399,7 @@ button.q-chip {
 
 .rr-price small {
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -10417,13 +10417,13 @@ button.q-chip {
   border-radius: 9px;
   border: 1px solid var(--line);
   background: var(--surface-2);
-  font-size: 11.5px;
+  font-size: 13px;
   min-width: 0;
 }
 
 .rr-slot b {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -10451,7 +10451,7 @@ button.q-chip {
   background: transparent;
   color: var(--blue);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   padding: 0;
   cursor: pointer;
 }
@@ -10526,7 +10526,7 @@ button.q-chip {
   background: var(--surface);
   color: var(--ink-2);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   padding: 6px 12px;
   border-radius: 100px;
   cursor: pointer;
@@ -10585,14 +10585,14 @@ button.q-chip {
 
 .cell-callout b {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink);
 }
 
 .cell-callout span {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.5;
 }
@@ -10655,7 +10655,7 @@ button.q-chip {
 }
 
 .rr-sum {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   font-family: var(--font-mono);
   margin: -4px 0 10px;
@@ -10663,13 +10663,13 @@ button.q-chip {
 
 .rr-paid {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--green);
 }
 
 .rr-unpaid {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -10709,7 +10709,7 @@ button.q-chip {
   align-items: center;
   gap: 5px;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 6px 11px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -10756,12 +10756,12 @@ button.q-chip {
 }
 
 .car-slot-k {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .car-slot-v {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
   text-align: center;
 }
@@ -10816,7 +10816,7 @@ button.q-chip {
 }
 
 .sci-stats span {
-  font-size: 9.5px;
+  font-size: 13px;
   color: var(--ink-3);
   text-align: center;
 }
@@ -10831,7 +10831,7 @@ button.q-chip {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
   padding: 6px 9px;
   border-radius: 8px;
@@ -10841,7 +10841,7 @@ button.q-chip {
 .sci-hist-row em {
   font-style: normal;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -10861,7 +10861,7 @@ button.q-chip {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .beaker {
@@ -10968,7 +10968,7 @@ button.q-chip {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
 }
 
@@ -10988,7 +10988,7 @@ button.q-chip {
 
 .rr-manage-row .btn {
   height: 34px;
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 0 12px;
 }
 
@@ -11112,8 +11112,8 @@ button.q-chip {
 }
 
 .ep-spark.s1 { top: -4px; right: 2px; }
-.ep-spark.s2 { bottom: 6px; left: -2px; font-size: 10px; animation-delay: 0.8s; }
-.ep-spark.s3 { top: 38%; right: -4px; font-size: 8px; animation-delay: 1.4s; }
+.ep-spark.s2 { bottom: 6px; left: -2px; font-size: 13px; animation-delay: 0.8s; }
+.ep-spark.s3 { top: 38%; right: -4px; font-size: 13px; animation-delay: 1.4s; }
 
 @keyframes ep-twinkle {
   0%, 100% { opacity: 0.4; transform: scale(0.9); }
@@ -11127,7 +11127,7 @@ button.q-chip {
 }
 
 .ep-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   max-width: 320px;
 }
@@ -11226,8 +11226,8 @@ button.q-chip {
 }
 
 .ep-spark.s1 { top: 18%; left: 12%; font-size: 14px; }
-.ep-spark.s2 { top: 30%; right: 14%; font-size: 10px; animation-delay: 0.7s; }
-.ep-spark.s3 { bottom: 20%; left: 22%; font-size: 9px; animation-delay: 1.3s; }
+.ep-spark.s2 { top: 30%; right: 14%; font-size: 13px; animation-delay: 0.7s; }
+.ep-spark.s3 { bottom: 20%; left: 22%; font-size: 13px; animation-delay: 1.3s; }
 
 @keyframes ep-twinkle {
   0%, 100% { opacity: 0.35; transform: scale(0.9); }
@@ -11242,7 +11242,7 @@ button.q-chip {
 }
 
 .ep-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   max-width: 340px;
   line-height: 1.6;
@@ -11323,7 +11323,7 @@ button.q-chip {
 }
 
 .onb-dot {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   padding: 4px 10px;
   border-radius: 100px;
@@ -11348,7 +11348,7 @@ button.q-chip {
 }
 
 .onb-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   margin: 0 0 14px;
   line-height: 1.7;
@@ -11390,7 +11390,7 @@ button.q-chip {
 }
 
 .onb-choice span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -11413,7 +11413,7 @@ button.q-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 7px 13px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -11481,7 +11481,7 @@ button.q-chip {
 
 .chat-mod summary {
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   padding: 10px 0;
 }
@@ -11509,7 +11509,7 @@ button.q-chip {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
 }
 
@@ -11524,7 +11524,7 @@ button.q-chip {
   border: 1px dashed var(--line-2);
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 13px;
   margin-bottom: 12px;
 }
 
@@ -11537,7 +11537,7 @@ button.q-chip {
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -11549,7 +11549,7 @@ button.q-chip {
 
 .conduct-box em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -11595,7 +11595,7 @@ button.q-chip {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -11633,25 +11633,25 @@ button.q-chip {
 }
 
 .review-head a {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
 }
 
 .review-stars-show {
   color: var(--amber);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 1px;
 }
 
 .review-time {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
 .review p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.7;
 }
@@ -11736,7 +11736,7 @@ button.q-chip {
 }
 
 .ai-card span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -11779,7 +11779,7 @@ button.q-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.03em;
   color: var(--ink-2);
@@ -11793,7 +11793,7 @@ button.q-chip {
   height: 16px;
   border-radius: 5px;
   font-style: normal;
-  font-size: 9px;
+  font-size: 13px;
   color: #fff;
   background: linear-gradient(135deg, var(--blue), var(--teal));
 }
@@ -11841,7 +11841,7 @@ button.q-chip {
 .ai-hint {
   margin: 7px 0 0;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -11875,7 +11875,7 @@ button.q-chip {
 }
 
 .welcome-eyebrow {
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -11917,7 +11917,7 @@ button.q-chip {
 }
 
 .onb-step-label {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   margin: 8px 0 20px;
   letter-spacing: 0.02em;
@@ -11931,7 +11931,7 @@ button.q-chip {
 }
 
 .onb-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   margin: 0 0 14px;
   line-height: 1.75;
@@ -11959,7 +11959,7 @@ button.q-chip {
 }
 
 .onb-age-field span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -12029,7 +12029,7 @@ button.q-chip {
 }
 
 .onb-opt-text span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -12039,7 +12039,7 @@ button.q-chip {
 
 .onb-mini-label {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-bottom: 6px;
 }
@@ -12057,7 +12057,7 @@ button.q-chip {
   position: relative;
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -12083,7 +12083,7 @@ button.q-chip {
 
 .onb-chip {
   position: relative;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 7px 13px;
   border-radius: 100px;
   border: 1px solid var(--line);
@@ -12128,7 +12128,7 @@ button.q-chip {
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   padding: 8px 4px;
 }
@@ -12161,13 +12161,13 @@ button.q-chip {
   background: none;
   color: var(--blue);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13px;
   cursor: pointer;
   padding: 2px 0;
 }
 
 .onb-tick {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--blue);
   line-height: 1;
 }
@@ -12207,7 +12207,7 @@ button.q-chip {
 /* ---------- โปรไฟล์: หัวโปรไฟล์เรียบขึ้น ---------- */
 .prof-line {
   margin: 2px 0 12px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   line-height: 1.6;
 }
@@ -12244,7 +12244,7 @@ button.q-chip {
 }
 
 .trust-login {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--blue);
 }
 
@@ -12281,7 +12281,7 @@ button.q-chip {
 }
 
 .credit-form-row input[type="file"] {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   max-width: 220px;
 }
@@ -12308,12 +12308,12 @@ button.q-chip {
 }
 
 .credit-head a {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
 }
 
 .credit-time {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -12326,7 +12326,7 @@ button.q-chip {
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -12365,7 +12365,7 @@ button.q-chip {
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -12401,7 +12401,7 @@ button.q-chip {
   gap: 10px;
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .about-row span {
@@ -12458,7 +12458,7 @@ button.q-chip {
   align-items: center;
   gap: 10px;
   margin: 14px 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -12553,7 +12553,7 @@ button.q-chip {
   align-items: center;
   justify-content: space-between;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .site-footer-links {
   display: flex;
@@ -12587,7 +12587,7 @@ button.q-chip {
     display: inline-flex !important;
     height: 34px;
     padding: 0 12px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   /* Page bottom clears the bottom nav + floating + button */
@@ -12715,7 +12715,7 @@ button.q-chip {
   cursor: pointer;
 }
 .upload-filename {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   word-break: break-all;
 }
@@ -12881,7 +12881,7 @@ button.q-chip {
 /* Pass 51 — form field errors, gradient swatches, live preview */
 .field-error {
   color: var(--red-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   margin: 4px 0 0;
   line-height: 1.5;
 }
@@ -12919,7 +12919,7 @@ button.q-chip {
   outline-offset: 2px;
 }
 .grad-name {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 .project-preview {
@@ -12937,7 +12937,7 @@ button.q-chip {
   gap: 8px;
 }
 .share-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -12946,7 +12946,7 @@ button.q-chip {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-top: 6px;
 }
@@ -12969,7 +12969,7 @@ button.q-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -13168,7 +13168,7 @@ article.project-card .card-body {
 
   .bottom-nav .bn-item {
     padding: 5px 0 3px;
-    font-size: 9.5px;
+    font-size: 13px;
     gap: 1px;
   }
 
@@ -13184,7 +13184,7 @@ article.project-card .card-body {
   }
 
   .bn-add span {
-    font-size: 9.5px;
+    font-size: 13px;
   }
 
   /* hero กระชับขึ้น */
@@ -13198,7 +13198,7 @@ article.project-card .card-body {
   }
 
   .hero-with-cover .hero-text .what {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.5;
   }
 
@@ -13209,7 +13209,7 @@ article.project-card .card-body {
 
   /* ชิปค้นหาเล็กลง */
   .q-chip {
-    font-size: 12px;
+    font-size: 13px;
     padding: 5px 10px;
   }
 }
@@ -13224,7 +13224,7 @@ article.project-card .card-body {
   .topbar .btn.primary {
     height: 32px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   /* ชิปค้นหา: แถวเดียว เลื่อนแนวนอนได้ ไม่ตกบรรทัด */
@@ -13250,12 +13250,12 @@ article.project-card .card-body {
   }
 
   .catcard-label {
-    font-size: 10.5px;
+    font-size: 13px;
     padding: 4px 10px;
   }
 
   .catcard-count {
-    font-size: 9.5px;
+    font-size: 13px;
   }
 }
 
@@ -13530,13 +13530,13 @@ article.project-card .card-body {
 .tour-controls .btn {
   height: 30px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-radius: 8px;
 }
 
 .tour-count {
   margin-right: auto;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -13643,7 +13643,7 @@ article.project-card .card-body {
 }
 
 .dash-stat span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -13686,7 +13686,7 @@ article.project-card .card-body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -13780,7 +13780,7 @@ article.project-card .card-body {
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-radius: 100px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -13792,7 +13792,7 @@ article.project-card .card-body {
 }
 
 .admin-muted {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -13828,7 +13828,7 @@ article.project-card .card-body {
 }
 
 .admin-bento-label {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -13844,7 +13844,7 @@ article.project-card .card-body {
 }
 
 .admin-bento-sub {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -13859,7 +13859,7 @@ article.project-card .card-body {
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -13875,7 +13875,7 @@ article.project-card .card-body {
   margin-left: -6px;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 13px;
   color: #fff;
 }
 
@@ -13899,7 +13899,7 @@ article.project-card .card-body {
   align-self: flex-start;
   padding: 1px 7px;
   border-radius: 100px;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .admin-bento-chip.up {
@@ -13980,7 +13980,7 @@ article.project-card .card-body {
 .account-menu-head .av {
   width: 30px;
   height: 30px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .account-menu-head span {
@@ -14002,7 +14002,7 @@ article.project-card .card-body {
 
 .account-menu-head em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -14095,7 +14095,7 @@ strong {
   }
 
   .shell-main .card .card-body .cat {
-    font-size: 9.5px !important;
+    font-size: 13px !important;
     letter-spacing: 0.1em !important;
     margin-bottom: 3px !important;
   }
@@ -14107,7 +14107,7 @@ strong {
   }
 
   .shell-main .card .card-body .what {
-    font-size: 12px !important;
+    font-size: 13px !important;
     line-height: 1.4 !important;
   }
 
@@ -14120,15 +14120,15 @@ strong {
   .shell-main .card .card-foot .av {
     width: 20px !important;
     height: 20px !important;
-    font-size: 9.5px !important;
+    font-size: 13px !important;
   }
 
   .shell-main .card .card-foot .dev-name {
-    font-size: 12px !important;
+    font-size: 13px !important;
   }
 
   .shell-main .card .card-foot .stats-mini {
-    font-size: 11px !important;
+    font-size: 13px !important;
     gap: 6px !important;
   }
 
@@ -14164,13 +14164,13 @@ strong {
   }
 
   .shell-main main.home .game-strip .gs-main b {
-    font-size: 12px !important;
+    font-size: 13px !important;
     line-height: 1.25 !important;
     font-weight: 400 !important;
   }
 
   .shell-main main.home .game-strip .gs-main span {
-    font-size: 10px !important;
+    font-size: 13px !important;
     line-height: 1.3 !important;
     display: -webkit-box !important;
     -webkit-line-clamp: 2 !important;
@@ -14184,7 +14184,7 @@ strong {
     min-height: 0 !important;
     height: 26px !important;
     padding: 0 8px !important;
-    font-size: 10.5px !important;
+    font-size: 13px !important;
     border-radius: 7px !important;
   }
 
@@ -14194,7 +14194,7 @@ strong {
   }
 
   .shell-main .category-name {
-    font-size: 12px !important;
+    font-size: 13px !important;
     padding: 4px 10px !important;
   }
 }
@@ -14252,7 +14252,7 @@ strong {
   justify-content: space-between;
   margin-bottom: 8px;
   padding: 2px 4px 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
   border-bottom: 1px solid var(--line);
 }
@@ -14302,7 +14302,7 @@ strong {
 .mobile-drawer .drawer-head {
   margin-bottom: 2px;
   padding: 1px 2px 5px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .mobile-drawer .drawer-close {
@@ -14319,28 +14319,28 @@ strong {
 .mobile-drawer .side-user .av {
   width: 24px;
   height: 24px;
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-user-name {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-user-handle {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-group-title {
   margin: 6px 0 1px;
   padding: 0 6px;
-  font-size: 9px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-link {
   gap: 7px;
   padding: 4px 6px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-link .si {
@@ -14349,7 +14349,7 @@ strong {
 }
 
 .mobile-drawer .side-badge {
-  font-size: 9px;
+  font-size: 13px;
   padding: 0 5px;
 }
 
@@ -14366,12 +14366,12 @@ strong {
 
 .mobile-drawer .side-link {
   padding: 3px 6px;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-group-title {
   margin: 4px 0 1px;
-  font-size: 8.5px;
+  font-size: 13px;
   letter-spacing: 0.1em;
 }
 
@@ -14403,7 +14403,7 @@ strong {
 .mobile-drawer .drawer-head {
   padding: 1px 3px 5px;
   margin-bottom: 3px;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .drawer-close {
@@ -14419,28 +14419,28 @@ strong {
 .mobile-drawer .side-user .av {
   width: 26px;
   height: 26px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-user-name {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-user-handle {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-group-title {
   margin: 8px 0 2px;
   padding: 0 6px;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-link {
   gap: 8px;
   padding: 5px 8px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .mobile-drawer .side-link .si {
@@ -14449,7 +14449,7 @@ strong {
 }
 
 .mobile-drawer .side-badge {
-  font-size: 9.5px;
+  font-size: 13px;
   padding: 0 5px;
 }
 
@@ -14488,14 +14488,14 @@ strong {
 }
 
 .chat-thread-page .chat-head-handle {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .chat-thread-page .chat-profile {
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .chat-panel {
@@ -14537,7 +14537,7 @@ strong {
 }
 
 .chat-thread-page .bubble-time {
-  font-size: 10.5px;
+  font-size: 13px;
   padding: 0 4px;
 }
 
@@ -14590,7 +14590,7 @@ strong {
 
 .chat-thread-page .chat-mod summary {
   padding: 12px 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -14747,7 +14747,7 @@ strong {
 }
 
 .chat-dir-list .chat-row-last {
-  font-size: 12.5px;
+  font-size: 13px;
   margin-top: 1px;
 }
 
@@ -14794,7 +14794,7 @@ strong {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface-2);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -14816,7 +14816,7 @@ strong {
   height: 28px;
   flex: 0 0 28px;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .bubble-line .bubble-row {
@@ -14899,7 +14899,7 @@ strong {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -14948,7 +14948,7 @@ strong {
 
 .chat-fs .chat-mod summary {
   padding: 8px 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -15102,7 +15102,7 @@ body:has(.chat-fs) {
 .chat-thread-page .bubble-time {
   margin: 0 0 3px;
   padding: 0;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -15149,7 +15149,7 @@ body:has(.chat-fs) {
 
 .search-sub {
   margin: 0 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -15167,7 +15167,7 @@ body:has(.chat-fs) {
 
 .search-chips .chip-label {
   flex: 0 0 auto;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -15187,7 +15187,7 @@ body:has(.chat-fs) {
   border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
   background: var(--blue-soft);
   color: var(--blue);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -15204,7 +15204,7 @@ body:has(.chat-fs) {
 }
 
 .search-count {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -15220,7 +15220,7 @@ body:has(.chat-fs) {
 .seg-toggle a {
   padding: 5px 14px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -15297,7 +15297,7 @@ body:has(.chat-fs) {
 }
 
 .auth-forgot-row a {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--blue);
 }
 
@@ -15305,7 +15305,7 @@ body:has(.chat-fs) {
   display: block;
   margin-top: 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -15576,7 +15576,7 @@ body:has(.chat-fs) {
 }
 
 .auth-v2 .field-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--a-ink-2);
@@ -15651,7 +15651,7 @@ body:has(.chat-fs) {
 }
 
 .auth-v2 .auth-forgot-row a {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--a-ink-2);
 }
 
@@ -15705,7 +15705,7 @@ body:has(.chat-fs) {
 /* ---------- divider + social buttons ---------- */
 .auth-v2 .auth-sep {
   margin: 20px 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--a-ink-2);
 }
 
@@ -15749,7 +15749,7 @@ body:has(.chat-fs) {
 .auth-v2 .auth-note {
   margin: 16px 0 0;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--a-ink-2);
 }
@@ -15758,7 +15758,7 @@ body:has(.chat-fs) {
   display: block;
   margin-top: 10px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--a-ink-2);
 }
 
@@ -15771,7 +15771,7 @@ body:has(.chat-fs) {
   max-width: min(calc(100vw - 32px), 420px);
   margin: 0;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   color: var(--a-ink-2);
 }
@@ -15779,13 +15779,13 @@ body:has(.chat-fs) {
 /* ---------- register extras ---------- */
 .auth-v2 .field-note {
   color: var(--a-ink-2);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .auth-v2 .field-error {
   color: var(--red-ink);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -15793,7 +15793,7 @@ body:has(.chat-fs) {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--a-ink-2);
 }
@@ -15819,7 +15819,7 @@ body:has(.chat-fs) {
   justify-content: center;
   gap: 6px;
   margin-top: 16px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--a-ink-2);
 }
 
@@ -15887,7 +15887,7 @@ body:has(.chat-fs) {
   border: 0;
   background: transparent;
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ai-clear:hover {
@@ -15988,7 +15988,7 @@ body:has(.chat-fs) {
 
   .auth-subtitle {
     margin: 5px 0 16px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .auth-tabs {
@@ -15999,7 +15999,7 @@ body:has(.chat-fs) {
 
   .auth-tab {
     min-height: 36px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .auth-v2 .auth-form {
@@ -16007,7 +16007,7 @@ body:has(.chat-fs) {
   }
 
   .auth-v2 .field-label {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .auth-v2 .auth-input input,
@@ -16036,7 +16036,7 @@ body:has(.chat-fs) {
 
   .auth-v2 .field-note,
   .auth-v2 .field-error {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 
@@ -16070,7 +16070,7 @@ body:has(.chat-fs) {
 .adm-head-actions .btn {
   height: 34px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-radius: 999px;
 }
 
@@ -16093,7 +16093,7 @@ body:has(.chat-fs) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -16158,7 +16158,7 @@ body:has(.chat-fs) {
 }
 
 .adm-kpi-text span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -16167,7 +16167,7 @@ body:has(.chat-fs) {
 
 .adm-kpi-text em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
   opacity: 0.9;
 }
@@ -16204,7 +16204,7 @@ body:has(.chat-fs) {
 }
 
 .adm-card-head span {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -16226,7 +16226,7 @@ body:has(.chat-fs) {
   display: flex;
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -16250,7 +16250,7 @@ body:has(.chat-fs) {
 
 .adm-bar-val {
   height: 13px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -16274,7 +16274,7 @@ body:has(.chat-fs) {
 }
 
 .adm-bar-lbl {
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -16342,7 +16342,7 @@ body:has(.chat-fs) {
   padding: 6px 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   background: var(--surface);
 }
@@ -16412,7 +16412,7 @@ body:has(.chat-fs) {
 
 .adm-user-info em {
   font-style: normal;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -16420,7 +16420,7 @@ body:has(.chat-fs) {
 }
 
 .adm-badge {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
@@ -16441,7 +16441,7 @@ body:has(.chat-fs) {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--ink-3);
   text-align: right;
 }
@@ -16460,7 +16460,7 @@ body:has(.chat-fs) {
 }
 
 .adm-pager-info {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 

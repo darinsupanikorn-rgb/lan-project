@@ -364,7 +364,7 @@ export default async function ProjectPage({
                     </Link>
                     <span className="cmt-time">{timeAgo(c.createdAt)}</span>
                     {c.author.id === dev.id && (
-                      <span className="tag" style={{ fontSize: 9, padding: "2px 7px" }}>
+                      <span className="tag" style={{ fontSize: 13, padding: "2px 7px" }}>
                         ผู้สร้าง
                       </span>
                     )}

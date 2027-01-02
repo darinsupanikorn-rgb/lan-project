@@ -26,7 +26,7 @@ h3,
 .card-body h3,
 .hero h1,
 .hero h2 {
-  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
+  font-family: var(--font-display), "Leelawadee UI", sans-serif;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -41,7 +41,7 @@ h3,
 .btn,
 .side-link,
 .q-chip {
-  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+  font-family: var(--font-body), "Leelawadee UI", sans-serif;
 }
 
 /* ── 2. หัวข้อ section: สีเข้มธรรมดา ไม่มีขีดสีด้านหน้า ──────── */
@@ -66,10 +66,10 @@ h3,
 
 /* ── 3. เมนูข้าง: หัวกลุ่มเป็นตัวธรรมดา ไม่ใช่ตัวพิมพ์ดีดตัวห่าง ── */
 .side-group-title {
-  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+  font-family: var(--font-body), "Leelawadee UI", sans-serif;
   letter-spacing: 0;
   text-transform: none;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -205,10 +205,10 @@ h1,
 
 /* ── 10. ป้ายสถานะบนการ์ด: ภาษาไทยธรรมดา ไม่ใช่ตัวพิมพ์ดีด ── */
 .badge {
-  font-family: var(--font-body), "Noto Sans Thai", sans-serif;
+  font-family: var(--font-body), "Leelawadee UI", sans-serif;
   text-transform: none;
   letter-spacing: 0;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   padding: 3px 9px;
   border-radius: 999px;
@@ -235,7 +235,7 @@ h1,
 
 .cover-plain span {
   max-width: 80%;
-  font-family: var(--font-display), "Noto Sans Thai", sans-serif;
+  font-family: var(--font-display), "Leelawadee UI", sans-serif;
   font-size: 22px;
   font-weight: 500;
   line-height: 1.35;
@@ -406,7 +406,7 @@ h1,
   }
 
   .project-card .cat {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .project-card .card-foot {
@@ -416,7 +416,7 @@ h1,
   }
 
   .project-card .stats-mini {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   /* "มาใหม่": การ์ดห่างกันพอ ไม่ติดกันเป็นพืด */
@@ -606,7 +606,7 @@ h1,
     display: block;
     justify-self: start;
     color: var(--ink-3);
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.3;
     white-space: nowrap;
   }
@@ -711,7 +711,7 @@ h1,
   /* ตัวหนังสือในแถบล่าง: อ่านง่ายขึ้น */
   .bottom-nav .bn-item,
   .bn-add span {
-    font-size: 10.5px !important;
+    font-size: 13px !important;
   }
 }
 

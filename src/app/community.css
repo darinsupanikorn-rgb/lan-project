@@ -13,7 +13,7 @@
 .profile-clean .sec-head h2 { font-size: 20px; font-weight: 400; letter-spacing: 0; }
 .home .sec-head h2::after,
 .profile-clean .sec-head h2::after { display: none; }
-.home .more { font-size: 12px; font-weight: 300; }
+.home .more { font-size: 13px; font-weight: 300; }
 .home .search-sec { margin: 24px 0 16px; }
 .home .hero-search { box-shadow: none; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); }
 .home .hero-search input { font-size: 14px; }
@@ -86,11 +86,11 @@
 .card.project-card:hover { transform: none; box-shadow: none; }
 .project-card .cover { border-radius: 10px; border: 1px solid var(--line); }
 .project-card .card-body { padding: 14px 0 0; }
-.project-card .cat { color: var(--ink-3); font-size: 11px; letter-spacing: 0; font-weight: 300; margin-bottom: 5px; }
+.project-card .cat { color: var(--ink-3); font-size: 13px; letter-spacing: 0; font-weight: 300; margin-bottom: 5px; }
 .project-card .card-body h3 { font-weight: 400; font-size: 17px; line-height: 1.5; white-space: normal; }
-.project-card .card-body .what { font-size: 12px; line-height: 1.8; color: var(--ink-2); }
+.project-card .card-body .what { font-size: 13px; line-height: 1.8; color: var(--ink-2); }
 .project-card .card-foot { border: 0; margin-top: 12px; padding-top: 0; flex-wrap: wrap; gap: 8px 12px; }
-.project-card .stats-mini { gap: 10px; font-size: 10px; color: var(--ink-2); }
+.project-card .stats-mini { gap: 10px; font-size: 13px; color: var(--ink-2); }
 .project-card .stats-mini > span { display: inline-flex; align-items: center; gap: 4px; }
 .project-card .stats-mini svg { width: 14px; height: 14px; }
 .project-card .stats-mini .heart { color: var(--ink-3); }
@@ -106,11 +106,11 @@
 .profile-clean .prof-head .profile-identity { padding: 0; min-width: 0; }
 .profile-clean .name-row { gap: 10px; margin: 0; }
 .profile-clean .name-row h1 { font-size: 30px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
-.profile-clean .verified { width: 17px; height: 17px; font-size: 11px; box-shadow: none; }
+.profile-clean .verified { width: 17px; height: 17px; font-size: 13px; box-shadow: none; }
 .profile-settings { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink-2); }
 .profile-settings:hover { background: var(--surface-2); color: var(--ink); }
 .profile-settings svg { width: 23px; height: 23px; }
-.profile-handle { margin: 2px 0 24px; color: var(--ink-3); font: 12px/1.8 var(--font-mono); overflow-wrap: anywhere; }
+.profile-handle { margin: 2px 0 24px; color: var(--ink-3); font: 13px/1.8 var(--font-mono); overflow-wrap: anywhere; }
 .profile-clean .bio { font-weight: 300; font-size: 14px; line-height: 1.85; margin: 22px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-clean .stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .profile-clean .stats > a,
@@ -131,7 +131,7 @@
 .profile-clean .sec { margin: 24px 0 0; }
 .profile-clean .sec-head { margin-bottom: 20px; }
 .profile-clean .about-grid { gap: 0 32px; }
-.profile-clean .about-row { font-size: 12px; padding: 12px 0; }
+.profile-clean .about-row { font-size: 13px; padding: 12px 0; }
 .profile-clean .trust-row { padding: 4px 0 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line); gap: 16px; }
 .profile-clean .credit-form { background: var(--surface); padding: 16px; box-shadow: none; border-radius: 8px; }
 .profile-clean .credit-form textarea { background: transparent; border: 0; padding: 0; min-height: 88px; }
@@ -148,7 +148,7 @@
   .featured-project .hero { min-height: 210px; }
   .featured-project .hero-in { padding: 20px 18px 64px; }
   .featured-project .hero-text h1 { font-size: 21px; }
-  .featured-project .hero-text .what { font-size: 12.5px; line-height: 1.45; margin-bottom: 14px; }
+  .featured-project .hero-text .what { font-size: 13px; line-height: 1.45; margin-bottom: 14px; }
   .featured-project .hero-navigation { inset: auto 14px 12px; gap: 12px; }
   .featured-project .hero-arrow { width: 36px; height: 36px; }
   .home .sec { margin: 28px 0; }
@@ -165,12 +165,12 @@
   .profile-clean .prof-head, .profile-intro.has-cover .prof-head { grid-template-columns: 88px minmax(0, 1fr); gap: 18px; padding-bottom: 22px; align-items: start; }
   .profile-clean .prof-head .avatar, .profile-intro.has-cover .prof-head .avatar { width: 88px !important; height: 88px !important; margin-top: 4px; font-size: 32px !important; }
   .profile-clean .name-row h1, .profile-intro.has-cover .name-row h1 { font-size: 22px; }
-  .profile-handle { margin-bottom: 10px; font-size: 11px; }
+  .profile-handle { margin-bottom: 10px; font-size: 13px; }
   .profile-clean .stats { gap: 8px 14px; }
-  .profile-clean .stats > a, .profile-clean .stats > span { font-size: 11px; gap: 4px; }
+  .profile-clean .stats > a, .profile-clean .stats > span { font-size: 13px; gap: 4px; }
   .profile-clean .stats b { font-size: 13px; }
   .profile-clean .bio { margin-top: 12px; font-size: 13px; }
-  .profile-clean .profile-tabs a { flex-direction: column; gap: 7px; padding: 13px 2px; font-size: 11px; }
+  .profile-clean .profile-tabs a { flex-direction: column; gap: 7px; padding: 13px 2px; font-size: 13px; }
   .profile-cover-media { height: clamp(132px, 34vw, 180px); }
   .profile-clean .prof-actions .btn { height: 48px; }
   .profile-clean .trust-row { align-items: flex-start; flex-direction: column; gap: 12px; }

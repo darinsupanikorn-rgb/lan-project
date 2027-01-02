@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import CategoryRail, { type CatItem } from "@/components/CategoryRail";
 import EmptyProjects from "@/components/EmptyProjects";
-import { BrandHead, BrandSeal, BrandTicker, Manifesto, Motif, ProblemFix, pickProblemFix, thaiNum } from "@/components/Brand";
+import { BrandHead, BrandSeal, BrandTicker, Manifesto, Motif, ProblemFix, pickProblemFix, padNum } from "@/components/Brand";
 import NewsBar from "@/components/NewsBar";
 import Shelf from "@/components/Shelf";
 import ProjectCard from "@/components/ProjectCard";
@@ -53,7 +53,7 @@ export default async function HomePage() {
   // "ปัญหา → ทางแก้" ใช้เฉพาะโปรเจคที่เจ้าของกรอกช่องปัญหาไว้
   const problemFix = pickProblemFix([featured, popular, newest]);
 
-  // เลขลำดับหัวข้อ (๐๑, ๐๒, ...) นับตามส่วนที่แสดงจริง ไม่มีเลขข้าม
+  // เลขลำดับหัวข้อ (01, 02, ...) นับตามส่วนที่แสดงจริง ไม่มีเลขข้าม
   let n = 0;
   const num = {
     recs: recs.length > 0 ? ++n : 0,
@@ -269,7 +269,7 @@ export default async function HomePage() {
                 <ol>
                   {game.players.slice(0, 3).map((pl, i) => (
                     <li key={pl.user.id}>
-                      <span className="wg-rank">{thaiNum(i + 1, 1)}</span>
+                      <span className="wg-rank">{padNum(i + 1, 1)}</span>
                       <span className="wg-name">{pl.user.name}</span>
                       <span className="wg-wins">ชนะ {pl.wins}</span>
                     </li>
